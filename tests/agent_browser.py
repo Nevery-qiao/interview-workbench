@@ -8,8 +8,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
 from opener_checks import conversations, copy_openers
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -107,7 +107,6 @@ def main(tmp):
         click("reuse")
         expect(page.locator("dialog .message")).to_contain_text("活动报名工具")
         click("close")
-        click("library")
         click("addExperience")
         expect(page.locator("dialog .message")).to_contain_text("梳理")
         expect(page.locator("#experienceSource")).to_have_count(0)
@@ -139,12 +138,12 @@ def main(tmp):
         assert len(call("inbox")) == 1
         expect(page.get_by_text("已整理", exact=True)).to_be_visible(timeout=7000)
         page.goto(result["url"])
-        expect(page.locator("#role")).to_have_value("我整理了试点需求。")
+        expect(page.locator("#app")).to_contain_text("我整理了试点需求。")
         expect(page.locator("#role")).not_to_be_visible()
-        expect(page.locator("#reading")).to_contain_text("我整理了试点需求。")
-        click("editFields")
-        page.fill("#role", "我负责取书页访谈，没有决定投放节奏。")
-        page.locator("h1").click()
+
+        page.locator("[data-read=fields]").first.click()
+        page.fill("#legacy-role", "我负责取书页访谈，没有决定投放节奏。")
+        page.locator("[data-read=saveFields]").click()
         saved()
         assert call("get", key)["role"] == "我负责取书页访谈，没有决定投放节奏。"
         delta = call(
@@ -169,7 +168,7 @@ def main(tmp):
         assert s["title"] == "增长产品经理"
         assert not call("inbox")
         page.goto(s["url"])
-        expect(page.locator("h1")).to_have_text("增长产品经理")
+        expect(page.locator("#scene-head")).to_contain_text("增长产品经理")
         shot("project")
         click("coach")
         expect(page.locator("dialog .message")).to_have_text(
@@ -189,6 +188,131 @@ def main(tmp):
         click("addProject")
         expect(page.locator("dialog .message")).to_contain_text("增长产品经理")
         click("close")
+        # Extend this old short project in place. Connect two stages, a file, an
+        # anchored interview question, and a second project through a single source.
+        call(
+            "project",
+            data={
+                "id": key,
+                "company": "晴谷书屋",
+                "group": "借阅服务",
+                "period": "试点期",
+                "tabs": [
+                    {
+                        "id": "discovery",
+                        "label": "访谈",
+                        "sections": [
+                            {"id": "problem", "label": "背景与目标", "overview": "读者担心白跑。"}
+                        ],
+                    },
+                    {
+                        "id": "rollout",
+                        "label": "两店试点",
+                        "sections": [
+                            {
+                                "id": "work",
+                                "label": "主要工作",
+                                "pillars": [
+                                    {
+                                        "id": "trial",
+                                        "title": "比较两家门店",
+                                        "children": [
+                                            {
+                                                "id": "numbers",
+                                                "title": "比较首次借阅",
+                                                "cue": "只比较完整观察周",
+                                                "body": "按[[整周|窗口]]比较。\n\n1. **计算分母**\n   - 注册读者\n     - 门店去重\n2. <b>不要作为标签</b>",
+                                                "hints": {"窗口": "完整七天"},
+                                                "sources": ["original"],
+                                            }
+                                        ],
+                                    }
+                                ],
+                            }
+                        ],
+                    },
+                ],
+                "docs": [
+                    {
+                        "id": "original",
+                        "title": "登记原件",
+                        "file": files[0]["id"],
+                        "body": "虚构的原件测试",
+                    }
+                ],
+            },
+        )
+        call(
+            "session",
+            data={
+                "id": s["session"],
+                "entries": [
+                    {"id": key, "followups": [{"id": "who", "at": "numbers", "q": "观察了多久？"}]}
+                ],
+            },
+        )
+        fq = call("faq", data={"title": "怎么选观察周期？", "refs": [key + "/numbers"]})
+        page.goto(call("start", "--session", s["session"], "--ask", key + "/who")["url"])
+        expect(page.locator("details.wb-ask[open]")).to_contain_text("观察了多久")
+        expect(page.locator(".wb-tabs .chosen")).to_have_text("两店试点")
+        original = page.locator('[data-node="numbers"]')
+        expect(original.locator(".leaf-body ol ul ul")).to_have_count(1)
+        expect(original.locator(".leaf-body b")).to_have_count(0)
+        expect(original.locator(".leaf-body")).to_contain_text("<b>不要作为标签</b>")
+        original.locator('[data-read="doc"]').click()
+        page.locator('[data-read="originalFile"]').click()
+        expect(page.locator(".wb-image")).to_be_visible()
+        page.wait_for_function("document.querySelector('.wb-image').naturalWidth > 0")
+        page.keyboard.press("Escape")
+        original.hover()
+        original.locator('[data-read="edit"]').click()
+        page.locator("#node-cue").fill("用户亲自校准的时间范围")
+        page.locator('[data-read="save"]').click()
+        saved()
+
+        def point():
+            return call("get", key)["tabs"][1]["sections"][0]["pillars"][0]["children"][0]
+
+        assert point()["cue"] == "用户亲自校准的时间范围"
+        update = call(
+            "project",
+            data={
+                "id": key,
+                "tabs": [
+                    {
+                        "id": "rollout",
+                        "sections": [
+                            {
+                                "id": "work",
+                                "pillars": [
+                                    {
+                                        "id": "trial",
+                                        "children": [{"id": "numbers", "cue": "另一种说法"}],
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+        assert "numbers.cue" in update["pending"]
+        page.goto(fq["url"])
+        page.locator('[data-read="peek"]').first.click()
+        page.locator('dialog [data-read="goto"]').click()
+        expect(original.locator(".leaf-body")).to_be_visible()
+        page.locator(".wb-pending summary").click()
+        page.locator("[data-read=suggest]").first.click()
+        expect(page.locator("dialog")).to_contain_text("用户亲自校准的时间范围")
+        page.locator("[data-read=keep]").click()
+        saved()
+        assert point()["cue"] == "用户亲自校准的时间范围"
+        page.goto(call("start", "--project", key, "--ref", "numbers")["url"])
+        expect(original.locator(".leaf-body")).to_be_visible()
+        assert "ref=numbers" in page.url
+        page.reload()
+        expect(original.locator(".leaf-body")).to_be_visible()
+        click("home")
         click("new")
         expect(page.locator("dialog .message")).to_contain_text("JD")
         click("manualInterview")
@@ -198,10 +322,11 @@ def main(tmp):
         saved()
         assert len(call("list")["sessions"]) == 2
         assert len(call("list")["projects"]) == 2
-        click("editFields")
-        page.locator("#role").focus()
+        page.locator("[data-read=fields]").first.click()
+        page.locator("#legacy-role").focus()
         call("project", data={"id": key, "result": "首场访谈完成。"})
-        page.fill("#role", "本地未提交的修改，不能盖掉其他修改")
+        page.fill("#legacy-role", "本地未提交的修改，不能盖掉其他修改")
+        page.locator("[data-read=saveFields]").click()
         expect(page.locator("#notice")).to_contain_text("更新")
         assert call("get", key)["result"] == "首场访谈完成。"
         page.close(run_before_unload=False)

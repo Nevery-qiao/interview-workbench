@@ -7,6 +7,8 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import date
 
+from . import book
+
 FIELDS = ("title", "source", "goal", "role", "decision", "result", "gap")
 SESSION = ("title", "jd", "resume", "focus", "recap")
 LIMIT = 8 * 1024 * 1024
@@ -68,7 +70,7 @@ def validate(d):
         require(isinstance(p.get("gap", ""), str))
         string_list(p.get("protected", []))
         pending = p.get("pending", {})
-        require(isinstance(pending, dict) and set(pending) <= set(FIELDS))
+        require(isinstance(pending, dict) and set(pending) <= set(FIELDS + book.META))
         strings(pending, pending)
     for s in d["sessions"]:
         strings(s, (*SESSION, "date"))
@@ -81,6 +83,7 @@ def validate(d):
             require(isinstance(e.get("history"), list))
             for item in e["history"]:
                 strings(item, ("q", "a"))
+    book.validate(d)
     payload = json.dumps(d, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     require(len(payload.encode()) <= LIMIT, "资料库超过 8 MB，请先备份并精简材料。")
     return payload
@@ -149,10 +152,10 @@ def replace(home, request):
 
 def project(d, patch):
     require(
-        set(patch) <= set(FIELDS) | {"id"},
-        "经历字段请使用 title/source/goal/role/decision/result/gap。",
+        set(patch) <= set(FIELDS + book.META + book.ROOTS) | {"id"},
+        "项目包含未知字段，请按技能接入说明检查。",
     )
-    strings(patch, patch.keys())
+    strings(patch, set(patch) - set(book.ROOTS))
     key = patch.get("id")
     origin = patch.get("source", "").strip()
     p = (
@@ -168,7 +171,7 @@ def project(d, patch):
         p["id"] = secrets.token_hex(8)
         d["projects"].insert(0, p)
     changes = []
-    for k in FIELDS:
+    for k in FIELDS + book.META:
         text = patch.get(k, "").strip()
         if not text or p.get(k) == text:
             continue
@@ -181,12 +184,13 @@ def project(d, patch):
             changes.append(k)
     if created and not p["title"]:
         p["title"] = origin.splitlines()[0][:36]
+    nested, waiting = book.merge(p, patch)
     return dict(
         project=p["id"],
         title=p["title"],
         created=created,
-        changed=changes,
-        pending=list(p.get("pending", {})),
+        changed=changes + nested,
+        pending=list(p.get("pending", {})) + waiting,
     )
 
 
@@ -261,14 +265,15 @@ def session(d, patch):
     require(unique_ids(items) <= {p["id"] for p in d["projects"]}, "未找到对应项目，请先 list。")
     for item in items:
         require(
-            set(item) <= {"id", "questions", "gap", "main", "history"},
-            "面试项目请使用 id/main/questions/gap/history。",
+            set(item) <= {"id", "questions", "gap", "main", "history", "followups"},
+            "面试项目请使用 id/main/questions/gap/history/followups。",
         )
         e = lookup(s["entries"], item["id"])
         if not e:
             e = entry(item["id"])
             e["main"] = item.get("main", False)
             s["entries"].append(e)
+        book.merge(e, item, ("followups",))
         questions = item.get("questions", [])
         string_list(questions)
         e["questions"] = list(dict.fromkeys(e["questions"] + [q for q in questions if q.strip()]))
@@ -296,7 +301,7 @@ def write(home, kind, patch):
     string_list(consumed)
 
     def change(d):
-        result = (project if kind == "project" else session)(d, patch)
+        result = {"project": project, "session": session, "faq": book.faq}[kind](d, patch)
         return result
 
     return transact(home, change, consumed=consumed)

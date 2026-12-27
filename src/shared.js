@@ -61,16 +61,26 @@ function acceptShared(state, first) {
   db = incoming
   revision = state.revision
   if (first) {
+    if (fragment.has('example')) {
+      previous = {
+        page: db.active ? 'session' : db.projects.length ? 'library' : 'new',
+        tab,
+        pid,
+        libId,
+      }
+      demo = N.sample()
+    }
     const requested = fragment.get('project'),
       session = fragment.get('session')
     if (requested && card(requested)) {
       page = 'library'
       libId = requested
-    } else if (session && N.byId(db.sessions, session)) {
-      db.active = session
+    } else if (session && N.byId(data().sessions, session)) {
+      data().active = session
       page = 'session'
-    } else page = db.active ? 'session' : 'new'
-    if ((requested && !card(requested)) || (session && !N.byId(db.sessions, session)))
+    } else page = db.active ? 'session' : db.projects.length ? 'library' : 'new'
+    Reader.initial(fragment)
+    if ((requested && !card(requested)) || (session && !N.byId(data().sessions, session)))
       toast('关联记录已移除，已打开当前工作台。')
   } else {
     if (!card(libId)) libId = ''
@@ -127,6 +137,14 @@ async function refreshShared(force = false) {
 }
 async function boot() {
   if (!shared) {
+    if (fragment.has('example')) {
+      previous = { page, tab, pid, libId }
+      demo = N.sample()
+      const id = fragment.get('project')
+      page = fragment.has('session') ? 'session' : 'library'
+      libId = card(id)?.id || demo.projects[0].id
+      Reader.initial(fragment)
+    }
     render()
     return
   }

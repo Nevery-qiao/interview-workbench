@@ -22,6 +22,12 @@ def build():
     result = read(src / "template.html")
     for marker, filename in [
         ("/*CSS*/", "style.css"),
+        ("/*WBSTYLE*/", "workbench.css"),
+        ("/*READERSTYLE*/", "reader.css"),
+        ("<!--SIDEBAR-->", "sidebar.html"),
+        ("/*BOOK*/", "book.js"),
+        ("/*WORKBENCH*/", "workbench.js"),
+        ("/*READER*/", "reader.js"),
         ("<!--ART-->", "art.svg"),
         ("/*CORE*/", "core.js"),
         ("/*COACH*/", "coach.js"),
@@ -31,6 +37,12 @@ def build():
     ]:
         assert result.count(marker) == 1
         result = result.replace(marker, read(src / filename))
+    result = result.replace(
+        "/*DEMO*/",
+        json.dumps(json.loads(read(src / "example.json")), ensure_ascii=False).replace(
+            "<", r"\u003c"
+        ),
+    )
     data = {k: skill(k) for k in ["notes-project-review", "notes-interview-prep"]}
     return (
         result.replace("/*SKILLS*/", json.dumps(data, ensure_ascii=False).replace("<", r"\u003c"))

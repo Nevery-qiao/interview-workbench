@@ -37,6 +37,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def original(self, key):
+        files = materials.listing(self.server.home, agent=True, done=True)
+        selected = next((row for row in files if row["id"] == key), None)
+        require(selected, "原件副本不存在，仍可查看记录的摘要。")
+        path = Path(selected["path"])
+        require(not path.is_symlink() and path.is_file(), "没有找到原始材料。")
+        raw = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Disposition", "attachment")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def handle_request(self):
         app = self.server
         host = "127.0.0.1:" + str(app.server_port)
@@ -55,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({}, 403)
         try:
             if self.command == "GET":
+                if url.path == "/original":
+                    return self.original(query.get("id", [""])[0])
                 if url.path == "/state":
                     return self.send(read(app.home, int(query.get("since", ["-1"])[0])))
                 if url.path == "/materials":

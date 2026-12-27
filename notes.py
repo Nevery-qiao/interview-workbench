@@ -23,6 +23,7 @@ RUNTIME = (
     "LICENSE",
     "companion/__init__.py",
     "companion/store.py",
+    "companion/book.py",
     "companion/server.py",
     "companion/materials.py",
 )
@@ -61,8 +62,14 @@ def install(home, args):
             ),
             f"已存在同名技能 {path}，没有覆盖。请核对安装位置。",
         )
-        for item in ("SKILL.md", ".notes-owner", "agents", "agents/openai.yaml"):
+        for item in ("SKILL.md", ".notes-owner", "agents", "agents/openai.yaml", "references"):
             store.require(not (path / item).is_symlink(), "技能目录含链接，请检查目标。")
+        original = ROOT / ".agents/skills" / path.name
+        for src in (original / "references").glob("*.md"):
+            store.require(
+                not (path / "references" / src.name).is_symlink(),
+                "技能附录已链接到其他位置，请核对。",
+            )
     store.require(not (home / "companion").is_symlink(), "应用目录已链接到其他位置。")
     for name in RUNTIME:
         store.require(
@@ -95,6 +102,11 @@ def install(home, args):
             "本机已连接，以下命令中的 NOTES 请原样替换为 `" + command(home) + "`。",
         )
         (path / "SKILL.md").write_text(text, encoding="utf8")
+        if (original / "references").exists():
+            (path / "references").mkdir(exist_ok=True)
+            for src in (original / "references").glob("*.md"):
+                target = path / "references" / src.name
+                shutil.copyfile(src, target)
         (path / ".notes-owner").write_text(str(home), encoding="utf8")
         if args.agent == "codex":
             (path / "agents").mkdir(exist_ok=True)
@@ -123,11 +135,14 @@ def main():
     reopen = sub.add_parser("start").add_mutually_exclusive_group()
     reopen.add_argument("--project")
     reopen.add_argument("--session")
+    reopen.add_argument("--faq")
+    sub.choices["start"].add_argument("--ref", help="Open a project paragraph")
+    sub.choices["start"].add_argument("--ask", help="Open a session follow-up by project/question")
     sub.add_parser("get").add_argument("id")
     queue = sub.add_parser("inbox")
     queue.add_argument("--all", action="store_true")
     queue.add_argument("--wait", type=int, default=0)
-    for act in ("project", "session"):
+    for act in ("project", "session", "faq"):
         save = sub.add_parser(act)
         save.add_argument("--file", type=Path, help="UTF-8 JSON. Default reads stdin.")
         save.add_argument("--no-start", action="store_true")
@@ -146,15 +161,36 @@ def main():
             return emit({"stopped": bool(server.running(home, True))})
         if a == "start":
             target = ""
-            for kind in ("project", "session"):
+            for kind in ("project", "session", "faq"):
                 key = getattr(args, kind)
                 if key:
                     store.require(
-                        store.lookup(store.read(home)["data"][kind + "s"], key), "找不到对应记录。"
+                        store.lookup(store.read(home)["data"].get(kind + "s", []), key),
+                        "找不到对应记录。",
                     )
                     target = "&" + kind + "=" + key
+            if args.ref:
+                store.require(args.project, "请与 --project 一起指定 --ref。")
+                p = store.lookup(store.read(home)["data"]["projects"], args.project)
+                store.require(
+                    any(r["id"] == args.ref for _, r in store.book.walk(p)), "找不到项目段落。"
+                )
+                target += "&ref=" + args.ref
+            if args.ask:
+                store.require(
+                    args.session and args.ask.count("/") == 1,
+                    "请用 --session 场次编号 --ask 项目编号/追问编号。",
+                )
+                project_id, question_id = args.ask.split("/")
+                session = store.lookup(store.read(home)["data"]["sessions"], args.session)
+                entry = store.lookup(session["entries"], project_id)
+                store.require(
+                    entry and store.lookup(entry.get("followups", []), question_id),
+                    "找不到本场的这道追问。",
+                )
+                target += "&ask=" + args.ask
             return emit({"ready": True, "url": server.start(home) + target})
-        if a in ("project", "session"):
+        if a in ("project", "session", "faq"):
             raw = (
                 args.file.read_text(encoding="utf-8-sig")
                 if args.file
@@ -186,19 +222,25 @@ def main():
                 return emit(
                     {
                         k: [{"id": x["id"], "title": x["title"]} for x in d[k]]
-                        for k in ("projects", "sessions")
+                        for k in (
+                            ("projects", "sessions", "faqs")
+                            if d.get("faqs")
+                            else ("projects", "sessions")
+                        )
                     }
                     | {"inbox": len(materials.listing(home, agent=True))}
                 )
             if a == "get":
-                obj = store.lookup(d["projects"] + d["sessions"], args.id)
+                obj = store.lookup(d["projects"] + d["sessions"] + d.get("faqs", []), args.id)
                 store.require(obj, "找不到这条记录。")
                 return emit(obj)
     if not args.no_start:
         try:
             url = server.start(home)
             result["ready"] = True
-            result["url"] = url + ("&" + a + "=" + result[a] if a in ("project", "session") else "")
+            result["url"] = url + (
+                "&" + a + "=" + result[a] if a in ("project", "session", "faq") else ""
+            )
         except (OSError, ValueError) as exc:
             # The database transaction already committed. A retry should only start the UI.
             suffix = "" if a == "install" else " --" + a + " " + result[a]

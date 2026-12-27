@@ -11,6 +11,12 @@ function coachPrompt(mode, s, p, e, share, skills) {
   if (share.jd) context.岗位描述 = s.jd
   if (share.card) {
     for (const [k, label] of CoachModel.fields) if (p[k]) context[label] = p[k]
+    const model = typeof module === 'undefined' ? Book : require('./book')
+    const blocks = model
+      .walk(p)
+      .filter((r) => r.kind !== 'docs')
+      .map(({ node }) => model.text(node))
+    if (blocks.length) context.当前项目正文 = blocks
     if (s.focus) context.本场已有判断 = s.focus
     if (e.gap) context.待核问题 = e.gap
   }

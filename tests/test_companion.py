@@ -25,6 +25,122 @@ class SharedNotebook(unittest.TestCase):
     def read(self):
         return store.read(self.home)
 
+    def test_shared_example_and_section_references(self):
+        example = json.loads((ROOT / "src/example.json").read_text(encoding="utf8"))
+        store.replace(self.home, {"revision": 0, "data": example})
+        p = self.read()["data"]["projects"][0]
+        self.assertEqual("book", p["id"])
+        sec = next(x for x in p["sections"] if x["id"] == "work")
+        original = sec["pillars"][2]["children"][1]
+        self.assertEqual("w32", original["id"])
+        patch = [
+            {
+                "id": "work",
+                "pillars": [{"id": "stage3", "children": [{"id": "w32", "cue": "候选提词"}]}],
+            }
+        ]
+        receipt = self.write(id="book", sections=patch)
+        self.assertIn("w32.cue", receipt["pending"])
+        data = self.read()["data"]
+        new = data["projects"][0]["sections"][2]["pillars"][2]["children"][1]
+        self.assertEqual(original["cue"], new["cue"])
+        self.assertEqual("候选提词", new["pending"]["cue"])
+        self.assertEqual(data["faqs"], example["faqs"])
+        self.assertEqual(data["sessions"], example["sessions"])
+        self.assertEqual(data["projects"][1:], example["projects"][1:])
+        self.assertEqual(receipt["revision"], self.write(id="book", sections=patch)["revision"])
+
+    def test_invalid_links_do_not_poison_database(self):
+        p = self.write(
+            source="项目", sections=[{"id": "main", "label": "背景", "overview": "原文"}]
+        )["project"]
+        before = self.read()
+        for row in [
+            {"id": "point", "title": "问题", "refs": ["missing"]},
+            {"id": "point", "title": "问题", "body": "[[缺解释]]"},
+            {"id": "point", "title": "问题", "body": "原答", "sources": ["missing"]},
+            {"id": "main", "title": "重复编号", "body": "重复"},
+        ]:
+            with self.assertRaises(ValueError):
+                self.write(id=p, sections=[{"id": "main", "items": [row]}])
+        with self.assertRaises(ValueError):
+            store.write(
+                self.home,
+                "session",
+                {
+                    "title": "虚构岗位",
+                    "entries": [
+                        {"id": p, "followups": [{"id": "q", "at": "unknown", "q": "哪个项目？"}]}
+                    ],
+                },
+            )
+        with self.assertRaises(ValueError):
+            store.write(self.home, "faq", {"title": "取舍", "refs": [p + "/gone"]})
+        self.assertEqual(before, self.read())
+
+    def test_published_skill_examples_and_partial_updates(self):
+        import re
+
+        files = list((ROOT / ".agents/skills").glob("*/references/records.md"))
+        self.assertEqual(2, len(files))
+        self.assertEqual(files[0].read_bytes(), files[1].read_bytes())
+        cases = re.findall(r"```json\n(.*?)\n```", files[0].read_text(encoding="utf8"), re.S)
+        self.assertEqual(3, len(cases))
+        p = self.write(**json.loads(cases[0]))["project"]
+        for kind, raw in zip(["faq", "session"], cases[1:]):
+            store.write(self.home, kind, json.loads(raw.replace("PROJECT", p)))
+        self.write(
+            id=p,
+            sections=[
+                {
+                    "id": "work",
+                    "pillars": [
+                        {
+                            "id": "path",
+                            "children": [{"id": "new", "title": "第二步", "body": "核对库存"}],
+                        }
+                    ],
+                }
+            ],
+        )
+        data = self.read()["data"]
+        self.assertEqual(2, len(data["projects"][0]["sections"][2]["pillars"][0]["children"]))
+        self.assertEqual(data["faqs"][0]["refs"], [p + "/timing"])
+        self.assertEqual(data["sessions"][0]["entries"][0]["followups"][0]["at"], "timing")
+
+    def test_existing_short_record_can_grow_tabs_without_losing_edits(self):
+        key = self.write(source="一个真实动作", role="我负责回访")["project"]
+        self.write(
+            id=key,
+            company="学校",
+            tabs=[
+                {
+                    "id": "pilot",
+                    "label": "试点",
+                    "sections": [
+                        {
+                            "id": "work",
+                            "label": "主要工作",
+                            "items": [
+                                {"id": "visit", "title": "回访", "cue": "原提词", "body": "原文"}
+                            ],
+                        }
+                    ],
+                }
+            ],
+        )
+        self.assertEqual(self.read()["data"]["projects"][0]["role"], "我负责回访")
+        rec = self.write(
+            id=key,
+            tabs=[
+                {
+                    "id": "pilot",
+                    "sections": [{"id": "work", "items": [{"id": "visit", "body": "新提议"}]}],
+                }
+            ],
+        )
+        self.assertIn("visit.body", rec["pending"])
+
     def test_project_before_any_job_and_retry(self):
         item = self.write(source="我做过一轮访谈。", role="访谈")
         self.assertFalse(self.write(source="我做过一轮访谈。", role="访谈")["created"])
@@ -99,8 +215,9 @@ class SharedNotebook(unittest.TestCase):
     def test_failed_launch_reports_saved_record_and_exact_recovery(self):
         import contextlib
         import io
-        import notes
         from unittest.mock import patch
+
+        import notes
 
         payload = self.home.parent / "request.json"
         payload.write_text(json.dumps({"source": "校园借阅"}), encoding="utf8")

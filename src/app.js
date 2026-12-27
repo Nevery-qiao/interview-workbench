@@ -108,11 +108,10 @@ if (!shared)
     unsaved = true
   }
 let selfMode = false
-let page = db.active ? 'session' : 'new',
+let page = db.active ? 'session' : db.projects.length ? 'library' : 'new',
   tab = 'card',
   pid = '',
   libId = '',
-  query = '',
   previous = null
 const data = () => demo || db
 const current = () => N.byId(data().sessions, data().active)
@@ -196,6 +195,16 @@ function render(scroll = true) {
   if (page !== 'session' || tab !== 'practice') selfMode = false
   if (dlg.open) dlg.close()
   if (page === 'session' && !current()) page = 'new'
+  const reading = ['library', 'faq', 'session', 'new'].includes(page)
+  document.body.classList.toggle('reading', reading)
+  $('bar').hidden = reading
+  if (reading) {
+    $('bar').innerHTML = ''
+    banner()
+    Reader.mount(scroll)
+    return
+  }
+  Reader.leave()
   const item = (action, label, on) =>
     btn(action, label, 'nav' + (on ? ' selected' : ''), '', on ? 'aria-current="page"' : '')
   $('bar').innerHTML =
@@ -219,19 +228,9 @@ function render(scroll = true) {
     btn('help', '使用帮助', 'plain', 'help') +
     '</div></div>'
   banner()
-  root.innerHTML =
-    page === 'materials'
-      ? materialsPage()
-      : page === 'new'
-        ? conversationHome()
-        : page === 'manual'
-          ? manualPage()
-          : page === 'library'
-            ? library()
-            : sessionPage()
+  root.innerHTML = page === 'materials' ? materialsPage() : manualPage()
   if (scroll) window.scrollTo(0, 0)
   if (page === 'materials') fetchMaterials().catch((err) => toast(err.message))
-  if ($('results')) filterList()
 }
 function manualPage() {
   const d = data().draft,
@@ -303,92 +302,22 @@ function segments(v) {
     ? '按空行或项目标题分为 ' + n + ' 段，可在下一步调整。'
     : '多个项目请用空行分开。建议删去姓名、电话等隐私信息。'
 }
-function sessionPage() {
-  const s = current(),
-    e = active(),
-    p = project()
-  if (!e)
-    return (
-      '<div class="wrap work narrow"><div class="row">' +
-      btn('sessions', '全部场次', 'plain', 'folder') +
-      btn('new', '新建面试', 'secondary', 'plus') +
-      '</div><div class="workhead"><h1>' +
-      esc(s.title) +
-      '</h1>' +
-      btn('editSession', '编辑岗位', 'link', 'pen') +
-      '</div><section class="paper sheetcontent">' +
-      (s.focus ? '<div class="lead">' + lines(s.focus) + '</div>' : '') +
-      '<h2>岗位描述</h2>' +
-      lines(s.jd) +
-      '<h3>让 Agent 帮你选项目</h3>' +
-      openerBody({
-        title: '为这场面试选项目',
-        text: pickProjectText(s),
-        manual: 'manualAdd',
-        fallback: '手动选择或添加',
-      }) +
-      '</section></div>'
-    )
-  const side = (main, label) =>
-    '<div class="sidehead">' +
-    label +
-    '</div>' +
-    s.entries
-      .filter((x) => x.main === main)
-      .map((x) => {
-        const c = card(x.id)
-        return btn(
-          'switch',
-          '<span>' + esc(c.title) + '</span>' + icon('right', 14),
-          'sideitem' + (x === e ? ' selected' : ''),
-          '',
-          idAttr(x.id),
-        )
-      })
-      .join('')
+function emptySession(s) {
   return (
-    '<div class="wrap work"><div class="row top-actions">' +
-    btn('sessions', '全部场次' + icon('down', 15), 'plain', 'folder') +
-    btn('new', '新建面试', 'secondary small', 'plus') +
-    '</div>' +
-    '<div class="workhead"><div><h1>' +
+    '<h1>' +
     esc(s.title) +
     '</h1>' +
-    btn('editSession', '岗位与投递材料', 'link', 'file') +
-    '</div><div class="buttons">' +
-    btn('export', '导出复习页', 'secondary', 'save') +
-    btn('coach', 'AI 陪练', 'primary', 'magic') +
-    '</div></div>' +
-    '<div class="layout"><aside class="paper side">' +
-    side(true, '重点复习') +
-    (s.entries.some((x) => !x.main) ? side(false, '简历备查') : '') +
-    btn('addProject', '补充项目', 'link', 'plus') +
-    '<hr>' +
-    btn('recap', '面后复盘' + (s.recap ? ' · 已记录' : ''), 'plain', 'chat') +
-    '</aside>' +
-    '<section class="paper sheet"><div class="row title"><h2>' +
-    esc(p.title) +
-    '</h2>' +
-    btn('manageProject', '管理', 'plain', 'pen') +
-    '</div>' +
-    '<div class="tabs">' +
-    [
-      ['card', '项目复盘'],
-      ['practice', '追问练习'],
-      ['review', '复习提词'],
-    ]
-      .map(([id, label]) =>
-        btn('tab', label, 'nav' + (tab === id ? ' selected' : ''), '', idAttr(id)),
-      )
-      .join('') +
-    '</div>' +
-    '<div class="sheetcontent">' +
-    (tab === 'card'
-      ? cardPage(s, p, e)
-      : tab === 'practice'
-        ? practice(s, p, e)
-        : reviewPage(s, p, e)) +
-    '</div></section></div></div>'
+    btn('editSession', '编辑岗位', 'link', 'pen') +
+    (s.focus ? lines(s.focus) : '') +
+    '<h2>岗位描述</h2>' +
+    lines(s.jd) +
+    '<h2>让 Agent 帮你选项目</h2>' +
+    openerBody({
+      title: '为这场面试选项目',
+      text: pickProjectText(s),
+      manual: 'manualAdd',
+      fallback: '手动选择或添加',
+    })
   )
 }
 const status = () =>
@@ -409,76 +338,6 @@ const shareHint = (p) => {
 }
 const quote = (p) =>
   '<details class="quote" open><summary>项目原文</summary>' + lines(p.source) + '</details>'
-function projectReading(p) {
-  const items = [...N.fields, ['gap', '待核对']].filter(([key]) => p[key]?.trim())
-  return items.length
-    ? '<dl class="project-reading">' +
-        items
-          .map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + lines(p[key]) + '</dd></div>')
-          .join('') +
-        '</dl>'
-    : hint('可以让 Agent 从这段原文开始，带你聊清自己的贡献和项目结果。')
-}
-function projectFields(p) {
-  return (
-    pendingFields(p) +
-    '<div class="project-tools">' +
-    btn(
-      page === 'library' ? 'refine' : 'coachProject',
-      '和 Agent 继续梳理',
-      'secondary small',
-      'chat',
-    ) +
-    btn(
-      'editFields',
-      '手动修改',
-      'plain',
-      'pen',
-      'aria-expanded="false" aria-controls="fieldEditor"',
-    ) +
-    '</div>' +
-    '<section id="reading">' +
-    projectReading(p) +
-    '</section>' +
-    '<section id="fieldEditor" hidden><div class="row note">' +
-    hint(shareHint(p)) +
-    status() +
-    '</div>' +
-    N.fields
-      .map(([k, label, ph]) => block(label, area(k, p[k], ph, 2, 'data-field="' + k + '"')))
-      .join('') +
-    (p.gap ? block('项目待核对', area('projectGap', p.gap, '', 2, 'data-field="gap"')) : '') +
-    footer(btn('editFields', '完成修改', 'secondary', 'check')) +
-    '</section>'
-  )
-}
-function cardPage(s, p, e) {
-  const match = N.signals(s, p)[0]
-  const advice = match
-    ? (match.score
-        ? '岗位提到「' +
-          match.job[0] +
-          '」，这段经历里有「' +
-          (match.same[0] || match.related[0]) +
-          '」。'
-        : '岗位提到「' + match.job[0] + '」。先判断这段经历是否合适。') + match.q
-    : '先说清楚你亲自做的一个决定，为什么选它，以及后来发生了什么。'
-  return (
-    '<div class="lead"><strong>' +
-    icon('star', 16) +
-    (e.main && s.focus ? '本场复习重点' : '练习建议 · 本地关键词') +
-    '</strong>' +
-    lines((e.main && s.focus) || advice) +
-    (e.gap ? '<p class="gap">待核对 · ' + esc(e.gap) + '</p>' : '') +
-    '</div>' +
-    quote(p) +
-    projectFields(p) +
-    footer(
-      btn('practice', '查看追问', 'secondary', 'book') +
-        btn('coach', '和 Agent 试讲', 'primary', 'chat'),
-    )
-  )
-}
 function practice(s, p, e) {
   const qs = N.questions(s, p, e),
     q = e.current || qs[e.step % qs.length]
@@ -503,7 +362,6 @@ function practice(s, p, e) {
       'aria-label="我的回答"',
     ) +
     '<div class="row note">' +
-    status() +
     btn('customQ', '自己录入一道问题', 'link', 'plus') +
     '</div>' +
     footer(btn('review', '查看提词', 'secondary', 'book') + go('answer', '保存并追问')) +
@@ -511,11 +369,11 @@ function practice(s, p, e) {
     '<div class="history"><h3>练习记录 · ' +
     e.history.length +
     '</h3>' +
-    history(e) +
+    answerHistory(e) +
     '</div>'
   )
 }
-function history(e) {
+function answerHistory(e) {
   return (
     e.history
       .slice()
@@ -533,6 +391,30 @@ function history(e) {
   )
 }
 function cues(p) {
+  if (p.sections?.length || p.tabs?.length) {
+    return (
+      '<div class="wb-outline">' +
+      Book.walk(p)
+        .filter(({ kind }) => kind !== 'docs')
+        .map(({ node: r, kind }) => {
+          const heading = kind === 'sections' || kind === 'tabs'
+          const text = r.cue || r.goal || r.overview
+          return (
+            '<button data-read="goto" data-id="' +
+            esc(p.id + '/' + r.id) +
+            '" class="' +
+            (heading ? 'outline-head' : 'outline-point') +
+            '"><strong>' +
+            esc([r.num, r.title || r.label].filter(Boolean).join(' ')) +
+            '</strong>' +
+            (text ? '<span>' + esc(text) + '</span>' : '') +
+            '</button>'
+          )
+        })
+        .join('') +
+      '</div>'
+    )
+  }
   const body = N.fields
     .filter(([k]) => p[k].trim())
     .map(
@@ -558,106 +440,12 @@ function reviewPage(s, p, e) {
     '<h3>可能的追问</h3>' +
     qs.map((q, i) => btn('ask', esc(q) + icon('right', 14), 'ask', '', idAttr(i))).join('') +
     '<h3>练习记录</h3>' +
-    history(e) +
+    answerHistory(e) +
     (s.recap ? '<h3>面后复盘</h3>' + lines(s.recap) : '') +
     footer(
       btn('practice', '查看练习题', 'secondary') + btn('coach', '和 Agent 试讲', 'primary', 'chat'),
     )
   )
-}
-function library() {
-  const p = card(libId)
-  if (!p)
-    return (
-      '<div class="wrap work"><div class="workhead"><div><h1>经历库</h1>' +
-      hint('同一份项目经历，可以用于多场面试。') +
-      '</div>' +
-      '<div class="buttons">' +
-      (shared && !demo ? btn('materials', '放入材料箱', 'plain', 'up') : '') +
-      (data().projects.length ? btn('addExperience', '梳理新经历', 'primary', 'chat') : '') +
-      '</div>' +
-      '</div>' +
-      (data().projects.length
-        ? '<div class="search">' +
-          icon('search') +
-          input('search', query, '搜索项目、数字、追问或复盘') +
-          '</div><div id="results" class="results"></div>'
-        : '<section class="paper sheetcontent blank-library"><h2>从你最近做过的一件事聊起</h2>' +
-          hint('复制下面这段话发给 Agent，不用先创建面试。') +
-          openerBody(openers.experience) +
-          '</section>') +
-      '</div>'
-    )
-  const links = data().sessions.filter((s) => N.byId(s.entries, p.id))
-  return (
-    '<div class="wrap work narrow">' +
-    btn('library', '所有经历', 'link', 'left') +
-    '<div class="workhead"><h1>' +
-    esc(p.title) +
-    '</h1>' +
-    '<div class="buttons">' +
-    btn('reuse', '用它准备新面试', 'primary', 'magic') +
-    '</div>' +
-    '</div>' +
-    '<section class="paper sheetcontent">' +
-    quote(p) +
-    projectFields(p) +
-    '<h3>相关面试</h3>' +
-    (links
-      .map(
-        (s) =>
-          '<div class="related">' +
-          btn('visit', esc(s.title) + icon('right'), 'link', '', idAttr(s.id)) +
-          (s.recap ? lines(s.recap) : '') +
-          history(N.byId(s.entries, p.id)) +
-          '</div>',
-      )
-      .join('') || hint('还没有关联的面试。')) +
-    footer(
-      btn('deleteProject', '删除这份经历', 'plain danger') +
-        btn('editSource', '编辑原文与标题', 'secondary', 'pen'),
-    ) +
-    '</section></div>'
-  )
-}
-function filterList() {
-  const term = query.trim().toLowerCase()
-  let out = ''
-  for (const p of data().projects) {
-    const rel = data().sessions.filter((s) => N.byId(s.entries, p.id))
-    const strings = [p.source, p.title, p.gap || '', ...N.fields.map(([k]) => p[k])]
-    for (const s of rel) {
-      const e = N.byId(s.entries, p.id)
-      strings.push(
-        s.title,
-        s.recap,
-        e.main ? s.focus : '',
-        e.gap,
-        ...N.questions(s, p, e),
-        ...e.history.flatMap((h) => [h.q, h.a]),
-      )
-    }
-    const hit = strings.find((t) => t.toLowerCase().includes(term))
-    if (!hit) continue
-    const i = hit.toLowerCase().indexOf(term)
-    out += btn(
-      'openProject',
-      '<span><strong>' +
-        esc(p.title) +
-        '</strong><span class="desc">' +
-        esc(N.shorten(hit.slice(Math.max(0, i - 20)), 80)) +
-        '</span></span><span class="count">' +
-        (Object.keys(p.pending || {}).length ? '有修改建议 · ' : '') +
-        rel.length +
-        ' 场面试 ' +
-        icon('right', 15) +
-        '</span>',
-      'paper librow',
-      '',
-      idAttr(p.id),
-    )
-  }
-  $('results').innerHTML = out || hint('没有找到相关内容，试试更短的关键词。')
 }
 function sessionList() {
   modal(
@@ -770,7 +558,7 @@ function coach(kind) {
       ) +
       '<div class="buttons">' +
       (s.jd ? shareField('jd', '岗位描述') : '') +
-      shareField('card', '已有提词') +
+      shareField('card', '已有提词与项目正文') +
       (e.history.length ? shareField('history', '练习记录') : '') +
       (s.entries.length > 1 ? shareField('others', '本场其他项目原文') : '') +
       '</div>' +
@@ -876,27 +664,35 @@ function dataModal() {
   )
 }
 function help() {
+  const edition = demo
+    ? '你正在看虚构示例，退出示例后会回到自己的资料。'
+    : shared
+      ? '你打开的是本机连接版。Agent 写好后，点它返回的链接检阅，或回到这里查看。'
+      : '这是免安装版。记录保存在当前浏览器。要让 Agent 直接写入，请使用安装后返回的本机链接。'
   modal(
-    '从这里开始',
-    (!demo
-      ? btn('guide', shared ? '如何让 Agent 直接整理' : '连接本地 Agent', 'secondary', 'magic')
-      : '') +
-      '<h3>想试试看？</h3>' +
-      hint('用虚构示例了解一场面试。示例不会写入自己的经历库。') +
-      (!demo ? btn('demo', '用示例体验', 'secondary', 'play') : '') +
-      '<h3>1　从对话开始</h3>' +
-      hint(
-        '首页选「梳理一段经历」或「准备一场面试」，复制开场白发给装好面试手记的 Agent。可以直接聊刚做过的事，也可以发招聘截图、简历或项目文档。',
-      ) +
-      '<h3>2　回来检阅和练习</h3>' +
-      hint(
-        '点 Agent 返回的链接查看项目和追问。你可以修改自己的原句，也可以在「追问练习」挑一道题继续和 Agent 聊。',
-      ) +
-      '<h3>3　需要自己记时</h3>' +
-      hint(
-        '在开场白下方选「手动记录」或「手动填写」。在项目中点「手动修改」可以直接改原句，改动自动保存。自助练习可以在题目下面展开。',
-      ) +
-      footer(btn('data', '管理备份', 'secondary', 'archive') + btn('close', '明白了', 'primary')),
+    '怎样用面试手记',
+    hint(edition) +
+      (!demo
+        ? footer(
+            btn('demo', '先看一个完整项目', 'secondary', 'play') +
+              btn('guide', shared ? '本机连接说明' : '获取安装指令', 'primary', 'magic'),
+          )
+        : '') +
+      '<h3>第一步　把手头的材料交给 Agent</h3>' +
+      '<p>在你本来就在用的对话里说就行。现在没有面试，也可以先存项目。</p>' +
+      '<blockquote>把刚才讨论的项目整理进面试手记。先看我做了哪些决定，为什么这么做，哪里不清楚就问我。</blockquote>' +
+      '<p>只有简历时，直接把 PDF 发给能够读文件的助手。新对话未必知道你以前聊过什么，需要时把相关材料一并发过去。</p>' +
+      '<h3>第二步　打开工作总表，先看主线</h3>' +
+      '<p>左边按公司和业务找项目。点「主要工作」，只读标题和提词试着讲一次。再点开某一条，核对过程、自己负责的部分和结果。重点看数字的比较口径。</p>' +
+      '<p>试试示例里的 3.2。用 / 或 ⌘K 搜 41%，展开「首次借阅率」旁的问号，点「试点复盘」看分母。按 Esc 回到原处。想修改时，把指针移到段落标题，点「修改」。</p>' +
+      '<h3>第三步　拿到面试邀请，再挑重点</h3>' +
+      '<blockquote>这是岗位截图和投递简历。帮我选主讲项目，把最可能被问到的问题放在原话旁边，先陪我练一题。</blockquote>' +
+      '<p>本场左栏点问题，正文会展开对应段落。练过后记录实际回答。把下次还能用的判断交给 Agent 放到「常见问题」，引用这次的项目原文。</p>' +
+      '<h3>保存和找回</h3>' +
+      '<p>网页不会替你发送消息。助手的权限和读图能力由你使用的工具决定。没有自动写入时，先检查打开的是不是它返回的本机链接。页面打不开时，让它读回刚才的记录，只恢复链接。</p>' +
+      '<p>手动填写可从首页的开场白下方进入。旧项目可以继续补充。升级或换设备前请下载完整备份，材料箱原件另存。不要把本机链接、个人资料或备份发到公开区域。</p>' +
+      footer(btn('data', '管理备份', 'secondary', 'archive') + btn('close', '知道了', 'primary')),
+    true,
   )
 }
 function download(name, content, type = 'text/plain') {
@@ -919,7 +715,7 @@ function ask(title, message, action, label = '确认删除') {
   )
 }
 function home() {
-  page = current() ? 'session' : 'new'
+  page = current() ? 'session' : data().projects.length ? 'library' : 'new'
   pid = ''
   tab = 'card'
   render()
@@ -972,19 +768,6 @@ const actions = {
   },
   refine() {
     projectOpener('refine')
-  },
-  editFields() {
-    const editor = $('fieldEditor'),
-      opening = editor.hidden
-    editor.hidden = !opening
-    $('reading').hidden = opening
-    const trigger = root.querySelector('[aria-controls="fieldEditor"]')
-    trigger.setAttribute('aria-expanded', String(opening))
-    trigger.innerHTML = opening ? icon('check') + '完成修改' : icon('pen') + '手动修改'
-    if (!opening) {
-      $('reading').innerHTML = projectReading(page === 'library' ? card(libId) : project())
-      trigger.focus()
-    }
   },
   manualAdd: addProject,
   questionTalk: questionOpener,
@@ -1073,14 +856,23 @@ const actions = {
   data: dataModal,
   sessions: sessionList,
   editSession,
-  demo() {
-    if (!demo) previous = { page, tab, pid, libId, query }
+  demo(id) {
+    if (!demo) previous = { page, tab, pid, libId }
     demo = N.sample()
-    home()
+    libId = demo.projects[0].id
+    tab = 'card'
+    pid = ''
+    if (id === 'question')
+      Reader.go({ session: demo.active, project: libId, question: 'ask-proof' })
+    else Reader.go({ project: libId, ref: id === 'numbers' ? 'w32' : '' })
   },
   exit() {
+    Reader.leave()
     demo = null
-    ;({ page, tab, pid, libId, query } = previous)
+    try {
+      window.history.replaceState(null, '', shared ? '#key=' + sessionKey : location.pathname)
+    } catch {}
+    ;({ page, tab, pid, libId } = previous)
     render()
   },
   manualInterview() {
@@ -1227,9 +1019,8 @@ const actions = {
     )
   },
   library() {
+    libId = page === 'session' && current() ? active()?.id || '' : card(libId) ? libId : ''
     page = 'library'
-    libId = ''
-    query = ''
     render()
   },
   openProject(id) {
@@ -1239,7 +1030,7 @@ const actions = {
   visit(id) {
     data().active = id
     persist()
-    openProject(libId, 'review')
+    openProject(libId, 'card')
   },
   manualReuse() {
     if (!data().draft.selected.includes(libId)) data().draft.selected.push(libId)
@@ -1247,6 +1038,16 @@ const actions = {
     actions.manualInterview()
   },
   deleteProject() {
+    const refs = Book.index(data()).uses
+    if (
+      Book.walk(card(libId)).some(({ node }) =>
+        refs.get(libId + '/' + node.id)?.some((u) => u.faq || (u.p && u.p.id !== libId)),
+      )
+    )
+      return modal(
+        '项目有原文引用',
+        hint('常见问题或其他项目还在引用这段经历。请先从「关联资料」核对去向。'),
+      )
     const related = data().sessions.filter((s) => N.byId(s.entries, libId))
     if (related.length)
       return modal(
@@ -1382,6 +1183,7 @@ const actions = {
       '清空本机记录？',
       '将删除这份资料库中的面试、经历和草稿，材料箱不受影响。若需要保留，请先导出备份。',
       () => {
+        Reader.reset()
         db = N.empty()
         persist()
         home()
@@ -1420,10 +1222,6 @@ document.addEventListener('input', (ev) => {
       qs = N.questions(current(), project(), e)
     if (!e.current) e.current = qs[e.step % qs.length]
     e.answer = el.value
-  } else if (el.id === 'search') {
-    query = el.value
-    filterList()
-    return
   } else if (el.id === 'prompt') {
     document.querySelector('[data-act="copy"]').textContent = '复制任务'
     $('err').textContent = ''
@@ -1477,6 +1275,7 @@ document.addEventListener('change', async (ev) => {
           next.projects.length +
           ' 份经历。恢复会替换当前资料库的项目、面试和草稿，请先备份现有内容。',
         () => {
+          Reader.reset()
           db = next
           broken = false
           persist()
@@ -1494,6 +1293,7 @@ function pendingFields(p) {
   if (!keys.length) return ''
   const labels = Object.fromEntries([
     ...N.fields,
+    ...Book.meta.map((k) => [k, Book.fields[k]]),
     ['source', '项目原文'],
     ['title', '项目名称'],
     ['gap', '项目待核对'],

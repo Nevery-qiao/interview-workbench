@@ -1,3 +1,4 @@
+const Model = typeof module === 'undefined' ? Book : require('./book')
 // Local data model. One project can participate in many interviews.
 const Notes = (() => {
   const fields = [
@@ -145,7 +146,14 @@ const Notes = (() => {
   ]
   function signals(s, p) {
     const jd = (s.title + ' ' + s.jd).toLowerCase()
-    const body = [p.title, p.source, ...fields.map(([k]) => p[k])].join(' ').toLowerCase()
+    const body = [
+      p.title,
+      p.source,
+      ...Model.walk(p).map((r) => Model.text(r.node)),
+      ...fields.map(([k]) => p[k]),
+    ]
+      .join(' ')
+      .toLowerCase()
     return themes
       .map(([label, words, q]) => {
         const job = words.filter((x) => jd.includes(x.toLowerCase()))
@@ -177,7 +185,9 @@ const Notes = (() => {
   }
   // Longer shared phrases also work for roles outside the small theme dictionary.
   function overlap(s, p) {
-    const body = (p.title + ' ' + p.source).toLowerCase()
+    const body = [p.title, p.source, ...Model.walk(p).map((x) => Model.text(x.node))]
+      .join(' ')
+      .toLowerCase()
     const terms = new Set()
     for (const token of (s.title + ' ' + s.jd)
       .toLowerCase()
@@ -266,6 +276,7 @@ const Notes = (() => {
     const theme = signals(s, p)[0]
     return [
       ...new Set([
+        ...(e.followups || []).map((q) => q.q),
         ...e.questions,
         '你提到「' + quote + '」。其中哪一步是你本人做的？',
         ...(num ? ['你说的「' + num + '」是怎么统计的？对比的两组有什么不同？'] : []),
@@ -296,6 +307,8 @@ const Notes = (() => {
       const p = byId(db.projects, e.id)
       lines.push('## ' + (e.main ? '重点' : '备查') + ' · ' + p.title, '', p.source, '')
       for (const [key, label] of fields) if (p[key]) lines.push('### ' + label, '', p[key], '')
+      lines.push(...Model.exportSections(p, db))
+      for (const q of e.followups || []) lines.push('### ' + q.q, '', q.a || '', q.gap || '', '')
       if (e.gap) lines.push('待核对 · ' + e.gap, '')
       if (e.history.length)
         lines.push('### 练习记录', '', ...e.history.flatMap((h) => [h.q, '', h.a, '']))
@@ -313,31 +326,9 @@ const Notes = (() => {
   }
   const ordered = (s) => s.entries.slice().sort((a, b) => Number(b.main) - Number(a.main))
   function sample() {
-    const db = empty()
-    const s = create(db, {
-      title: '晴谷书屋 · 增长产品经理 · 一面',
-      jd: '负责读者的首次借阅转化，用漏斗数据定位流失环节，协同运营设计小规模实验。',
-      resume:
-        '新读者首次借阅优化\n负责新手引导改版，试点期首次借阅率从 32% 升至 41%。\n\n书友会报名工具\n访谈 6 位领读人，设计活动报名与候补流程。',
-    })
-    const p = db.projects[0]
-    Object.assign(p, {
-      goal: '新读者找到了想读的书，却在填写取书信息时退出。先让更多人走完第一次借阅。',
-      role: '我拆了借阅漏斗，回访中途退出的读者，负责取书页方案和试点复盘。',
-      decision:
-        '先展示可取书的门店和时间，再请读者填写信息。访谈发现大家担心白跑一趟，发优惠券解决不了这个问题。',
-      result:
-        '两家试点店改版前后各看两周。注册后 7 天内完成首次借阅的比例从 32% 升至 41%。同期做了开学季活动，不能把全部变化归给改版。',
-    })
-    s.focus = '面试官可能顺着首次借阅率追问，重点讲清你怎么找到问题，以及结果能说明什么。'
-    const chosen = byId(s.entries, p.id)
-    for (const item of s.entries) item.main = item === chosen
-    chosen.questions = [
-      '首次借阅率从 32% 到 41%，怎么判断其中有多少来自这次改版？',
-      '你怎么知道读者担心白跑一趟？为什么不先发优惠券？',
-    ]
-    chosen.gap = '如果再做一次试点，如何把开学季活动的影响分开？'
-    return db
+    return JSON.parse(
+      JSON.stringify(typeof module === 'undefined' ? exampleData : require('./example.json')),
+    )
   }
   function backup(raw) {
     const db = JSON.parse(raw)
@@ -360,7 +351,12 @@ const Notes = (() => {
     strings(db.draft, ['title', 'jd', 'resume'])
     list(db.draft.selected)
     for (const p of db.projects) {
-      const keys = ['title', 'source', ...fields.map(([k]) => k)]
+      const keys = [
+        'title',
+        'source',
+        ...Model.meta.filter((k) => k in p),
+        ...fields.map(([k]) => k),
+      ]
       strings(p, keys)
       assert(str(p.gap ?? ''))
       list(p.protected || [])
@@ -387,6 +383,7 @@ const Notes = (() => {
         for (const record of e.history) strings(record, ['q', 'a'])
       }
     }
+    Model.validate(db)
     return db
   }
   const target = (s, p) => s.id + '/' + p.id

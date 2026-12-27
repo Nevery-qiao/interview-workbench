@@ -16,6 +16,8 @@ const openers = {
   },
 }
 function exampleMessage(info) {
+  if (page === 'faq')
+    return '虚构演练，请勿读写真实经历库。请用一个虚构例子带我练习如何解释项目效果。'
   // A demo must never ask an Agent to modify the user's real records.
   const scripts = {
     manualExperience: '带我复盘一次图书借阅流程改版，先问我当时做了什么。',
@@ -113,48 +115,46 @@ function interviewInfo() {
 }
 function conversationHome() {
   const again = current()
-  const cards = Object.entries(openers)
-    .map(([kind, base]) => {
-      const info = kind === 'interview' ? interviewInfo() : base
-      return (
-        '<article class="paper conversation ' +
-        kind +
-        '"><h2><span class="topic-icon">' +
-        icon(info.icon, 23) +
+  const topics = [openers.experience, interviewInfo()]
+    .map(
+      (info, i) =>
+        '<section class="conversation ' +
+        (i ? 'interview' : 'experience') +
+        '"><h2><span class="pillar-num">0' +
+        (i + 1) +
         '</span>' +
         info.title +
         '</h2>' +
         openerBody(info) +
-        '</article>'
-      )
-    })
+        '</section>',
+    )
     .join('')
   return (
-    '<div class="wrap start welcome"><section class="hero"><div>' +
-    '<h1>和 <span class="mark">Agent</span> 聊一聊</h1>' +
-    '<p>复制一句发给你的 Agent。聊完后，点它发回的链接查看整理结果。</p>' +
-    btn('demo', '用示例体验', 'example', 'play') +
+    '<section class="wb-home"><div class="top-meta"><span class="kicker">面试手记 · ' +
+    (shared ? '本机资料库' : '免安装体验版') +
+    '</span>' +
+    btn('help', '使用说明', 'wb-action', 'help') +
     '</div>' +
-    $('art').innerHTML +
-    '</section>' +
-    '<div class="conversation-grid">' +
-    cards +
+    '<h1>在 Agent 里聊，回到这里看项目</h1>' +
+    '<p>从一段已经聊过的经历开始，或者把简历和岗位截图直接发给 Agent。它整理好后，点返回的链接检阅。</p>' +
+    '<div class="wb-sample">' +
+    btn('demo', '打开完整示例', 'wb-action', 'book') +
+    '<span>新读者首次借阅优化</span>' +
+    btn('demo', '直接看 3.2', 'wb-action', 'right', idAttr('numbers')) +
     '</div>' +
     (again
-      ? '<div class="resume-link">' +
-        icon('folder') +
-        ' 继续上次的面试 ' +
-        btn('home', esc(again.title) + icon('right'), 'link') +
+      ? '<div class="wb-resume">继续上次的面试　' +
+        btn('home', esc(again.title), 'wb-action', 'right') +
         '</div>'
       : '') +
-    '<div class="starter-tip">' +
-    icon(shared ? 'file' : 'magic', 19) +
+    topics +
+    '<div class="wb-how">' +
     (shared
-      ? '<span>简历、招聘截图和 PDF 可以直接发给 Agent，也可以先放进材料箱。</span>' +
-        btn('materials', '打开材料箱', 'link', 'right')
-      : '<span>第一次用？让本地 Agent 安装面试手记，之后从它给的链接查看记录。</span>' +
-        btn('guide', '获取安装指令', 'link', 'right')) +
-    '</div></div>'
+      ? '可以直接在原来的对话里说，也可以先把文件放进材料箱。' +
+        btn('materials', '打开材料箱', 'wb-action', 'up')
+      : '第一次用？让你的本地 Agent 安装两个技能和独立经历库。' +
+        btn('guide', '获取安装指令', 'wb-action', 'copy')) +
+    '</div></section>'
   )
 }
 function sessionOpener(kind) {
