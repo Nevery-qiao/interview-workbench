@@ -26,6 +26,7 @@ def build():
         ("/*CORE*/", "core.js"),
         ("/*COACH*/", "coach.js"),
         ("/*SHARED*/", "shared.js"),
+        ("/*OPENERS*/", "openers.js"),
         ("/*APP*/", "app.js"),
     ]:
         assert result.count(marker) == 1

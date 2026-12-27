@@ -8,6 +8,7 @@
 | companion/store.py | SQLite 事务、旧备份校验、版本检查和手改保护 |
 | companion/server.py | 动态端口，只绑定 127.0.0.1，按本次启动凭据读写 |
 | companion/materials.py | 原件副本与处理状态，不启动模型或 OCR |
+| src/openers.js | 对话开场白、场次与项目上下文、复制失败时的文字选择 |
 | src/shared.js | 浏览器与本机资料库同步、直达链接、材料箱 |
 | src/app.js、core.js、coach.js | 工作台、自助练习、复习页与手动回填 |
 | .agents/skills/ | 两个 Agent 技能。prompt 标记之间的部分也用于手动模式 |
@@ -31,6 +32,8 @@ python3 scripts/package.py
 python3 tests/browser.py
 python3 tests/agent_browser.py
 ```
+
+两个浏览器测试都会模拟剪贴板允许和拒绝两种情况，核对开场白和未写入状态，避免影响日常剪贴板。新增入口时，先给能发给 Agent 的当前任务，手动填写留作次选。
 
 发布前在新的临时目录按 [安装说明](install.md) 验证。切勿在测试里写入日常用户的技能目录。检查原件字节不变、助手写入后网页能查看、网页手改可读回、冲突不会覆盖、另一场能复用原项目且回答分开。界面测试使用命令行模拟 Agent 写入，还应在单独的真实 Agent 对话中检查技能使用和材料理解。
 

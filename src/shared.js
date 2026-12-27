@@ -56,6 +56,7 @@ async function saveShared() {
 }
 function acceptShared(state, first) {
   const incoming = N.backup(JSON.stringify(state.data))
+  const previousCount = db.projects.length
   const prior = current()?.id
   db = incoming
   revision = state.revision
@@ -68,7 +69,7 @@ function acceptShared(state, first) {
     } else if (session && N.byId(db.sessions, session)) {
       db.active = session
       page = 'session'
-    } else page = db.active ? 'session' : db.projects.length ? 'library' : 'new'
+    } else page = db.active ? 'session' : 'new'
     if ((requested && !card(requested)) || (session && !N.byId(db.sessions, session)))
       toast('关联记录已移除，已打开当前工作台。')
   } else {
@@ -85,7 +86,7 @@ function acceptShared(state, first) {
     else if (
       page === 'new' &&
       !db.active &&
-      db.projects.length &&
+      db.projects.length > previousCount &&
       !db.draft.resume &&
       !db.draft.jd &&
       !db.draft.title
@@ -184,7 +185,10 @@ function materialsPage() {
     '<strong>拖入原件、粘贴截图，或点这里选择文件</strong><span>简历、JD、项目资料都可以。支持 PDF、办公文档、图片与文本，每份不超过 32 MB。</span><input type="file" id="uploads" multiple></label>' +
     '<div class="row"><label>这批材料用于　<select id="kind"><option value="auto">让 Agent 判断</option><option value="project">整理经历</option><option value="job">面试备战</option></select></label></div>' +
     '<p class="sub">选中的文件会复制到本机材料箱，原文件不变。工作台不读图、不发送给模型。请确认文件适合交给你使用的 Agent。</p>' +
-    '<div class="lead"><strong>接下来，告诉你的 Agent</strong><p>「请读取面试手记材料箱，整理待处理的文件，写入后给我查看链接。」</p></div>' +
+    openerBody({
+      title: '整理材料箱',
+      text: '请用面试手记读取材料箱里待处理的文件，整理项目或准备面试，写好后发我查看链接。',
+    }) +
     '<p id="uploadStatus" role="status"></p><div id="materials" aria-live="polite"></div></div></div>'
   )
 }
@@ -273,13 +277,10 @@ function agentTalk(mode) {
     (mode === 'project'
       ? '根据我的原话带我复盘项目，一次只问最关键的一处。把已明确的内容补进经历库，保留我的手改。'
       : '请以本轮面试官身份只问一个具体问题，等我回答再追问。练完帮我把真实回答和待补的地方留在本场。')
-  modal(
-    '和装好技能的 Agent 继续',
-    hint('直接在原来的对话里说你要练哪场面试。它能读取这份经历，不需要搬运整张卡片。') +
-      area('setup', text, '', 4, 'readonly aria-label="对练邀请"') +
-      footer(btn('copySetup', '复制这句话', 'primary', 'copy')) +
-      '<hr>' +
-      hint('也可以用没有安装技能的聊天工具，手动带回结果。') +
-      footer(btn('externalCoach', '其他聊天工具', 'secondary')),
-  )
+  openerDialog({
+    title: mode === 'project' ? '和 Agent 复盘项目' : '和 Agent 练习面试',
+    text,
+    manual: 'externalCoach',
+    fallback: '用其他聊天工具',
+  })
 }

@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from opener_checks import conversations, copy_openers
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -60,7 +61,8 @@ def main(tmp):
         )
 
         def click(name):
-            page.locator('[data-act="' + name + '"]:visible').first.click()
+            scope = page.locator("dialog") if page.locator("dialog").is_visible() else page
+            scope.locator('[data-act="' + name + '"]:visible').first.click()
 
         def shot(name):
             if args.screens:
@@ -79,22 +81,37 @@ def main(tmp):
         )
         assert call("list") == {"projects": [], "sessions": [], "inbox": 0}
         page.goto(data["url"])
-        expect(page.locator("#title")).to_have_value("")
+        conversations(page)
         shot("connected")
+        copy_openers(page)
+        assert call("status")["revision"] == 0
+        click("manualInterview")
         page.fill("#jd", "校招\n岗位名称：运营专员")
         click("create")
         expect(page.locator("h1")).to_have_text("运营专员")
-        expect(page.get_by_text("这场面试想讲哪个项目？")).to_be_visible()
+        expect(page.locator("#root .opener .message")).to_contain_text("运营专员")
         click("editSession")
         click("deleteSession")
         click("confirm")
-        click("addExperience")
+        conversations(page)
+        click("manualExperience")
         page.fill("#experienceName", "活动报名工具")
         page.fill("#experienceSource", "我负责设计候补报名表单。")
         click("createProject")
         saved()
         assert len(call("list")["projects"]) == 1
         assert call("list")["sessions"] == []
+        click("refine")
+        expect(page.locator("dialog .message")).to_contain_text("活动报名工具")
+        click("close")
+        click("reuse")
+        expect(page.locator("dialog .message")).to_contain_text("活动报名工具")
+        click("close")
+        click("library")
+        click("addExperience")
+        expect(page.locator("dialog .message")).to_contain_text("梳理")
+        expect(page.locator("#experienceSource")).to_have_count(0)
+        click("close")
         click("materials")
         pages = [
             {
@@ -123,6 +140,9 @@ def main(tmp):
         expect(page.get_by_text("已整理", exact=True)).to_be_visible(timeout=7000)
         page.goto(result["url"])
         expect(page.locator("#role")).to_have_value("我整理了试点需求。")
+        expect(page.locator("#role")).not_to_be_visible()
+        expect(page.locator("#reading")).to_contain_text("我整理了试点需求。")
+        click("editFields")
         page.fill("#role", "我负责取书页访谈，没有决定投放节奏。")
         page.locator("h1").click()
         saved()
@@ -150,24 +170,35 @@ def main(tmp):
         assert not call("inbox")
         page.goto(s["url"])
         expect(page.locator("h1")).to_have_text("增长产品经理")
+        shot("project")
         click("coach")
-        expect(page.locator("#setup")).to_have_value(
+        expect(page.locator("dialog .message")).to_have_text(
             "请读取面试手记的「增长产品经理」和「新读者首次借阅优化」。请以本轮面试官身份只问一个具体问题，等我回答再追问。练完帮我把真实回答和待补的地方留在本场。"
         )
         click("close")
         page.locator('[data-id="practice"]').click()
         expect(page.locator(".question")).to_have_text("怎么知道读者担心白跑？")
+        expect(page.locator("#answer")).not_to_be_visible()
+        click("questionTalk")
+        expect(page.locator("dialog .message")).to_contain_text("怎么知道读者担心白跑")
+        click("selfPractice")
         page.fill("#answer", "我回访了三位读者。")
         click("answer")
         saved()
         assert call("get", s["session"])["entries"][0]["history"][0]["a"] == "我回访了三位读者。"
+        click("addProject")
+        expect(page.locator("dialog .message")).to_contain_text("增长产品经理")
+        click("close")
         click("new")
+        expect(page.locator("dialog .message")).to_contain_text("JD")
+        click("manualInterview")
         page.fill("#jd", "校招\n职位名称：用户研究员\n访谈")
         expect(page.locator("#title")).to_have_value("用户研究员")
         click("create")
         saved()
         assert len(call("list")["sessions"]) == 2
         assert len(call("list")["projects"]) == 2
+        click("editFields")
         page.locator("#role").focus()
         call("project", data={"id": key, "result": "首场访谈完成。"})
         page.fill("#role", "本地未提交的修改，不能盖掉其他修改")

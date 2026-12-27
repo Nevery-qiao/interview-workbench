@@ -85,15 +85,6 @@ const file = (id, accept, label) =>
   accept +
   '"></label>'
 const block = (label, body) => '<label class="block"><span>' + label + '</span>' + body + '</label>'
-const empty = (title, desc, action) =>
-  '<div class="empty">' +
-  icon('book', 36) +
-  '<h2>' +
-  title +
-  '</h2>' +
-  hint(desc) +
-  action +
-  '</div>'
 const footer = (content) => '<div class="actions">' + content + '</div>'
 const logo =
   '<svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="33" height="34" rx="9" fill="#175844"/><path d="M10 10h16a3 3 0 0 1 3 3v17H14a4 4 0 0 1-4-4z" fill="#fffbed"/><path d="M11 27q0-2 3-2h15" stroke="#175844" fill="none" stroke-width="2"/><path d="M21 8v11l3-2 3 2V8" fill="#ffb346"/></svg>'
@@ -116,6 +107,7 @@ if (!shared)
     broken = Boolean(original)
     unsaved = true
   }
+let selfMode = false
 let page = db.active ? 'session' : 'new',
   tab = 'card',
   pid = '',
@@ -176,6 +168,9 @@ function toast(text) {
   $('toast').className = 'show'
   toastTimer = setTimeout(() => ($('toast').className = ''), 3000)
 }
+dlg.addEventListener('close', () => {
+  if (!dlg.open) dlg.replaceChildren()
+})
 function modal(title, body, wide = false) {
   dlg.className = wide ? 'wide' : ''
   dlg.innerHTML =
@@ -198,15 +193,17 @@ function error(msg) {
   } else toast(msg)
 }
 function render(scroll = true) {
+  if (page !== 'session' || tab !== 'practice') selfMode = false
   if (dlg.open) dlg.close()
   if (page === 'session' && !current()) page = 'new'
   const item = (action, label, on) =>
     btn(action, label, 'nav' + (on ? ' selected' : ''), '', on ? 'aria-current="page"' : '')
   $('bar').innerHTML =
     '<div class="wrap top">' +
-    btn('home', logo + '面试手记', 'brand') +
+    btn('start', logo + '面试手记', 'brand') +
     '<nav>' +
-    item('home', '面试备战', page === 'new' || page === 'session') +
+    (!demo ? item('start', '首页', page === 'new') : '') +
+    item('interviews', '面试备战', page === 'manual' || page === 'session') +
     item('library', '经历库', page === 'library') +
     (shared && !demo ? item('materials', '材料箱', page === 'materials') : '') +
     '</nav><div class="utils">' +
@@ -226,15 +223,17 @@ function render(scroll = true) {
     page === 'materials'
       ? materialsPage()
       : page === 'new'
-        ? startPage()
-        : page === 'library'
-          ? library()
-          : sessionPage()
+        ? conversationHome()
+        : page === 'manual'
+          ? manualPage()
+          : page === 'library'
+            ? library()
+            : sessionPage()
   if (scroll) window.scrollTo(0, 0)
   if (page === 'materials') fetchMaterials().catch((err) => toast(err.message))
-  if (page === 'library' && !libId) filterList()
+  if ($('results')) filterList()
 }
-function startPage() {
+function manualPage() {
   const d = data().draft,
     again = data().sessions.length > 0
   const selection = data()
@@ -250,31 +249,13 @@ function startPage() {
     )
     .join('')
   return (
-    '<div class="wrap start"><section class="hero"><div>' +
-    (again ? btn('home', '返回当前场次', 'link', 'left') : '') +
-    '<h1>准备<span class="mark">' +
-    (again ? '下一场' : '一场') +
-    '</span>面试</h1><p>从一段真实经历开始，理清项目，练习追问。</p>' +
-    '<div class="buttons">' +
-    (!demo ? btn('demo', '用示例体验', 'example', 'play') : '') +
-    btn('addExperience', '先记一段经历', 'link heroLink', 'plus') +
-    '</div>' +
-    '</div>' +
-    $('art').innerHTML +
-    '</section>' +
+    '<div class="wrap start manual">' +
+    btn('start', '返回首页', 'link', 'left') +
+    '<div class="workhead"><h1>手动准备面试</h1><div class="buttons">' +
+    (again ? btn('home', '返回当前场次', 'plain', 'folder') : '') +
+    (!demo ? btn('new', '改用 Agent', 'secondary', 'chat') : '') +
+    '</div></div>' +
     '<div class="paper startform">' +
-    (!demo
-      ? '<div class="connectbar"><div>' +
-        icon('magic') +
-        (shared
-          ? '直接发原件给 Agent，或把截图、PDF、文档拖到这里。'
-          : '想让 Agent 读简历、JD 截图或 PDF 并自动整理？') +
-        '</div>' +
-        (shared
-          ? btn('materials', '放入材料箱', 'link', 'up')
-          : btn('guide', '获取安装指令', 'link', 'right')) +
-        '</div>'
-      : '') +
     '<div class="cols"><section><h2><span class="number">01</span>你在面试什么岗位？</h2>' +
     block(
       '目标岗位（可自动识别）',
@@ -339,14 +320,13 @@ function sessionPage() {
       (s.focus ? '<div class="lead">' + lines(s.focus) + '</div>' : '') +
       '<h2>岗位描述</h2>' +
       lines(s.jd) +
-      '<h3>这场面试想讲哪个项目？</h3>' +
-      hint(
-        '你可以从经历库挑选，也可以直接对 Agent 说「根据这个岗位，帮我挑主讲项目并写进本场」。',
-      ) +
-      footer(
-        btn('guide', shared ? '如何让 Agent 帮我选' : '连接 Agent', 'secondary', 'magic') +
-          btn('addProject', '选择或添加项目', 'primary', 'plus'),
-      ) +
+      '<h3>让 Agent 帮你选项目</h3>' +
+      openerBody({
+        title: '为这场面试选项目',
+        text: pickProjectText(s),
+        manual: 'manualAdd',
+        fallback: '手动选择或添加',
+      }) +
       '</section></div>'
     )
   const side = (main, label) =>
@@ -382,7 +362,7 @@ function sessionPage() {
     '<div class="layout"><aside class="paper side">' +
     side(true, '重点复习') +
     (s.entries.some((x) => !x.main) ? side(false, '简历备查') : '') +
-    btn('addProject', '添加项目', 'link', 'plus') +
+    btn('addProject', '补充项目', 'link', 'plus') +
     '<hr>' +
     btn('recap', '面后复盘' + (s.recap ? ' · 已记录' : ''), 'plain', 'chat') +
     '</aside>' +
@@ -429,17 +409,47 @@ const shareHint = (p) => {
 }
 const quote = (p) =>
   '<details class="quote" open><summary>项目原文</summary>' + lines(p.source) + '</details>'
+function projectReading(p) {
+  const items = [...N.fields, ['gap', '待核对']].filter(([key]) => p[key]?.trim())
+  return items.length
+    ? '<dl class="project-reading">' +
+        items
+          .map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + lines(p[key]) + '</dd></div>')
+          .join('') +
+        '</dl>'
+    : hint('可以让 Agent 从这段原文开始，带你聊清自己的贡献和项目结果。')
+}
 function projectFields(p) {
   return (
     pendingFields(p) +
-    '<div class="row note">' +
+    '<div class="project-tools">' +
+    btn(
+      page === 'library' ? 'refine' : 'coachProject',
+      '和 Agent 继续梳理',
+      'secondary small',
+      'chat',
+    ) +
+    btn(
+      'editFields',
+      '手动修改',
+      'plain',
+      'pen',
+      'aria-expanded="false" aria-controls="fieldEditor"',
+    ) +
+    '</div>' +
+    '<section id="reading">' +
+    projectReading(p) +
+    '</section>' +
+    '<section id="fieldEditor" hidden><div class="row note">' +
     hint(shareHint(p)) +
     status() +
     '</div>' +
     N.fields
       .map(([k, label, ph]) => block(label, area(k, p[k], ph, 2, 'data-field="' + k + '"')))
       .join('') +
-    (p.gap ? block('项目待核对', area('projectGap', p.gap, '', 2, 'data-field="gap"')) : '')
+    (p.gap ? block('项目待核对', area('projectGap', p.gap, '', 2, 'data-field="gap"')) : '') +
+    footer(btn('editFields', '完成修改', 'secondary', 'check')) +
+    '</section>'
   )
 }
 function cardPage(s, p, e) {
@@ -463,7 +473,10 @@ function cardPage(s, p, e) {
     '</div>' +
     quote(p) +
     projectFields(p) +
-    footer(btn('coachProject', '让 AI 带我复盘', 'secondary', 'magic') + go('practice', '练习追问'))
+    footer(
+      btn('practice', '查看追问', 'secondary', 'book') +
+        btn('coach', '和 Agent 试讲', 'primary', 'chat'),
+    )
   )
 }
 function practice(s, p, e) {
@@ -472,12 +485,16 @@ function practice(s, p, e) {
   return (
     '<div class="row"><span class="kicker">第 ' +
     (e.history.length + 1) +
-    ' 次作答 · 自助练习</span>' +
+    ' 次练习</span>' +
     btn('changeQ', '换一题', 'link', 'right') +
     '</div>' +
     '<h2 class="question">' +
     esc(q) +
     '</h2>' +
+    (btn('questionTalk', '和 Agent 练这道题', 'primary', 'chat') +
+      '<details id="selfPractice" class="self-practice" ' +
+      (e.answer || selfMode ? 'open' : '') +
+      '><summary>自己练习 · 手动记录回答</summary>') +
     area(
       'answer',
       e.answer,
@@ -490,6 +507,7 @@ function practice(s, p, e) {
     btn('customQ', '自己录入一道问题', 'link', 'plus') +
     '</div>' +
     footer(btn('review', '查看提词', 'secondary', 'book') + go('answer', '保存并追问')) +
+    '</details>' +
     '<div class="history"><h3>练习记录 · ' +
     e.history.length +
     '</h3>' +
@@ -528,7 +546,7 @@ function cues(p) {
         '</details>',
     )
     .join('')
-  return body || hint('还没有项目提词。可以先在「项目复盘」写下你的个人贡献。')
+  return body || hint('还没有项目提词。可以让 Agent 帮你梳理这段经历。')
 }
 function reviewPage(s, p, e) {
   const qs = N.questions(s, p, e)
@@ -542,7 +560,9 @@ function reviewPage(s, p, e) {
     '<h3>练习记录</h3>' +
     history(e) +
     (s.recap ? '<h3>面后复盘</h3>' + lines(s.recap) : '') +
-    footer(go('practice', '开始试讲'))
+    footer(
+      btn('practice', '查看练习题', 'secondary') + btn('coach', '和 Agent 试讲', 'primary', 'chat'),
+    )
   )
 }
 function library() {
@@ -553,8 +573,8 @@ function library() {
       hint('同一份项目经历，可以用于多场面试。') +
       '</div>' +
       '<div class="buttons">' +
-      (shared && !demo ? btn('materials', '从文件整理', 'secondary', 'up') : '') +
-      btn('addExperience', '新增经历', 'primary', 'plus') +
+      (shared && !demo ? btn('materials', '放入材料箱', 'plain', 'up') : '') +
+      (data().projects.length ? btn('addExperience', '梳理新经历', 'primary', 'chat') : '') +
       '</div>' +
       '</div>' +
       (data().projects.length
@@ -562,11 +582,10 @@ function library() {
           icon('search') +
           input('search', query, '搜索项目、数字、追问或复盘') +
           '</div><div id="results" class="results"></div>'
-        : empty(
-            '从一个项目开始',
-            '没有面试也能记。直接写下刚做过的事，或者让你的 Agent 从已有对话中帮你梳理。',
-            btn('guide', shared ? '如何让 Agent 整理' : '连接 Agent', 'secondary', 'magic'),
-          )) +
+        : '<section class="paper sheetcontent blank-library"><h2>从你最近做过的一件事聊起</h2>' +
+          hint('复制下面这段话发给 Agent，不用先创建面试。') +
+          openerBody(openers.experience) +
+          '</section>') +
       '</div>'
     )
   const links = data().sessions.filter((s) => N.byId(s.entries, p.id))
@@ -576,7 +595,9 @@ function library() {
     '<div class="workhead"><h1>' +
     esc(p.title) +
     '</h1>' +
-    btn('reuse', '用它准备新面试', 'primary', 'plus') +
+    '<div class="buttons">' +
+    btn('reuse', '用它准备新面试', 'primary', 'magic') +
+    '</div>' +
     '</div>' +
     '<section class="paper sheetcontent">' +
     quote(p) +
@@ -863,17 +884,17 @@ function help() {
       '<h3>想试试看？</h3>' +
       hint('用虚构示例了解一场面试。示例不会写入自己的经历库。') +
       (!demo ? btn('demo', '用示例体验', 'secondary', 'play') : '') +
-      '<h3>1　从简历中选一段经历</h3>' +
+      '<h3>1　从对话开始</h3>' +
       hint(
-        '填一个岗位，粘贴项目段落。图片、PDF 或办公文档可以直接发给已安装技能的 Agent。用空行分隔多个项目，网页根据少量关键词建议一个重点。可以在「管理」里调整。',
+        '首页选「梳理一段经历」或「准备一场面试」，复制开场白发给装好面试手记的 Agent。可以直接聊刚做过的事，也可以发招聘截图、简历或项目文档。',
       ) +
-      '<h3>2　先练习一题</h3>' +
+      '<h3>2　回来检阅和练习</h3>' +
       hint(
-        '补充你做的事与判断，打开「追问练习」作答。网页按文字线索出题，不对回答打分。想让 AI 深挖时，点「AI 陪练」查看用法。无需填写密钥。',
+        '点 Agent 返回的链接查看项目和追问。你可以修改自己的原句，也可以在「追问练习」挑一道题继续和 Agent 聊。',
       ) +
-      '<h3>3　留下能复用的内容</h3>' +
+      '<h3>3　需要自己记时</h3>' +
       hint(
-        '「复习提词」可展开项目细节。面试后记下问题与反馈，下次新建面试，直接勾选经历库的项目。公司有保密要求时使用代称并隐去细节。',
+        '在开场白下方选「手动记录」或「手动填写」。在项目中点「手动修改」可以直接改原句，改动自动保存。自助练习可以在题目下面展开。',
       ) +
       footer(btn('data', '管理备份', 'secondary', 'archive') + btn('close', '明白了', 'primary')),
   )
@@ -925,6 +946,56 @@ const value = (id) => $(id).value.trim()
 const checked = (name) =>
   [...document.querySelectorAll('input[name="' + name + '"]:checked')].map((el) => el.value)
 const actions = {
+  start() {
+    if (demo) return actions.exit()
+    page = 'new'
+    render()
+  },
+  interviews() {
+    if (current()) return home()
+    actions.new()
+  },
+  addExperience() {
+    openerDialog(openers.experience)
+  },
+  new() {
+    openerDialog(interviewInfo())
+  },
+  addProject() {
+    sessionOpener('add')
+  },
+  recap() {
+    sessionOpener('recap')
+  },
+  reuse() {
+    projectOpener('reuse')
+  },
+  refine() {
+    projectOpener('refine')
+  },
+  editFields() {
+    const editor = $('fieldEditor'),
+      opening = editor.hidden
+    editor.hidden = !opening
+    $('reading').hidden = opening
+    const trigger = root.querySelector('[aria-controls="fieldEditor"]')
+    trigger.setAttribute('aria-expanded', String(opening))
+    trigger.innerHTML = opening ? icon('check') + '完成修改' : icon('pen') + '手动修改'
+    if (!opening) {
+      $('reading').innerHTML = projectReading(page === 'library' ? card(libId) : project())
+      trigger.focus()
+    }
+  },
+  manualAdd: addProject,
+  questionTalk: questionOpener,
+  selfPractice() {
+    dlg.close()
+    $('selfPractice').open = true
+    $('answer').focus()
+  },
+  copyOpener(_, button) {
+    return copyOpener(button)
+  },
   guide: connectionGuide,
   materials() {
     if (shared && !demo) {
@@ -963,7 +1034,7 @@ const actions = {
       error('已选中安装指令，请按 ⌘C 或 Ctrl+C 复制。')
     }
   },
-  addExperience() {
+  manualExperience() {
     modal(
       '新增经历',
       block('项目名称（可选）', input('experienceName', '', '例如，校园借阅小程序')) +
@@ -1002,7 +1073,6 @@ const actions = {
   data: dataModal,
   sessions: sessionList,
   editSession,
-  addProject,
   demo() {
     if (!demo) previous = { page, tab, pid, libId, query }
     demo = N.sample()
@@ -1013,8 +1083,8 @@ const actions = {
     ;({ page, tab, pid, libId, query } = previous)
     render()
   },
-  new() {
-    page = 'new'
+  manualInterview() {
+    page = 'manual'
     render()
   },
   create() {
@@ -1171,10 +1241,10 @@ const actions = {
     persist()
     openProject(libId, 'review')
   },
-  reuse() {
+  manualReuse() {
     if (!data().draft.selected.includes(libId)) data().draft.selected.push(libId)
     persist()
-    actions.new()
+    actions.manualInterview()
   },
   deleteProject() {
     const related = data().sessions.filter((s) => N.byId(s.entries, libId))
@@ -1198,7 +1268,7 @@ const actions = {
     const name = N.shorten(s.title, 35).replace(/[\\/:*?"<>|]/g, '-')
     download('面试复习-' + name + '.md', N.review(data(), s), 'text/markdown')
   },
-  recap() {
+  manualRecap() {
     modal(
       '面后复盘',
       hint('记下对方的原话、你当时怎么答、下次准备补哪一点。这份记录只属于本场。') +
@@ -1217,6 +1287,7 @@ const actions = {
     if (!a) return toast('请先写一点回答要点。')
     const qs = N.questions(current(), project(), e)
     const q = e.current || qs[e.step % qs.length]
+    selfMode = true
     e.history.push({ q, a })
     e.answer = ''
     if (qs.includes(q)) e.step = qs.indexOf(q) + 1
@@ -1261,16 +1332,14 @@ const actions = {
   },
   coach() {
     share = { jd: true, card: true, history: false }
-    if (shared && !demo) return agentTalk('practice')
-    coach(tab === 'practice' ? 'practice' : 'plan')
+    agentTalk('practice')
   },
   coachProject() {
     share = { jd: false, card: true, history: false }
-    if (shared && !demo) return agentTalk('project')
-    coach('project')
+    agentTalk('project')
   },
   externalCoach() {
-    coach(tab === 'practice' ? 'practice' : 'plan')
+    coach(share.jd ? (tab === 'practice' ? 'practice' : 'plan') : 'project')
   },
   mode(id) {
     if ($('prompt').value !== $('prompt').defaultValue)
