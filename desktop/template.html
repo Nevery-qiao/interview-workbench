@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231B5C78%27/%3E%3Ctext x=%2716%27 y=%2722%27 text-anchor=%27middle%27 fill=%27white%27 font-size=%2714%27 font-weight=%27700%27 font-family=%27sans-serif%27%3E记%3C/text%3E%3C/svg%3E">
+<title>面试工作台 · 备战与复习</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+<style>/*STYLE*/</style></head>
+<body>
+
+<div class="sim-exit">
+  <button type="button" class="sim-exit-btn" id="btn-sim-exit">
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    返回电脑端
+  </button>
+</div>
+
+<div class="app-shell" id="app-shell">
+  <!-- Persistent Desktop Left Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="业务目录">
+    <div class="sb-top">
+      <div id="scene-head" class="scene-head"></div>
+
+      <button type="button" class="sb-search-btn" id="sb-search-btn" aria-label="搜项目、数字或问法" aria-keyshortcuts="/ Meta+K Control+K">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span>搜项目、数字或问法</span>
+        <kbd>/</kbd><kbd>⌘K</kbd>
+      </button>
+
+      <div class="sb-mode" role="tablist" aria-label="个人资料库" hidden>
+        <button type="button" class="sb-mode-btn" data-area="cards" id="mode-cards" role="tab" aria-selected="false">工作总表</button>
+        <button type="button" class="sb-mode-btn" data-area="faq" id="mode-faq" role="tab" aria-selected="false">常见问题</button>
+      </div>
+    </div>
+
+    <div id="study-nav" class="study-nav" hidden></div>
+    <nav class="sb-nav" id="sb-nav" aria-label="公司与业务导航"></nav>
+    <a id="open-catalog" href="#library" data-workspace-link>
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h4v16H3zM10 4h3v16h-3zM16 5l4-1 3 15-4 1z"/></svg>
+      个人资料库
+    </a>
+  </aside>
+
+  <!-- Mobile Scroll-Aware Slim Context Header (Out-of-flow: zero layout jump!) -->
+  <header class="mob-head" id="mob-head" aria-hidden="true">
+    <div class="mob-head-kicker" id="mob-head-kicker">个人面试作战工作台</div>
+    <div class="mob-head-title" id="mob-head-title">加载中…</div>
+  </header>
+
+  <!-- Main Editorial Canvas -->
+  <div class="main-wrap" id="main-wrap">
+    <main class="page" id="app" aria-live="polite">
+      <div class="loading-state">正在加载个人面试作战工作台…</div>
+    </main>
+  </div>
+
+  <!-- Mobile Flush Bottom Thumb Bar -->
+  <nav class="mob-bar" id="mob-bar" aria-label="移动端快捷导航">
+    <button type="button" class="mob-bar-btn" id="mob-btn-dir">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>目录</span>
+    </button>
+    <button type="button" class="mob-bar-btn" id="mob-btn-faq">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.6 2.6 0 1 1 3.7 2.3c-.9.5-1.1 1-1.1 2"/><circle cx="12" cy="16.8" r="0.9" fill="currentColor" stroke="none"/></svg>
+      <span id="mob-btn-faq-txt">常见问题</span>
+    </button>
+    <button type="button" class="mob-bar-btn" id="mob-btn-view">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+      <span id="mob-btn-view-txt">简历</span>
+    </button>
+    <button type="button" class="mob-bar-btn" id="mob-btn-search">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <span>秒搜</span>
+    </button>
+  </nav>
+
+  <!-- Mobile Directory Bottom Sheet -->
+  <div class="overlay-bg" id="dir-bg" hidden></div>
+  <aside class="sheet dir-sheet" id="dir-sheet" role="dialog" aria-modal="true" aria-label="业务目录" hidden>
+    <div class="sheet-drag-zone" id="dir-drag-zone">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <div>
+          <div class="sheet-kicker" id="dir-sheet-kicker">全量目录 · 公司与项目</div>
+          <h2 class="sheet-title" id="dir-sheet-title">切换业务卡</h2>
+        </div>
+        <button type="button" class="icon-close" id="dir-close" aria-label="关闭目录">× 关闭</button>
+      </header>
+    </div>
+    <div class="sheet-body" id="mob-nav"></div>
+    <footer class="sheet-foot sheet-foot-single">
+      <button type="button" class="sheet-primary-btn" id="dir-foot-close">返回正文</button>
+    </footer>
+  </aside>
+
+  <!-- Unified Right Drawer (Desktop) / Bottom Sheet (Mobile) for Details, Visuals & Attached Drafts -->
+  <div class="overlay-bg" id="d-bg" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+    <div class="sheet-drag-zone" id="d-drag-zone">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <header class="drawer-head" id="d-head">
+        <div class="drawer-head-main">
+          <div class="drawer-kicker" id="d-kicker"></div>
+          <h2 class="drawer-title" id="d-title"></h2>
+          <div class="drawer-meta" id="d-meta" hidden></div>
+        </div>
+        <button type="button" class="icon-close" id="d-close">× 关闭</button>
+      </header>
+    </div>
+    <div class="drawer-doc-tabs" id="d-doc-tabs" hidden></div>
+    <div class="drawer-toc" id="d-toc" hidden></div>
+    <div class="drawer-body" id="d-body"></div>
+    <footer class="drawer-foot" id="d-foot">
+      <button type="button" class="d-step" id="d-prev"><span aria-hidden="true">←</span><span class="d-step-txt" id="d-prev-txt">上一条</span></button>
+      <span class="d-counter" id="d-counter"></span>
+      <button type="button" class="d-foot-close" id="d-foot-close">返回正文</button>
+      <button type="button" class="d-step" id="d-next"><span class="d-step-txt" id="d-next-txt">下一条</span><span aria-hidden="true">→</span></button>
+    </footer>
+  </aside>
+
+  <!-- Global By-Business Cmd+K Search Modal -->
+  <div class="overlay-bg search-bg" id="s-bg" hidden></div>
+  <section class="search-modal" id="s-modal" role="dialog" aria-modal="true" aria-label="全文极速检索" hidden>
+    <div class="search-top">
+      <svg class="ico search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="text" id="s-input" class="search-input" placeholder="搜索业务卡、常见问题、详情、简历与底稿…" autocomplete="off" spellcheck="false">
+      <button type="button" class="search-clear" id="s-clear" hidden aria-label="清空">清空</button>
+      <button type="button" class="icon-close" id="s-close">关闭</button>
+    </div>
+    <div class="search-body" id="s-body"></div>
+  </section>
+
+  <!-- Full-Screen Image Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片放大查看" hidden>
+    <button type="button" class="lb-close" id="lb-close">× 关闭</button>
+    <figure class="lb-figure">
+      <div id="lb-img-slot"></div>
+      <figcaption id="lb-cap"></figcaption>
+    </figure>
+  </div>
+</div>
+
+<dialog id="notes-dialog"></dialog>
+<script id="workbench-study" type="application/json">{"questionLabels":{},"keywords":{},"career":[],"sessions":[],"projects":{},"references":{},"briefs":{},"applications":{},"redirects":{},"comparePeriod":[]}</script>
+<script id="sample-data" type="application/json">/*DEMO*/</script>
+<script>/*HOST*/</script><script>/*CLIENT*/</script></body></html>

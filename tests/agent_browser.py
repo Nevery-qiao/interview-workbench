@@ -1,4 +1,4 @@
-"""Exercise a new local installation without touching ordinary profiles or skills."""
+"""Isolated end-to-end workflow. Synthetic test approvals never leave the test directory."""
 
 import argparse
 import json
@@ -8,33 +8,30 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from opener_checks import conversations, copy_openers
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-parser = argparse.ArgumentParser()
-parser.add_argument("--screens", type=Path)
-parser.add_argument("--channel", default="chrome")
-args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
+from companion import workflow as w
 
 
-def main(tmp):
-    home = tmp / "my private notebook"
-    skills = tmp / "profile/.agents/skills"
+def run(folder, channel, shots):
+    home = folder / "my library"
+    skills = folder / "user" / "skills"
 
-    def call(*parts, data=None, setup=False):
-        cmd = [sys.executable, str((ROOT if setup else home) / "notes.py")]
-        reply = subprocess.run(
-            cmd + list(parts),
+    def call(*parts, data=None, install=False, failed=False):
+        src = (root if install else home) / "notes.py"
+        r = subprocess.run(
+            [sys.executable, str(src), *parts],
             input=json.dumps(data, ensure_ascii=False).encode(),
             capture_output=True,
-            timeout=15,
         )
-        assert reply.returncode == 0, reply.stderr.decode()
-        return json.loads(reply.stdout)
+        if bool(r.returncode) != failed:
+            raise AssertionError((parts, r.stdout.decode()[:300], r.stderr.decode()[:180]))
+        return json.loads(r.stdout)
 
-    def install():
-        return call(
+    def setup():
+        receipt = call(
             "--home",
             str(home),
             "install",
@@ -42,314 +39,190 @@ def main(tmp):
             "codex",
             "--skills-dir",
             str(skills),
-            setup=True,
+            install=True,
         )
+        assert len(receipt["skills"]) == 2
+        for path in receipt["skills"]:
+            assert receipt["command"] in (Path(path) / "SKILL.md").read_text(encoding="utf8")
+            for ref in (root / ".agents/skills" / Path(path).name / "references").glob("*.*"):
+                assert (Path(path) / "references" / ref.name).read_bytes() == ref.read_bytes()
+        return receipt["url"]
 
-    def run(browser):
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
-        page.set_default_timeout(5000)
+    def candidate(payload):
+        n = call("propose", data=payload)
+        arg = {"ticket": n["ticket"]}
+        call("confirm", data=dict(**arg, approval="测试用户认可这一个区块。"))
+        call("check", data=arg)
+        for panel in ["facts", "reading"]:
+            packet = call("packet", data=dict(**arg, panel=panel))
+            assert ("supplements" in packet) == (panel == "facts")
+            call(
+                "review",
+                data=dict(
+                    **arg,
+                    panel=panel,
+                    verdict="pass",
+                    digest=n["digest"],
+                    reviewer="mock-" + panel,
+                    notes="自动化流程测试的模拟意见，仅验证记录关联",
+                ),
+            )
+        return dict(**arg, digest=n["digest"], approval="测试用户授权接收这一个区块。")
+
+    def test(browser):
+        url = setup()
+        assert urlsplit(url).hostname == "127.0.0.1"
+        p = browser.new_page(viewport={"width": 1350, "height": 840})
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        context.on(
-            "request",
-            lambda req: (
-                errors.append("unexpected remote request")
-                if urlsplit(req.url).hostname not in ("127.0.0.1", None)
-                else None
-            ),
-        )
-
-        def click(name):
-            scope = page.locator("dialog") if page.locator("dialog").is_visible() else page
-            scope.locator('[data-act="' + name + '"]:visible').first.click()
+        p.on("pageerror", lambda e: errors.append(e.stack[:270]))
+        p.set_default_timeout(2900)
 
         def shot(name):
-            if args.screens:
-                args.screens.mkdir(parents=True, exist_ok=True)
-                page.mouse.move(2, 2)
-                page.screenshot(path=args.screens / (name + ".png"), animations="disabled")
+            if shots:
+                shots.mkdir(parents=True, exist_ok=True)
+                p.screenshot(path=shots / (name + ".png"))
 
-        def saved():
-            expect(page.locator("#status")).to_have_text("已自动保存")
+        app = p.locator("#app")
 
-        data = install()
-        assert len(data["skills"]) == 2
-        assert all(
-            str(home / "notes.py") in (Path(p) / "SKILL.md").read_text(encoding="utf8")
-            for p in data["skills"]
-        )
-        assert call("list") == {"projects": [], "sessions": [], "inbox": 0}
-        page.goto(data["url"])
-        conversations(page)
-        shot("connected")
-        copy_openers(page)
-        assert call("status")["revision"] == 0
-        click("manualInterview")
-        page.fill("#jd", "校招\n岗位名称：运营专员")
-        click("create")
-        expect(page.locator("h1")).to_have_text("运营专员")
-        expect(page.locator("#root .opener .message")).to_contain_text("运营专员")
-        click("editSession")
-        click("deleteSession")
-        click("confirm")
-        conversations(page)
-        click("manualExperience")
-        page.fill("#experienceName", "活动报名工具")
-        page.fill("#experienceSource", "我负责设计候补报名表单。")
-        click("createProject")
-        saved()
-        assert len(call("list")["projects"]) == 1
-        assert call("list")["sessions"] == []
-        click("refine")
-        expect(page.locator("dialog .message")).to_contain_text("活动报名工具")
-        click("close")
-        click("reuse")
-        expect(page.locator("dialog .message")).to_contain_text("活动报名工具")
-        click("close")
-        click("addExperience")
-        expect(page.locator("dialog .message")).to_contain_text("梳理")
-        expect(page.locator("#experienceSource")).to_have_count(0)
-        click("close")
-        click("materials")
-        pages = [
-            {
-                "name": "岗位截图.png",
-                "mimeType": "image/png",
-                "buffer": (ROOT / "docs/home.png").read_bytes(),
-            },
-            {"name": "项目原话.md", "mimeType": "text/markdown", "buffer": "测试材料".encode()},
-        ]
-        page.locator("#uploads").set_input_files(pages)
-        expect(page.locator(".material")).to_have_count(2)
-        files = call("inbox")
-        assert [Path(x["path"]).read_bytes() for x in files] == [p["buffer"] for p in pages]
-        shot("materials")
-        result = call(
-            "project",
-            data={
-                "source": "访谈发现读者担心白跑一趟。",
-                "title": "新读者首次借阅优化",
-                "role": "我整理了试点需求。",
-                "consume": [files[1]["id"]],
-            },
-        )
-        key = result["project"]
-        assert len(call("inbox")) == 1
-        expect(page.get_by_text("已整理", exact=True)).to_be_visible(timeout=7000)
-        page.goto(result["url"])
-        expect(page.locator("#app")).to_contain_text("我整理了试点需求。")
-        expect(page.locator("#role")).not_to_be_visible()
+        def visit(link, phrase):
+            p.goto("about:blank")
+            p.goto(link)
+            expect(app).to_contain_text(phrase, timeout=3700)
+            assert "#key=" not in p.url and not errors, errors
 
-        page.locator("[data-read=fields]").first.click()
-        page.fill("#legacy-role", "我负责取书页访谈，没有决定投放节奏。")
-        page.locator("[data-read=saveFields]").click()
-        saved()
-        assert call("get", key)["role"] == "我负责取书页访谈，没有决定投放节奏。"
-        delta = call(
-            "project",
-            data={"id": key, "role": "我决定了投放节奏。", "goal": "让新读者能顺利拿到第一本书。"},
-        )
-        assert delta["pending"] == ["role"] and delta["changed"] == ["goal"]
-        expect(page.get_by_text("采用建议")).to_be_visible(timeout=7000)
-        shot("compare")
-        click("decide")
-        saved()
-        assert call("get", key)["role"] == "我负责取书页访谈，没有决定投放节奏。"
-        s = call(
-            "session",
-            data={
-                "jd": "招聘中\n招聘岗位：增长产品经理\n提升借阅转化",
-                "focus": "用访谈原话讲清改版依据。",
-                "entries": [{"id": key, "main": True, "questions": ["怎么知道读者担心白跑？"]}],
-                "consume": [files[0]["id"]],
-            },
-        )
-        assert s["title"] == "增长产品经理"
-        assert not call("inbox")
-        page.goto(s["url"])
-        expect(page.locator("#scene-head")).to_contain_text("增长产品经理")
-        shot("project")
-        click("coach")
-        expect(page.locator("dialog .message")).to_have_text(
-            "请读取面试手记的「增长产品经理」和「新读者首次借阅优化」。请以本轮面试官身份只问一个具体问题，等我回答再追问。练完帮我把真实回答和待补的地方留在本场。"
-        )
-        click("close")
-        page.locator('[data-id="practice"]').click()
-        expect(page.locator(".question")).to_have_text("怎么知道读者担心白跑？")
-        expect(page.locator("#answer")).not_to_be_visible()
-        click("questionTalk")
-        expect(page.locator("dialog .message")).to_contain_text("怎么知道读者担心白跑")
-        click("selfPractice")
-        page.fill("#answer", "我回访了三位读者。")
-        click("answer")
-        saved()
-        assert call("get", s["session"])["entries"][0]["history"][0]["a"] == "我回访了三位读者。"
-        click("addProject")
-        expect(page.locator("dialog .message")).to_contain_text("增长产品经理")
-        click("close")
-        # Extend this old short project in place. Connect two stages, a file, an
-        # anchored interview question, and a second project through a single source.
-        call(
-            "project",
-            data={
-                "id": key,
-                "company": "晴谷书屋",
-                "group": "借阅服务",
-                "period": "试点期",
-                "tabs": [
-                    {
-                        "id": "discovery",
-                        "label": "访谈",
-                        "sections": [
-                            {"id": "problem", "label": "背景与目标", "overview": "读者担心白跑。"}
-                        ],
-                    },
-                    {
-                        "id": "rollout",
-                        "label": "两店试点",
-                        "sections": [
-                            {
-                                "id": "work",
-                                "label": "主要工作",
-                                "pillars": [
-                                    {
-                                        "id": "trial",
-                                        "title": "比较两家门店",
-                                        "children": [
-                                            {
-                                                "id": "numbers",
-                                                "title": "比较首次借阅",
-                                                "cue": "只比较完整观察周",
-                                                "body": "按[[整周|窗口]]比较。\n\n1. **计算分母**\n   - 注册读者\n     - 门店去重\n2. <b>不要作为标签</b>",
-                                                "hints": {"窗口": "完整七天"},
-                                                "sources": ["original"],
-                                            }
-                                        ],
-                                    }
-                                ],
-                            }
-                        ],
-                    },
-                ],
-                "docs": [
-                    {
-                        "id": "original",
-                        "title": "登记原件",
-                        "file": files[0]["id"],
-                        "body": "虚构的原件测试",
-                    }
-                ],
-            },
-        )
-        call(
-            "session",
-            data={
-                "id": s["session"],
-                "entries": [
-                    {"id": key, "followups": [{"id": "who", "at": "numbers", "q": "观察了多久？"}]}
-                ],
-            },
-        )
-        fq = call("faq", data={"title": "怎么选观察周期？", "refs": [key + "/numbers"]})
-        page.goto(call("start", "--session", s["session"], "--ask", key + "/who")["url"])
-        expect(page.locator("details.wb-ask[open]")).to_contain_text("观察了多久")
-        expect(page.locator(".wb-tabs .chosen")).to_have_text("两店试点")
-        original = page.locator('[data-node="numbers"]')
-        expect(original.locator(".leaf-body ol ul ul")).to_have_count(1)
-        expect(original.locator(".leaf-body b")).to_have_count(0)
-        expect(original.locator(".leaf-body")).to_contain_text("<b>不要作为标签</b>")
-        original.locator('[data-read="doc"]').click()
-        page.locator('[data-read="originalFile"]').click()
-        expect(page.locator(".wb-image")).to_be_visible()
-        page.wait_for_function("document.querySelector('.wb-image').naturalWidth > 0")
-        page.keyboard.press("Escape")
-        original.hover()
-        original.locator('[data-read="edit"]').click()
-        page.locator("#node-cue").fill("用户亲自校准的时间范围")
-        page.locator('[data-read="save"]').click()
-        saved()
+        try:
+            visit(url, "从一段经历开始")
+            shot("empty")
+            p.locator('[data-go="prep"]').click()
+            expect(app).to_contain_text("还没有收录面试")
+            p.locator('#app [data-go="library"]').click()
+            expect(app).to_contain_text("从一段经历开始")
+            assert not call("list")["cards"]
+            for endpoint in [
+                "api/backup",
+                "api/drafts",
+                "api/workbench",
+                "materials",
+                "api/progress",
+            ]:
+                assert p.request.get(url.split("#")[0] + endpoint).status == 403
+            p.locator("[data-materials]").first.click()
+            pdf = b"%PDF-1.4 fake transport test"
+            p.locator("#local-files").set_input_files(
+                [
+                    dict(name="简历.pdf", mimeType="application/pdf", buffer=pdf),
+                    dict(name="JD.txt", mimeType="text/plain", buffer="岗位：运营实习生".encode()),
+                ]
+            )
+            expect(p.locator("#notes-dialog")).to_contain_text("JD.txt")
+            pending = call("inbox")
+            assert len(pending) == 2 and Path(pending[0]["path"]).read_bytes() == pdf
+            p.locator("#dismiss-notes").click()
+            lib = json.loads((root / "desktop/demo.json").read_text(encoding="utf8"))
+            session = lib["groups"].pop(1)
+            lib["groups"].pop()
+            call("restore", data=w.new_vault(lib))
+            visit(call("start", "--project", "book", "--ref", "w32")["url"], "新读者首次借阅优化")
+            expect(p.locator('[data-hint-key="首借"]:visible').first).to_be_visible()
+            p.locator(".utility-menu > summary").first.click()
+            p.locator("#btn-toggle-edit").click()
+            key = "book::root::work::pillar:2:child:1"
+            p.locator('[data-start-edit="' + key + '"]').first.click()
+            sentence = "活动与新版同时上线，门店的变化不能单独算作新版的效果。"
+            p.locator('textarea[name="cue"],input[name="cue"]').first.fill(sentence)
+            p.wait_for_timeout(380)
+            with p.expect_response(
+                lambda r: "/api/drafts" in r.url and r.request.method == "POST"
+            ) as response:
+                p.locator("[data-de-save]").first.click()
+            assert response.value.ok, response.value.text()[:200]
+            entry = call("drafts")[key]
+            assert entry["fields"]["cue"]["after"] == sentence
 
-        def point():
-            return call("get", key)["tabs"][1]["sections"][0]["pillars"][0]["children"][0]
+            def row():
+                return call("get", "book")["sections"][2]["pillars"][2]["children"][1]
 
-        assert point()["cue"] == "用户亲自校准的时间范围"
-        update = call(
-            "project",
-            data={
-                "id": key,
-                "tabs": [
-                    {
-                        "id": "rollout",
-                        "sections": [
-                            {
-                                "id": "work",
-                                "pillars": [
-                                    {
-                                        "id": "trial",
-                                        "children": [{"id": "numbers", "cue": "另一种说法"}],
-                                    }
-                                ],
-                            }
-                        ],
-                    }
-                ],
-            },
-        )
-        assert "numbers.cue" in update["pending"]
-        page.goto(fq["url"])
-        page.locator('[data-read="peek"]').first.click()
-        page.locator('dialog [data-read="goto"]').click()
-        expect(original.locator(".leaf-body")).to_be_visible()
-        page.locator(".wb-pending summary").click()
-        page.locator("[data-read=suggest]").first.click()
-        expect(page.locator("dialog")).to_contain_text("用户亲自校准的时间范围")
-        page.locator("[data-read=keep]").click()
-        saved()
-        assert point()["cue"] == "用户亲自校准的时间范围"
-        page.goto(call("start", "--project", key, "--ref", "numbers")["url"])
-        expect(original.locator(".leaf-body")).to_be_visible()
-        assert "ref=numbers" in page.url
-        page.reload()
-        expect(original.locator(".leaf-body")).to_be_visible()
-        click("home")
-        click("new")
-        expect(page.locator("dialog .message")).to_contain_text("JD")
-        click("manualInterview")
-        page.fill("#jd", "校招\n职位名称：用户研究员\n访谈")
-        expect(page.locator("#title")).to_have_value("用户研究员")
-        click("create")
-        saved()
-        assert len(call("list")["sessions"]) == 2
-        assert len(call("list")["projects"]) == 2
-        page.locator("[data-read=fields]").first.click()
-        page.locator("#legacy-role").focus()
-        call("project", data={"id": key, "result": "首场访谈完成。"})
-        page.fill("#legacy-role", "本地未提交的修改，不能盖掉其他修改")
-        page.locator("[data-read=saveFields]").click()
-        expect(page.locator("#notice")).to_contain_text("更新")
-        assert call("get", key)["result"] == "首场访谈完成。"
-        page.close(run_before_unload=False)
-        assert not errors, errors
-        assert install()["url"]
-        assert len(call("list")["sessions"]) == 2
-        context.close()
-        print(
-            "PASS new install · zero-session project · original files · agent write · hand edits · conflict · job title · deep links · follow-up · second role · re-install"
-        )
+            before = row()
+            assert before["cue"] != sentence
+            receipt = candidate(
+                dict(kind="draft", draft=key, scope="本人修改的简介", author="fixture")
+            )
+            visit(call("start", "--preview", receipt["ticket"])["url"], sentence)
+            assert row() == before
+            p.reload()
+            expect(app).to_contain_text(sentence)
+            expect(p.locator(".local-tools")).to_contain_text("候选预览")
+            assert row() == before
+            delivery = call("publish", data=receipt)
+            visit(delivery["url"], sentence)
+            assert row() == dict(before, cue=sentence)
+            assert (
+                not call("drafts")
+                and call("locks")["locks"][key + "::cue"]["locked_value"] == sentence
+            )
+            call("publish", data=receipt, failed=True)
+            for step in range(1, 6):
+                call(
+                    "ledger",
+                    data=dict(
+                        id="first",
+                        title=session["title"],
+                        step=step,
+                        conclusion="模拟判断" + str(step),
+                        confirmed="演练用户确认第" + str(step) + "步",
+                    ),
+                )
+            assert call("list")["ledgers"] == ["first"] and call("status")["sessions"] == 0
+            new = candidate(
+                dict(
+                    kind="group",
+                    record=session,
+                    scope="一面复习目录",
+                    ledger="first",
+                    module="本场",
+                    consume=[i["id"] for i in pending],
+                )
+            )
+            call("publish", data=new)
+            visit(
+                call("start", "--session", "first", "--ask", "book/first-item-0-q-0")["url"],
+                "两批读者的活动条件不同",
+            )
+            assert call("ledger-show", "first")["modules"]["本场"]["status"] == "已落台"
+            assert not call("inbox") and len(call("inbox", "--all")) == 2
+            assert "待讨论" in app.inner_text()
+            p.wait_for_timeout(350)
+            shot("connected")
+            old = call("backup")
+            call("stop")
+            setup()
+            assert call("backup") == old
+            visit(call("start", "--session", "first")["url"], "增长产品经理")
+            assert not errors, errors
+            print(
+                "PASS isolated skills, material bytes, shared drafts, preview, lock, publication, five steps, session and restart"
+            )
+        except Exception:
+            print("Page", errors)
+            shot("failed-agent")
+            raise
+        finally:
+            p.close()
 
     try:
-        with sync_playwright() as api:
-            browser = api.chromium.launch(channel=args.channel, headless=True)
-            try:
-                run(browser)
-            finally:
-                browser.close()
+        with sync_playwright() as browser:
+            b = browser.chromium.launch(channel=channel, headless=True)
+            test(b)
+            b.close()
     finally:
-        if (home / "notes.sqlite3").exists():
+        if (home / "running.json").exists():
             call("stop")
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as directory:
-        main(Path(directory))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--screens", type=Path)
+    parser.add_argument("--channel", default="chrome")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as folder:
+        run(Path(folder), args.channel, args.screens)

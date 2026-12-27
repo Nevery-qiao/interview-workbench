@@ -1,0 +1,265 @@
+{
+  "version": "1.3",
+  "note": "通用表达检查。个例留在具体项目中。",
+  "outer_telegraph_and_jargon": [
+    {
+      "pattern": "能聊对",
+      "category": "ai_slogan",
+      "replace_hint": "直写专业动作名（如抽象业务规则 / 构建 Agent），严禁四字顺口溜"
+    },
+    {
+      "pattern": "接得进",
+      "category": "ai_slogan",
+      "replace_hint": "直写专业动作名（如搭建 Harness 接入真实业务），严禁四字顺口溜"
+    },
+    {
+      "pattern": "切得稳",
+      "category": "ai_slogan",
+      "replace_hint": "直写专业动作名（如 A/B Test 调优迭代与全量替换），严禁四字顺口溜"
+    },
+    {
+      "pattern": "有手有脚",
+      "category": "ai_colloquial",
+      "replace_hint": "直写调用知识库、物料与业务工具，禁拟人套话"
+    },
+    {
+      "pattern": "怎么稳定干活",
+      "category": "ai_colloquial",
+      "replace_hint": "Agent 运行与控制机制（保留专业术语，禁口水化）"
+    },
+    {
+      "pattern": "改完不回退",
+      "category": "ai_colloquial",
+      "replace_hint": "Agent 能力的评测与迭代 / 测评与回归验证"
+    },
+    {
+      "pattern": "当轮干活",
+      "category": "ai_colloquial",
+      "replace_hint": "当轮执行 / 当轮工作"
+    },
+    {
+      "pattern": "聊太长把模型带偏",
+      "category": "ai_colloquial",
+      "replace_hint": "上下文过长导致行为偏移"
+    },
+    {
+      "pattern": "坏例",
+      "category": "ai_colloquial",
+      "replace_hint": "保留行业术语 badcase，严禁生硬直译"
+    },
+    {
+      "pattern": "排因",
+      "category": "telegraph",
+      "replace_hint": "排查原因 / 定位根因"
+    },
+    {
+      "pattern": "独立控",
+      "category": "telegraph",
+      "replace_hint": "独立配置 / 分别控制"
+    },
+    {
+      "pattern": "析错因",
+      "category": "telegraph",
+      "replace_hint": "分析错题原因 / 定位错因"
+    },
+    {
+      "pattern": "压短约课窗口",
+      "category": "telegraph",
+      "replace_hint": "压短约课时间"
+    },
+    {
+      "pattern": "控本",
+      "category": "telegraph",
+      "replace_hint": "控制模型开销 / 控制成本"
+    },
+    {
+      "pattern": "出图报",
+      "category": "telegraph",
+      "replace_hint": "生成图片报告"
+    },
+    {
+      "pattern": "图报",
+      "category": "telegraph",
+      "replace_hint": "图片报告 / 手机报告"
+    },
+    {
+      "pattern": "早获",
+      "category": "telegraph",
+      "replace_hint": "提前拿到"
+    },
+    {
+      "pattern": "推企微群",
+      "category": "telegraph",
+      "replace_hint": "发到业务企微群"
+    },
+    {
+      "pattern": "按课提取",
+      "category": "telegraph",
+      "replace_hint": "按当前课程筛选"
+    },
+    {
+      "pattern": "依音频析",
+      "category": "telegraph",
+      "replace_hint": "用课堂音频分析"
+    },
+    {
+      "pattern": "补文再出",
+      "category": "telegraph",
+      "replace_hint": "先补全文字再生成"
+    },
+    {
+      "pattern": "联研发",
+      "category": "telegraph",
+      "replace_hint": "联合研发"
+    },
+    {
+      "pattern": "备授课",
+      "category": "telegraph",
+      "replace_hint": "备课与授课 / 真实课堂"
+    },
+    {
+      "pattern": "降资深依赖",
+      "category": "telegraph",
+      "replace_hint": "降低对资深老师的依赖"
+    },
+    {
+      "pattern": "课前提前",
+      "category": "redundancy",
+      "replace_hint": "开课前拿到（去“课前+提前”叠词）"
+    },
+    {
+      "pattern": "遇费疑",
+      "category": "telegraph",
+      "replace_hint": "被问收费"
+    },
+    {
+      "pattern": "查态",
+      "category": "telegraph",
+      "replace_hint": "核实状态 / 查进群状态"
+    },
+    {
+      "pattern": "发号与责坐席",
+      "category": "telegraph",
+      "replace_hint": "发送账号与责任坐席"
+    },
+    {
+      "pattern": "补漏问",
+      "category": "telegraph",
+      "replace_hint": "只补未答提问"
+    },
+    {
+      "pattern": "错峰发",
+      "category": "telegraph",
+      "replace_hint": "错开时段发送"
+    },
+    {
+      "pattern": "到完课率",
+      "category": "telegraph",
+      "replace_hint": "到课与完课率"
+    },
+    {
+      "pattern": "设闸开闸",
+      "category": "telegraph",
+      "replace_hint": "按节点开闸放价"
+    },
+    {
+      "pattern": "降本增效",
+      "category": "jargon",
+      "replace_hint": "直说省了什么成本、提升了什么效率"
+    },
+    {
+      "pattern": "承接漏损",
+      "category": "jargon",
+      "replace_hint": "新学员难以及时承接并送进学习群"
+    },
+    {
+      "pattern": "口径失控",
+      "category": "jargon",
+      "replace_hint": "真人口径不统一"
+    },
+    {
+      "pattern": "底层编排",
+      "category": "jargon",
+      "replace_hint": "直说具体对象（如自研 Agent 平台），禁空洞技术套词"
+    },
+    {
+      "pattern": "真人水位",
+      "category": "jargon",
+      "replace_hint": "直说打平真人 / 持平真人，禁大厂抽象黑话"
+    },
+    {
+      "pattern": "亲自",
+      "category": "self_praise",
+      "replace_hint": "直接写具体动作与工具（工作台默认均为本人工作，禁绩效自评表功修饰词）"
+    }
+  ],
+  "outer_regex_patterns": [
+    {
+      "regex": "(?<!推)荐\\s*30\\s*分钟",
+      "label": "荐 30 分钟",
+      "category": "telegraph",
+      "replace_hint": "推荐 30 分钟"
+    },
+    {
+      "regex": "文字报(?!告)",
+      "label": "文字报",
+      "category": "telegraph",
+      "replace_hint": "文字报告 / 详细报告"
+    },
+    {
+      "regex": "进得来.{0,20}挂得上",
+      "label": "进得来…挂得上",
+      "category": "ai_slogan",
+      "replace_hint": "直写消息接入、能力配置与结果交付，禁顺口溜排比"
+    },
+    {
+      "regex": "能聊对.{0,12}能干活",
+      "label": "能聊对…能干活",
+      "category": "ai_slogan",
+      "replace_hint": "直写专业动作名，禁空洞四字顺口溜"
+    },
+    {
+      "regex": "守住.{0,4}水位",
+      "label": "守住…水位",
+      "category": "jargon",
+      "replace_hint": "直说打平 / 持平具体基准，禁大厂抽象黑话"
+    }
+  ],
+  "outer_transcript_transitions": [
+    {
+      "pattern": "就算进了群",
+      "replace_hint": "删除段间口语串场词，直接给本条核心原因"
+    },
+    {
+      "pattern": "前期信任本就不稳",
+      "replace_hint": "删除段间口语串场词，直接给本条核心原因"
+    },
+    {
+      "pattern": "为什么呢",
+      "replace_hint": "L1 外层禁设问铺垫，设问留给 L2 口播"
+    },
+    {
+      "pattern": "那么怎么",
+      "replace_hint": "L1 外层禁设问铺垫，直接给方案分工"
+    },
+    {
+      "pattern": "这块主要是",
+      "replace_hint": "删除空洞口癖"
+    },
+    {
+      "pattern": "其实主要是",
+      "replace_hint": "删除空洞口癖"
+    }
+  ],
+  "outer_internal_code_regex": "(?:\\bv\\d+(?:\\.\\d+)?\\b|doc_id|(?<![A-Za-z])D[1-5]\\b)",
+  "body_rhetorical_patterns": [
+    {
+      "pattern": "为什么会这样？",
+      "replace_hint": "改用直观结构分点标签，禁用播音自问自答腔"
+    },
+    {
+      "pattern": "为什么会这样?",
+      "replace_hint": "改用直观结构分点标签，禁用播音自问自答腔"
+    }
+  ]
+}

@@ -6,17 +6,14 @@ const vm = require('node:vm')
 const N = require('../src/core')
 const coach = require('../src/coach')
 
-test('standalone script parses and contains both published skills', () => {
+test('example and local edition share the full client', () => {
   const root = path.resolve(__dirname, '..')
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
   const chunks = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g))
-  assert.equal(chunks.length, 1)
-  new vm.Script(chunks[0][1])
-  for (const name of ['notes-project-review', 'notes-interview-prep']) {
-    const raw = fs.readFileSync(path.join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8')
-    const prompt = raw.split('<!-- prompt -->')[1].split('<!-- /prompt -->')[0].trim()
-    assert.ok(html.includes(JSON.stringify(prompt)))
-  }
+  assert.equal(chunks.length, 2)
+  chunks.forEach((c) => new vm.Script(c[1]))
+  for (const file of ['app.js', 'host.js', 'app.css'])
+    assert.ok(html.includes(fs.readFileSync(path.join(root, 'desktop', file), 'utf8')))
 })
 test('empty source is rejected without mutating the library', () => {
   const db = N.empty()

@@ -13,7 +13,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import materials
-from .store import LIMIT, Conflict, read, replace, require
+from . import workflow as wf
+from .store import LIMIT, Conflict, require
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = "running.json"
@@ -73,12 +74,74 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == "GET":
                 if url.path == "/original":
                     return self.original(query.get("id", [""])[0])
-                if url.path == "/state":
-                    return self.send(read(app.home, int(query.get("since", ["-1"])[0])))
+                if url.path.startswith("/api/"):
+                    v = wf.read(app.home)
+                    if url.path == "/api/health":
+                        return self.send(dict(built_at=str(v["revision"]), status="ok"))
+                    if url.path == "/api/workbench":
+                        return self.send(wf.client_payload(v, query.get("preview", [None])[0]))
+                    if url.path == "/api/doc":
+                        doc = wf.L.find(v["library"]["docs"], query.get("id", [""])[0])
+                        require(doc, "底稿不存在。")
+                        return self.send(
+                            dict(
+                                doc,
+                                html=doc.get("body_html", "") + doc.get("table_html", ""),
+                                rel_path="本机资料库",
+                                updated_at=doc.get("date", ""),
+                            )
+                        )
+                    if url.path == "/api/search":
+                        term = query.get("q", [""])[0].lower()
+                        hits = []
+                        for c in v["library"]["cards"]:
+                            if term in wf.dump(c).lower():
+                                hits.append(
+                                    dict(
+                                        card_id=c["card_id"],
+                                        title=c["title"],
+                                        snippet=c.get("lead", ""),
+                                    )
+                                )
+                        return self.send(
+                            dict(
+                                cards=hits,
+                                details=[],
+                                docs=[],
+                                resume=[],
+                                faq=[],
+                                draft_hits=wf.L.document_hits(v["library"], term),
+                            )
+                        )
+                    if url.path == "/api/drafts":
+                        return self.send(
+                            dict(
+                                edits=v["drafts"],
+                                count=len(v["drafts"]),
+                                token=wf.digest(v["drafts"]),
+                            )
+                        )
+                    if url.path == "/api/backup":
+                        return self.send(v)
+                    if url.path == "/api/progress":
+                        return self.send(
+                            dict(
+                                ledgers={
+                                    k: wf.report(ledger) for k, ledger in v["ledgers"].items()
+                                },
+                                locks=list(v["locks"]),
+                                frozen=list(v["frozen"]),
+                                drafts=len(v["drafts"]),
+                                proposals=wf.public_read(v)["proposals"],
+                            )
+                        )
+
                 if url.path == "/materials":
                     return self.send({"files": materials.listing(app.home)})
                 if url.path == "/health":
                     return self.send({"ready": True})
+            elif self.command == "DELETE" and url.path == "/api/drafts":
+                return self.send(wf.transaction(app.home, lambda v: wf.discard_drafts(v, query)))
             elif self.command == "POST":
                 if url.path == "/stop":
                     self.send({"stopped": True})
@@ -90,10 +153,16 @@ class Handler(BaseHTTPRequestHandler):
                     "文件为空或过大，本次未写入。",
                 )
                 raw = self.rfile.read(size)
-                if url.path == "/state":
-                    request = json.loads(raw)
-                    require(isinstance(request, dict))
-                    return self.send(replace(app.home, request))
+                if url.path == "/api/drafts":
+                    entry = json.loads(raw)
+                    require(isinstance(entry, dict), "草稿格式错误。")
+                    return self.send(wf.transaction(app.home, lambda v: wf.save_draft(v, entry)))
+                if url.path == "/api/restore":
+                    source = json.loads(raw)
+                    require(isinstance(source, dict), "备份格式错误。")
+                    return self.send(
+                        wf.transaction(app.home, lambda v: wf.restore_empty(v, source))
+                    )
                 if url.path == "/materials":
                     return self.send(
                         materials.put(
@@ -110,10 +179,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"error": str(exc)}, 409)
         except ValueError as exc:
             self.send({"error": str(exc)}, 400)
-        except (TypeError, KeyError, OSError):
+        except (TypeError, KeyError, IndexError, AttributeError, OSError):
             self.send({"error": "无法读取当前资料。请检查文件、格式或可用空间后重试。"}, 400)
 
-    do_POST = do_GET = handle_request
+    do_POST = do_GET = do_DELETE = handle_request
 
 
 def serve(home, port=0):

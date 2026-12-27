@@ -9,7 +9,9 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from companion import materials, store  # noqa: E402
+import legacy_store as store  # noqa: E402
+
+from companion import materials
 
 
 class SharedNotebook(unittest.TestCase):
@@ -78,13 +80,8 @@ class SharedNotebook(unittest.TestCase):
             store.write(self.home, "faq", {"title": "取舍", "refs": [p + "/gone"]})
         self.assertEqual(before, self.read())
 
-    def test_published_skill_examples_and_partial_updates(self):
-        import re
-
-        files = list((ROOT / ".agents/skills").glob("*/references/records.md"))
-        self.assertEqual(2, len(files))
-        self.assertEqual(files[0].read_bytes(), files[1].read_bytes())
-        cases = re.findall(r"```json\n(.*?)\n```", files[0].read_text(encoding="utf8"), re.S)
+    def test_previous_format_examples_and_partial_updates(self):
+        cases = json.loads((ROOT / "tests/legacy-records.json").read_text(encoding="utf8"))
         self.assertEqual(3, len(cases))
         p = self.write(**json.loads(cases[0]))["project"]
         for kind, raw in zip(["faq", "session"], cases[1:]):
@@ -211,34 +208,6 @@ class SharedNotebook(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.write(self.home, "session", {"title": "新岗位", "entries": [{"id": "unknown"}]})
         self.assertEqual(before, self.read())
-
-    def test_failed_launch_reports_saved_record_and_exact_recovery(self):
-        import contextlib
-        import io
-        from unittest.mock import patch
-
-        import notes
-
-        payload = self.home.parent / "request.json"
-        payload.write_text(json.dumps({"source": "校园借阅"}), encoding="utf8")
-        output = io.StringIO()
-        with (
-            patch.object(
-                sys,
-                "argv",
-                ["notes.py", "--home", str(self.home), "project", "--file", str(payload)],
-            ),
-            patch.object(notes.server, "start", side_effect=PermissionError()),
-            contextlib.redirect_stdout(output),
-        ):
-            with self.assertRaises(SystemExit) as exit_info:
-                notes.main()
-        receipt = json.loads(output.getvalue())
-        self.assertEqual(3, exit_info.exception.code)
-        self.assertTrue(receipt["stored"])
-        self.assertFalse(receipt["ready"])
-        self.assertIn(" start --project " + receipt["project"], receipt["retry"])
-        self.assertEqual([receipt["project"]], [x["id"] for x in self.read()["data"]["projects"]])
 
     def test_existing_unrelated_skills_prevent_any_install_writes(self):
         home = self.home.parent / "other"

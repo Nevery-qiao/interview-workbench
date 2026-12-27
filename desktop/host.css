@@ -1,0 +1,130 @@
+.local-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 9px;
+  border-top: 1px solid var(--line);
+  padding: 10px 14px 12px;
+}
+.local-tools span {
+  font-size: 11px;
+  color: var(--muted);
+  display: block;
+  width: 100%;
+  padding: 4px;
+}
+.local-tools button,
+#notes-dialog button,
+.notes-btn {
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  border: 0;
+  border-radius: 5px;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+  padding: 5px;
+}
+.local-tools button:hover,
+#notes-dialog button:hover,
+.notes-btn:hover {
+  background: var(--hover-bg);
+}
+#notes-dialog {
+  margin: 0 0 0 auto;
+  padding: 24px 28px;
+  border: none;
+  border-left: 1px solid var(--line);
+  max-height: none;
+  height: 100dvh;
+  width: min(540px, 96vw);
+  max-width: none;
+  color: var(--ink-2);
+  background: var(--paper);
+  font:
+    14px/1.75 'PingFang SC',
+    system-ui,
+    sans-serif;
+}
+#notes-dialog::backdrop {
+  background: #101f2028;
+}
+#notes-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#notes-dialog h2 {
+  font-size: 18px;
+  margin: 0;
+}
+#notes-dialog h3 {
+  font-size: 15px;
+  margin: 23px 0 5px;
+}
+#notes-dialog button {
+  font-size: 14px;
+  text-align: left;
+}
+#notes-dialog p,
+#notes-dialog pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+}
+.starter {
+  padding: 12px 16px;
+  margin: 14px 0;
+  background: #eef4f4;
+  border-left: 2px solid var(--accent);
+}
+.starter p {
+  margin: 0;
+}
+.local-start {
+  padding: 20px 0;
+  max-width: 660px;
+}
+.local-start h2 {
+  font-size: 16px;
+  margin-top: 24px;
+}
+.local-start button {
+  font-size: 14px;
+}
+
+.local-start h2 {
+  font-weight: 600;
+  margin: 28px 0 6px;
+}
+.starter [data-copy],
+#notes-dialog .starter [data-copy] {
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  margin-top: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.starter [data-copy]:hover {
+  text-decoration: underline;
+}
+.local-tools {
+  flex: none;
+}
+.local-start .notes-btn {
+  font-size: 14px;
+  padding-inline: 3px;
+}
+.local-start .notes-btn:hover {
+  text-decoration: underline;
+}
+#notes-dialog input[type='file'] {
+  max-width: 100%;
+}

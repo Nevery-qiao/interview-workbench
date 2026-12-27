@@ -1,19 +1,49 @@
-"""Build the small end-user archive from an explicit list of public files."""
-from pathlib import Path
+"""Ship one self-contained demo and the exact installer, runtime and skills from source."""
+
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-subprocess.run([sys.executable, str(root / "scripts/build.py"), "--check"], check=True)
+sys.path.insert(0, str(root))
+from notes import RUNTIME, SKILLS, source_for
+
+for script, args in [("build", ["--check"]), ("check_demo", [])]:
+    subprocess.run([sys.executable, str(root / f"scripts/{script}.py"), *args], check=True)
 target = root / "interview-notes.zip"
-with zipfile.ZipFile(target, "w") as package:
-    for name, source in [
-        ("index.html", "index.html"),
-        ("START.txt", "docs/start.txt"),
-        ("LICENSE", "LICENSE"),
+files = {"START.txt": root / "docs/start.txt", "AGENTS.md": root / "AGENTS.md"}
+for name in RUNTIME:
+    path = source_for(name)
+    files[path.relative_to(root).as_posix()] = path
+for name in SKILLS:
+    folder = root / ".agents/skills" / name
+    for item in [
+        folder / "SKILL.md",
+        folder / "agents/openai.yaml",
+        *(folder / "references").glob("*.md"),
+        *(folder / "references").glob("*.json"),
     ]:
+        files[item.relative_to(root).as_posix()] = item
+for name in (
+    "install.md",
+    "develop.md",
+    "guide.md",
+    "tour.md",
+    "project.png",
+    "question.png",
+    "empty.png",
+    "flow.png",
+    "method.png",
+    "paragraph.png",
+    "session.png",
+    "table.png",
+):
+    files["docs/" + name] = root / "docs" / name
+with zipfile.ZipFile(target, "w") as z:
+    for name, source in sorted(files.items()):
+        assert source.is_file() and not source.is_symlink()
         info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
         info.external_attr = 0o100644 << 16
-        package.writestr(info, (root / source).read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
-print(target.name)
+        z.writestr(info, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+print(target.name, len(files))

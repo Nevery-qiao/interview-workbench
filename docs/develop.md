@@ -1,48 +1,42 @@
-# 开发与验证
+# 开发与验收
 
-源码仓库提交可直接打开的 index.html 和源文件。连接版以同一份页面为入口，安装器只复制所需文件和技能。
+## 工作台怎样接收内容
 
-| 位置 | 作用 |
+两份技能在 .agents/skills/ 中。面试备战处理范围和试讲，项目整理处理正式写入。它们指向同一本机命令。给普通用户看的 [图文导览](tour.md) 与给作者的 [组件规范](../.agents/skills/notes-project-review/references/architecture.md)、[命令手册](../.agents/skills/notes-project-review/references/records.md) 分开维护。
+
+| 文件 | 职责 |
 | --- | --- |
-| notes.py | 安装、启动、查看目录与原件、读回记录、写项目和场次 |
-| companion/store.py | SQLite 事务、旧备份校验、版本检查和手改保护 |
-| companion/server.py | 动态端口，只绑定 127.0.0.1，按本次启动凭据读写 |
-| companion/materials.py | 原件副本与处理状态，不启动模型或 OCR |
-| src/openers.js | 对话开场白、场次与项目上下文、复制失败时的文字选择 |
-| src/shared.js | 浏览器与本机资料库同步、直达链接、材料箱 |
-| src/app.js、core.js、coach.js | 工作台、自助练习、复习页与手动回填 |
-| .agents/skills/ | 两个 Agent 技能。prompt 标记之间的部分也用于手动模式 |
-| scripts/build.py、package.py | 用 Python 标准库生成单文件页面、免安装 ZIP |
+| desktop/app.js、app.css、template.html | 工作总表、场次、简历、引用、多层提词、改稿、检索和阅读位置 |
+| desktop/host.js、host.css | 示例、连接凭据、使用说明、对话开场白、材料箱和总账 |
+| desktop/demo.json | 可执行的虚构多场次样例，演示各级原文与引用 |
+| companion/library.py | 组装目录、原文、简历、附件、搜索索引和兼容数据 |
+| companion/study_contract.py | 声明式接入场次，验证原卡页签、段落、追问、讨论及跳转关系 |
+| companion/lint_card.py | 逐块和整卡机检，锁、挂载与问号一致性、写作规则 |
+| companion/workflow.py | 总账、大纲、候选、两个审阅包、事务、手改、快照与冻结 |
+| notes.py、companion/server.py | 本机安装与命令、动态端口、页面和草稿接口 |
+| companion/store.py、book.py | 连接、旧版格式校验和迁移支持 |
+| src/ | 历史离线记录兼容，未打包进本机应用 |
 
-## 运行检查
+正式内容按本机 SQLite 事务更新。项目、章节、专题、简历、问答各有稳定标识。新场次作为附带 prep_plan 的组使用已发布的项目。不需要为每一场改前端。浏览器暂存不改原文，批准的候选须与审核时的正式版本、草稿和审阅记录相符。独立身份和用户原话由执行者真实提供，本机程序只能检查记录一致性，无法认证提交者身份。
 
-使用 Python 3.9+ 和 Node.js 22。修改前端或技能后重新生成页面。
+## 可复现检查
 
 ```sh
 python3 scripts/build.py
 python3 scripts/build.py --check
+python3 scripts/check_demo.py
+python3 -m unittest discover -s tests -p 'test_*.py'
 node --test tests/core.test.js
-python3 tests/test_companion.py
 python3 scripts/package.py
 ```
 
-完整交互测试还需 Python Playwright 和桌面 Chrome。也可加 `--channel chromium` 选择 Playwright Chromium。均使用临时配置和虚构材料，连接版还需要本机回环端口权限。
+交互验收用 Python Playwright 和独立临时浏览器配置。默认桌面 Chrome，也可以加 --channel chromium。只使用临时资料与临时技能位置。命令行的模拟意见只用于检查程序，不能当成真人或独立审阅结论。
 
 ```sh
 python3 tests/browser.py
 python3 tests/agent_browser.py
 ```
 
-两个浏览器测试都会模拟剪贴板允许和拒绝两种情况，核对开场白和未写入状态，避免影响日常剪贴板。新增入口时，先给能发给 Agent 的当前任务，手动填写留作次选。
+发布前用干净环境解压包和克隆源码各走一次。验证命令、技能实际路径、材料字节、只讨论、先看候选、网页手改、独立双审、回看原段、同项目跨场和恢复。另用真实独立 Agent 测试两份技能。审阅反馈需回原人复验。公开仓库与下载包只含通用逻辑与虚构材料，发布前核查链接、路径、图片元数据和文件清单。
 
-发布前在新的临时目录按 [安装说明](install.md) 验证。切勿在测试里写入日常用户的技能目录。检查原件字节不变、助手写入后网页能查看、网页手改可读回、冲突不会覆盖、另一场能复用原项目且回答分开。界面测试使用命令行模拟 Agent 写入，还应在单独的真实 Agent 对话中检查技能使用和材料理解。
-
-## 持久化
-
-安装器默认复制运行时到用户目录，不要求保留下载的源码。服务只对页面开放限定的本机接口。网页用版本号写入，Agent 通过相同的 SQLite 事务保存增量。变更的字段和冲突字段由写命令分别返回。材料箱只在相关写入成功时标为已整理。恢复 JSON 备份不改材料箱。开发时使用虚构资料，不要提交真实附件、私有链接、数据库或服务日志。
-
-## 阅读组件和资料结构
-
-目录树、章节导航、滚动定位、折叠提词、问号、多级列表和排版沿用原工作台。通用组件在 src/workbench.js、src/sidebar.html 和 src/workbench.css。src/reader.js 负责从个人库与面试场次组织阅读、搜索、跳转、证据和编辑。示例 src/example.json 按普通数据加载，不包含示例专用页面分支。
-
-项目、子页、章节、工作主干、子项和证据以稳定编号关联。src/book.js 和 companion/book.py 分别校验浏览器备份和 Agent 的写入。请同时验证两边。技能附带相同的[读写示例](../.agents/skills/notes-project-review/references/records.md)，测试会用两个技能的文档校对并实际写入例子。修改原段的测试应检查原句保护、反向引用、跨场引用和未涉及字段不变。不要把 HTML、任意文件路径或本机链接当作正文执行。
+旧离线读写兼容演练可单独运行 `python3 scripts/build_portable.py` 和 `python3 tests/portable_browser.py`。生成的 portable.html 供迁移测试，不是安装入口。

@@ -1,0 +1,296 @@
+"""Native publishing, handoff and legacy upgrade regression tests."""
+
+import io
+import json
+import re
+import sys
+import unittest
+from contextlib import redirect_stdout
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import legacy_store
+
+import notes
+from companion import library as L
+from companion import lint_card, store
+from companion import workflow as w
+
+refs = ROOT / ".agents/skills/notes-project-review/references"
+
+
+def examples(path):
+    return [
+        json.loads(s)
+        for s in re.findall(r"```json\n(.*?)\n```", path.read_text(encoding="utf8"), re.S)
+    ]
+
+
+class Workflow(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name) / "vault"
+        store.initialize(self.home)
+        w.init(self.home)
+        self.demo = json.loads((ROOT / "desktop/demo.json").read_text(encoding="utf8"))
+        self.outline, self.build = examples(refs / "records.md")
+
+    def op(self, op, **p):
+        return w.transaction(self.home, lambda v: w.act(v, op, p))
+
+    def read(self):
+        return w.read(self.home)
+
+    def rejected(self, op, **p):
+        prior = self.read()
+        with self.assertRaises(ValueError):
+            self.op(op, **p)
+        self.assertEqual(self.read(), prior)
+
+    def seed(self):
+        w.transaction(self.home, lambda v: w.restore_empty(v, w.new_vault(self.demo)))
+
+    def begin(self):
+        self.op("outline", **self.outline)
+        return self.op("propose", **self.build)
+
+    def ready(self, t):
+        k = t["ticket"]
+        self.op("confirm", ticket=k, approval="测试确认当前段")
+        return self.op("check", ticket=k)
+
+    def review(self, t, panel, **extra):
+        return (
+            dict(
+                ticket=t["ticket"],
+                digest=t["digest"],
+                panel=panel,
+                reviewer="fixture-" + panel,
+                verdict="pass",
+                notes="验证模拟读者意见",
+            )
+            | extra
+        )
+
+    def pass_both(self, t):
+        self.ready(t)
+        for panel in ("facts", "reading"):
+            self.op("review", **self.review(t, panel))
+        return dict(ticket=t["ticket"], digest=t["digest"], approval="演练同意接收这一段")
+
+    def test_public_document_examples_and_references(self):
+        self.seed()
+        example = examples(refs / "study-contract.md")[0]
+        p = dict(kind="group", record=example, ledger="pilot")
+        self.rejected("propose", **p)
+        self.op("ledger", id="pilot", step=1, conclusion="试验")
+        self.rejected("propose", **p)
+        for n in range(1, 6):
+            self.op("ledger", id="pilot", step=n, conclusion="讨论" + str(n), confirmed="本轮确认")
+        t = self.op("propose", **p)
+        self.ready(t)
+        self.op("ledger", id="pilot", feedback="新的条件")
+        self.rejected("packet", ticket=t["ticket"], panel="reading")
+        self.assertEqual(
+            (refs / "banned_patterns.json").read_bytes(),
+            (ROOT / "companion/banned_patterns.json").read_bytes(),
+        )
+        for source in (ROOT / ".agents/skills").rglob("*.md"):
+            for link in re.findall(r"\]\(([^)]+)\)", source.read_text(encoding="utf8")):
+                dest, _, anchor = link.partition("#")
+                real = source.parent / dest if dest else source
+                self.assertTrue(real.is_file(), link)
+                if anchor:
+                    self.assertIn('id="' + anchor + '"', real.read_text(encoding="utf8"), link)
+
+    def test_no_bypass_and_reviews_are_distinct(self):
+        self.rejected("propose", **self.build)
+        t = self.begin()
+        k = t["ticket"]
+        self.assertFalse(self.read()["library"]["cards"])
+        self.rejected("check", ticket=k)
+        self.rejected("publish", ticket=k, digest=t["digest"], approval="授权接收")
+        self.ready(t)
+        self.rejected("review", **self.review(t, "facts", reviewer=self.build["author"]))
+        self.rejected("review", **self.review(t, "reading", digest="stale"))
+        facts = self.op("packet", ticket=k, panel="facts")
+        blind = self.op("packet", ticket=k, panel="reading")
+        self.assertIn("supplements", facts)
+        self.assertNotIn(self.build["sources"][0], w.dump(blind))
+        self.assertNotIn("current", blind)
+        self.op("review", **self.review(t, "facts"))
+        self.rejected("review", **self.review(t, "reading", reviewer="fixture-facts"))
+        self.op("review", **self.review(t, "reading", verdict="revise"))
+        self.rejected("publish", ticket=k, digest=t["digest"], approval="授权接收")
+        n = self.op("propose", **self.build, replaces=k)
+        self.ready(n)
+        self.rejected("review", **self.review(n, "reading", reviewer="someone-else"))
+        self.assertNotEqual(t["digest"], n["digest"])
+        for panel in ("reading", "facts"):
+            self.op("review", **self.review(n, panel))
+        self.rejected("publish", ticket=n["ticket"], digest=t["digest"], approval="授权接收")
+        self.rejected("publish", ticket=n["ticket"], digest=n["digest"])
+        receipt = dict(ticket=n["ticket"], digest=n["digest"], approval="本人明确要求收录")
+        self.op("publish", **receipt)
+        self.rejected("publish", **receipt)
+        self.assertEqual(len(self.read()["library"]["cards"]), 1)
+        with store.connection(self.home) as db:
+            self.assertEqual(db.execute("select count(*) from snapshots").fetchone()[0], 1)
+
+    def test_scope_drafts_locks_and_final_freeze(self):
+        self.seed()
+        row = deepcopy(self.demo["cards"][0])
+        row["sections"][0]["overview"] = "更新一次背景文字"
+        self.rejected("propose", kind="project", record=row, blocks=["root/work"])
+        key = "book::root::background::overview"
+        v = self.read()
+        draft = dict(
+            key=key,
+            revision=v["revision"],
+            fields={
+                "overview": dict(
+                    before=self.demo["cards"][0]["sections"][0]["overview"],
+                    after="测试用户写下了自己的表达。",
+                )
+            },
+        )
+        w.transaction(self.home, lambda v: w.save_draft(v, draft))
+        with self.assertRaises(ValueError):
+            w.transaction(self.home, lambda v: w.save_draft(v, draft))
+        t = self.op("propose", kind="draft", draft=key)
+        published = self.pass_both(t)
+        self.op("publish", **published)
+        self.assertEqual(
+            self.read()["locks"][key + "::overview"]["locked_value"],
+            draft["fields"]["overview"]["after"],
+        )
+        self.rejected("propose", kind="project", record=row, blocks=["root/background"])
+        self.rejected("unlock", key=key + "::overview", approval="锁不该被动")
+        self.op("freeze", id="book", approval="演练用户已结案")
+        self.rejected("thaw", id="book", approval="未经点名")
+        self.rejected("propose", kind="project", record=row, blocks=["root/background"])
+        self.op("thaw", role="maintainer", id="book", approval="演练用户明确要求解冻")
+        self.assertTrue(self.read()["locks"])
+
+    def test_explicit_skip_is_not_confirmation(self):
+        self.op("ledger", id="job", step=4, skip="本人要求直接看首问", conclusion="一条首问")
+        steps = self.read()["ledgers"]["job"]["steps"]
+        self.assertEqual(len(steps), 4)
+        self.assertTrue(all("confirmed" not in x for x in steps))
+        self.rejected("ledger", id="job", step=5, conclusion="不能自动进入第五步")
+
+    def test_inflight_draft_changed(self):
+        self.seed()
+        k = "book::root::work::pillar:2:child:1"
+        d = dict(
+            key=k,
+            revision=1,
+            fields={
+                "cue": dict(
+                    before=self.demo["cards"][0]["sections"][2]["pillars"][2]["children"][1]["cue"],
+                    after="两次试点条件不同，活动和页面的作用需要分开比较。",
+                )
+            },
+        )
+        first = w.transaction(self.home, lambda v: w.save_draft(v, d))
+        t = self.op("propose", kind="draft", draft=k)
+        receipt = self.pass_both(t)
+        d.update(base=first["edit"]["token"], note="补充")
+        w.transaction(self.home, lambda v: w.save_draft(v, d))
+        self.rejected("publish", **receipt)
+
+    def test_scope_pending_blocks_and_broken_hint(self):
+        self.seed()
+        row = deepcopy(self.demo["cards"][0])
+        row["sections"][2]["pending_rewrite"] = True
+        self.op(
+            "outline",
+            id="book",
+            blocks=list(w.blocks(row)),
+            approval="同意按原结构校准",
+            title=row["title"],
+        )
+        row["sections"][0]["overview"] = "新读者确认取书时段较晚，先让他们看到时段。"
+        t = self.op("propose", kind="project", record=row, blocks=["root/background"])
+        self.op("publish", **self.pass_both(t))
+        self.rejected("freeze", id="book", approval="未完结")
+        row["sections"][2].pop("pending_rewrite")
+        row["sections"][2]["pillars"][2]["children"][1]["hints"] = {}
+        t = self.op("propose", kind="project", record=row, blocks=["root/work"])
+        self.op("confirm", ticket=t["ticket"], approval="测试损坏词旁解释")
+        self.rejected("check", ticket=t["ticket"])
+
+    def test_ledger_and_real_practice_are_separate(self):
+        self.op("ledger", id="job", step=1, conclusion="一面")
+        self.rejected("ledger", id="job", step=2, conclusion="不应跳过")
+        self.rejected("ledger", id="job", practice=dict(q="为什么", a="假话", actual=False))
+        self.rejected("ledger", id="job", modules={"x": dict(status="已落台")})
+        self.op("ledger", id="job", practice=dict(q="为什么", a="真实练习记录", actual=True))
+        self.assertIn("真实练习记录", w.report(self.read()["ledgers"]["job"]))
+        self.assertFalse(self.read()["library"]["groups"])
+
+    def test_upgrade_and_backup_clean_room(self):
+        other = self.home.parent / "old"
+        legacy_store.initialize(other)
+        legacy_store.write(
+            other, "project", dict(title="旧项目", role="按时交付", source="工作原文")
+        )
+        old = legacy_store.read(other)["data"]
+        w.init(other)
+        actual = w.read(other)
+        self.assertEqual(actual["legacy"], old)
+        self.assertIn("按时交付", w.dump(w.client_payload(actual)))
+        w.transaction(self.home, lambda v: w.restore_empty(v, actual))
+        with self.assertRaises(ValueError):
+            w.transaction(self.home, lambda v: w.restore_empty(v, actual))
+        self.assertEqual(self.read()["library"], actual["library"])
+        backup = json.loads((ROOT / "src/example.json").read_text(encoding="utf8"))
+        self.assertEqual(
+            len(L.compile_library(L.migrate(backup))["cards"]), len(backup["projects"])
+        )
+
+    def test_launch_failure_after_real_commit(self):
+        t = self.begin()
+        payload = self.home.parent / "private.json"
+        payload.write_text(w.dump(self.pass_both(t)), encoding="utf8")
+        output = io.StringIO()
+        with (
+            patch.object(
+                sys,
+                "argv",
+                ["notes.py", "--home", str(self.home), "publish", "--file", str(payload)],
+            ),
+            patch.object(notes.server, "start", side_effect=PermissionError()),
+            redirect_stdout(output),
+        ):
+            with self.assertRaises(SystemExit) as info:
+                notes.main()
+        self.assertEqual(info.exception.code, 3)
+        res = json.loads(output.getvalue())
+        self.assertTrue(res["stored"] and not res["ready"] and " start" in res["retry"])
+        self.assertEqual(len(self.read()["library"]["cards"]), 1)
+
+    def test_reject_unresolved_source_and_bad_markup(self):
+        self.demo["groups"][0]["items"][0]["references"][0]["source"] = "card/missing/root"
+        with self.assertRaises(ValueError):
+            L.compile_library(self.demo)
+        with self.assertRaises(ValueError):
+            L.safe('<p onclick="noop()">hi</p>')
+        self.assertEqual(
+            L.body("1. 标题\n  - 样本\n    - [[分母|计数]]"),
+            '<ol><li>标题<ul><li>样本<ul><li><span data-hint="计数">分母</span></li></ul></li></ul></li></ol>',
+        )
+        self.assertTrue(
+            lint_card.check_rule_capacity_caps(
+                refs / "voice_style_guide.md", refs / "user_edits_corpus.md", max_guide_lines=1
+            )
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

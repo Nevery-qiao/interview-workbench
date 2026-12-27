@@ -1,0 +1,8416 @@
+/* Interview Notes · Project library, preparation sessions and original-text reader. */
+(() => {
+  'use strict';
+
+  const ICO_TRI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const ICO_DOC = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>';
+  const ICO_PHONE = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>';
+  const ICO_INFO = '<svg class="ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="0.8" fill="currentColor" stroke="none"/></svg>';
+  const ICO_EDIT = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const ICO_FAQ = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.6 2.6 0 1 1 3.7 2.3c-.9.5-1.1 1-1.1 2"/><circle cx="12" cy="16.8" r="0.9" fill="currentColor" stroke="none"/></svg>';
+
+  const state = {
+    data: null,
+    cardMap: new Map(),
+    flatCardIds: [],
+    view: 'card',
+    activeCardId: '',
+    activeTabByCard: {},
+    activeFaqGroup: 'all',
+    faqReader: null,
+    faqFilterCardId: '',
+    faqScrollTop: 0,
+    cameFromResume: false,
+    cameFromFaq: null,
+    returnCardCtx: null,
+    returnCardToFaqCtx: null,
+    resumeScrollTop: 0,
+    openCompanies: new Set(),
+    openGroups: new Set(),
+    groupsSeeded: false,
+    drawerListIds: [],
+    drawerReqSeq: 0,
+    searchTimer: null,
+    searchAbort: null,
+    draftSearchPending: false,
+    draftSearchError: '',
+    draftSearchHits: [],
+    searchSelectedIdx: -1,
+    lastFocused: null,
+    freshCheckAt: 0,
+    freshChecking: false,
+    // Inline Draft Mode (D23: uncommitted drafts isolated in data/draft_edits.json)
+    editMode: false,
+    draftEdits: {},
+    activeEditKey: null,
+    editTargets: new Map(),
+    editSaving: false,
+    // L2.5 Inline Question-Mark Hints (D34: Desktop Hover/Pin Popover + Mobile Sheet)
+    hintRegistry: new Map(),
+    hintSeq: 0,
+    hintActiveTrigger: null,
+    hintPinned: false,
+    hintShowTimer: null,
+    hintHideTimer: null,
+  };
+
+  // DOM refs
+  const appShell = document.getElementById('app-shell');
+  const mainWrap = document.getElementById('main-wrap');
+  const appEl = document.getElementById('app');
+  const sbNav = document.getElementById('sb-nav');
+  const mobNav = document.getElementById('mob-nav');
+  const modeCardsBtn = document.getElementById('mode-cards');
+  const modeFaqBtn = document.getElementById('mode-faq');
+  const dirSheetKicker = document.getElementById('dir-sheet-kicker');
+  const dirSheetTitle = document.getElementById('dir-sheet-title');
+  const mobHead = document.getElementById('mob-head');
+  const mobHeadKicker = document.getElementById('mob-head-kicker');
+  const mobHeadTitle = document.getElementById('mob-head-title');
+  // Upgrade #mob-head into a 2-column bar (clickable title-to-top + compact sticky edit/diff actions)
+  const mobHeadInfo = document.createElement('button');
+  mobHeadInfo.type = 'button';
+  mobHeadInfo.className = 'mob-head-info';
+  mobHeadInfo.title = '回到顶部';
+  mobHeadInfo.appendChild(mobHeadKicker);
+  mobHeadInfo.appendChild(mobHeadTitle);
+  const mobHeadActs = document.createElement('div');
+  mobHeadActs.className = 'mob-head-acts';
+  mobHead.innerHTML = '';
+  mobHead.appendChild(mobHeadInfo);
+  mobHead.appendChild(mobHeadActs);
+  mobHeadInfo.onclick = () => mainWrap.scrollTo({ top: 0, behavior: 'smooth' });
+  const mobBtnDir = document.getElementById('mob-btn-dir');
+  const mobBtnFaq = document.getElementById('mob-btn-faq');
+  const mobBtnFaqTxt = document.getElementById('mob-btn-faq-txt');
+  const mobBtnView = document.getElementById('mob-btn-view');
+  const mobBtnViewTxt = document.getElementById('mob-btn-view-txt');
+  const mobBtnSearch = document.getElementById('mob-btn-search');
+
+  const dirBg = document.getElementById('dir-bg');
+  const dirSheet = document.getElementById('dir-sheet');
+  const dBg = document.getElementById('d-bg');
+  const drawer = document.getElementById('drawer');
+  const dKicker = document.getElementById('d-kicker');
+  const dTitle = document.getElementById('d-title');
+  const dMeta = document.getElementById('d-meta');
+  const dDocTabs = document.getElementById('d-doc-tabs');
+  const dToc = document.getElementById('d-toc');
+  const dBody = document.getElementById('d-body');
+  const dFoot = document.getElementById('d-foot');
+  const dPrev = document.getElementById('d-prev');
+  const dNext = document.getElementById('d-next');
+  const dPrevTxt = document.getElementById('d-prev-txt');
+  const dNextTxt = document.getElementById('d-next-txt');
+  const dCounter = document.getElementById('d-counter');
+
+  const sBg = document.getElementById('s-bg');
+  const sModal = document.getElementById('s-modal');
+  const sInput = document.getElementById('s-input');
+  const sClear = document.getElementById('s-clear');
+  const sBody = document.getElementById('s-body');
+
+  const lightbox = document.getElementById('lightbox');
+  const lbImgSlot = document.getElementById('lb-img-slot');
+  const lbCap = document.getElementById('lb-cap');
+
+  // Dynamically mount L2.5 Inline Hint Desktop Popover & Mobile Bottom Sheet inside #app-shell (zero index.html edits)
+  const hintPop = document.createElement('div');
+  hintPop.className = 'hint-pop';
+  hintPop.id = 'hint-pop';
+  hintPop.setAttribute('role', 'dialog');
+  hintPop.setAttribute('aria-label', '词条详情');
+  hintPop.hidden = true;
+  hintPop.innerHTML = `
+    <div class="hp-head">
+      <span class="hp-title" id="hp-title"></span>
+      <span class="hp-pin-tag" id="hp-pin-tag" hidden>已固定</span>
+      <button type="button" class="hp-close" id="hp-close" aria-label="关闭详情">×</button>
+    </div>
+    <div class="hp-body" id="hp-body"></div>
+  `;
+  const hintBg = document.createElement('div');
+  hintBg.className = 'overlay-bg hint-bg';
+  hintBg.id = 'hint-bg';
+  hintBg.hidden = true;
+  const hintSheet = document.createElement('aside');
+  hintSheet.className = 'hint-sheet';
+  hintSheet.id = 'hint-sheet';
+  hintSheet.setAttribute('role', 'dialog');
+  hintSheet.setAttribute('aria-modal', 'true');
+  hintSheet.setAttribute('aria-labelledby', 'hs-title');
+  hintSheet.hidden = true;
+  hintSheet.innerHTML = `
+    <div class="sheet-drag-zone" id="hs-drag-zone">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <header class="hs-head">
+        <div>
+          <div class="hs-kicker">词条追问详情</div>
+          <h3 class="hs-title" id="hs-title"></h3>
+        </div>
+        <button type="button" class="icon-close" id="hs-close" aria-label="关闭详情">× 关闭</button>
+      </header>
+    </div>
+    <div class="hs-body" id="hs-body"></div>
+    <footer class="hs-foot">
+      <button type="button" class="sheet-primary-btn" id="hs-foot-close">返回正文</button>
+    </footer>
+  `;
+  appShell.appendChild(hintPop);
+  appShell.appendChild(hintBg);
+  appShell.appendChild(hintSheet);
+  const hpTitle = hintPop.querySelector('#hp-title');
+  const hpPinTag = hintPop.querySelector('#hp-pin-tag');
+  const hpBody = hintPop.querySelector('#hp-body');
+  const hsTitle = hintSheet.querySelector('#hs-title');
+  const hsBody = hintSheet.querySelector('#hs-body');
+
+  function isMob() {
+    return window.innerWidth <= 900 || document.body.classList.contains('is-mobile-sim');
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function rememberFocus() {
+    if (document.activeElement && document.activeElement !== document.body) {
+      state.lastFocused = document.activeElement;
+    }
+  }
+  function restoreFocus() {
+    const el = state.lastFocused;
+    state.lastFocused = null;
+    if (el && typeof el.focus === 'function' && document.contains(el)) {
+      try { el.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+
+  /* ===================================================================
+     CENTRALIZED OVERLAY LIFECYCLE (P0-3: Zero overlay stacking bugs!)
+     =================================================================== */
+  function closeLightbox(restore = false) {
+    if (lightbox.hidden) return;
+    lightbox.hidden = true;
+    lbImgSlot.innerHTML = '';
+    if (restore) restoreFocus();
+  }
+
+  function closeDrawer(restore = false) {
+    state.drawerReqSeq += 1;
+    drawer.querySelector('.lookup-return')?.remove();
+    if (drawer.hidden) return;
+    if (citationReader) {
+      citationReader = null;
+      drawer.classList.remove('citation-drawer');
+      dBg.classList.remove('citation-backdrop');
+      dBody.removeAttribute('tabindex');
+      dBody.replaceChildren();
+      dMeta.replaceChildren();
+    }
+    if (refPanel) {
+      refPanel = null;
+      drawer.classList.remove('wb-ref-drawer');
+      dNext.hidden = dPrev.hidden = dCounter.hidden = false;
+      dBody.replaceChildren();
+    }
+    dBg.hidden = true;
+    drawer.hidden = true;
+    dBody.classList.remove('prose');
+    dToc.hidden = true;
+    dDocTabs.hidden = true;
+    dMeta.hidden = true;
+    if (restore) restoreFocus();
+  }
+
+  function closeDirSheet(restore = false) {
+    if (dirSheet.hidden) return;
+    dirBg.hidden = true;
+    dirSheet.hidden = true;
+    if (restore) restoreFocus();
+  }
+
+  function closeSearch(restore = false) {
+    if (state.searchAbort) { state.searchAbort.abort(); state.searchAbort = null; }
+    clearTimeout(state.searchTimer);
+    if (sModal.hidden) return;
+    sBg.hidden = true;
+    sModal.hidden = true;
+    if (restore) restoreFocus();
+  }
+
+  function clearHintTimers() {
+    if (state.hintShowTimer) { clearTimeout(state.hintShowTimer); state.hintShowTimer = null; }
+    if (state.hintHideTimer) { clearTimeout(state.hintHideTimer); state.hintHideTimer = null; }
+  }
+
+  function closeHintOverlay(restore = false) {
+    clearHintTimers();
+    if (hintPop.classList.contains('citation-peek')) hideCitationPeek();
+    if (state.hintActiveTrigger) {
+      state.hintActiveTrigger.classList.remove('is-active');
+      state.hintActiveTrigger.setAttribute('aria-expanded', 'false');
+      state.hintActiveTrigger = null;
+    }
+    state.hintPinned = false;
+    hpPinTag.hidden = true;
+    const wasSheetOpen = !hintSheet.hidden;
+    hintPop.hidden = true;
+    hintBg.hidden = true;
+    hintSheet.hidden = true;
+    if (restore && wasSheetOpen) restoreFocus();
+  }
+
+  function positionHintPopover(triggerEl) {
+    if (!triggerEl || hintPop.hidden || !document.contains(triggerEl)) return;
+    const rect = triggerEl.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > window.innerHeight) {
+      closeHintOverlay(false);
+      return;
+    }
+    hintPop.style.left = '14px';
+    hintPop.style.top = '14px';
+    const popW = hintPop.offsetWidth || 340;
+    const popH = hintPop.offsetHeight || 160;
+    const margin = 14;
+    let left = rect.left;
+    if (left + popW > window.innerWidth - margin) left = window.innerWidth - popW - margin;
+    if (left < margin) left = margin;
+
+    let top = rect.bottom + 8;
+    if (top + popH > window.innerHeight - margin && rect.top > window.innerHeight - rect.bottom) {
+      top = Math.max(margin, rect.top - popH - 8);
+    }
+    hintPop.style.left = `${Math.round(left)}px`;
+    hintPop.style.top = `${Math.round(Math.max(margin, Math.min(top, window.innerHeight - popH - margin)))}px`;
+  }
+
+  function showHintForTrigger(triggerEl, { pin = false } = {}) {
+    if (!triggerEl) return;
+    const scope = triggerEl.dataset.hintScope || '';
+    const hKey = triggerEl.dataset.hintKey || '';
+    const rec = state.hintRegistry.get(scope)?.[hKey];
+    if (!rec || !rec.body_html) return;
+
+    clearHintTimers();
+    if (isMob()) {
+      closeAllOverlays();
+      rememberFocus();
+      state.hintActiveTrigger = triggerEl;
+      triggerEl.classList.add('is-active');
+      triggerEl.setAttribute('aria-expanded', 'true');
+      hsTitle.textContent = rec.title || hKey;
+      hsBody.innerHTML = rec.body_html;
+      hsBody.scrollTop = 0;
+      hintBg.hidden = false;
+      hintSheet.hidden = false;
+      requestAnimationFrame(() => document.getElementById('hs-foot-close')?.focus({ preventScroll: true }));
+      return;
+    }
+
+    if (hintPop.classList.contains('citation-peek')) hideCitationPeek();
+    if (state.hintActiveTrigger && state.hintActiveTrigger !== triggerEl) {
+      state.hintActiveTrigger.classList.remove('is-active');
+      state.hintActiveTrigger.setAttribute('aria-expanded', 'false');
+    }
+    state.hintActiveTrigger = triggerEl;
+    state.hintPinned = Boolean(pin);
+    triggerEl.classList.add('is-active');
+    triggerEl.setAttribute('aria-expanded', 'true');
+    hpTitle.textContent = rec.title || hKey;
+    hpPinTag.hidden = !state.hintPinned;
+    hpBody.innerHTML = rec.body_html;
+    hpBody.scrollTop = 0;
+    hintPop.hidden = false;
+    positionHintPopover(triggerEl);
+  }
+
+  function scheduleHideHint(delayMs = 170) {
+    if (state.hintPinned || isMob()) return;
+    clearHintTimers();
+    state.hintHideTimer = setTimeout(() => {
+      if (!state.hintPinned) closeHintOverlay(false);
+    }, delayMs);
+  }
+
+  function bindHintTriggers() {
+    appEl.querySelectorAll('.hint-trigger').forEach(trig => {
+      if (trig.dataset.hintBound) return;
+      trig.dataset.hintBound = '1';
+      if (trig.matches('span[role="button"]')) {
+        trig.onkeydown = event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          if (!event.repeat) trig.click();
+        };
+      }
+      trig.addEventListener('mouseenter', () => {
+        if (isMob()) return;
+        if (state.hintPinned && state.hintActiveTrigger && state.hintActiveTrigger !== trig) return;
+        clearHintTimers();
+        state.hintShowTimer = setTimeout(() => {
+          if (!state.hintPinned) showHintForTrigger(trig, { pin: false });
+        }, 110);
+      });
+      trig.addEventListener('mouseleave', () => {
+        if (!isMob()) scheduleHideHint(180);
+      });
+      trig.addEventListener('focus', () => {
+        if (!isMob() && !state.hintPinned) showHintForTrigger(trig, { pin: false });
+      });
+      trig.addEventListener('blur', () => {
+        if (!isMob()) scheduleHideHint(150);
+      });
+      trig.addEventListener('click', e => {
+        e.stopPropagation();
+        if (isMob()) {
+          showHintForTrigger(trig, { pin: true });
+          return;
+        }
+        if (state.hintPinned && state.hintActiveTrigger === trig && !hintPop.hidden) {
+          closeHintOverlay(false);
+        } else {
+          showHintForTrigger(trig, { pin: true });
+        }
+      });
+    });
+  }
+
+  function closeAllOverlays() {
+    closeHintOverlay(false);
+    closeLightbox(false);
+    closeSearch(false);
+    closeDrawer(false);
+    closeDirSheet(false);
+  }
+
+  window.WorkbenchDeepDive = {
+    isOpen: () => !drawer.hidden,
+    close: () => closeDrawer(true),
+  };
+
+  /* ===================================================================
+     HASH ROUTING & NAVIGATION (P1-2 unified order + P1-6 pushState)
+     =================================================================== */
+  function resolveCardTarget(cardId, explicitTabId = '') {
+    const aliases = state.data?.card_aliases || {};
+    const hit = aliases[cardId];
+    if (hit) {
+      return { cardId: hit.card_id, tabId: explicitTabId || hit.tab_id || '' };
+    }
+    return { cardId, tabId: explicitTabId || '' };
+  }
+
+  // Keep cross-view returns in this tab. Only study reading positions persist locally.
+  const desk = {
+    group: '', resumeChoices: new Map(), places: new Map(), lastVisit: new Map(),
+    resumeId: '', displayed: '',
+  };
+  const libraryLinks=JSON.parse(document.getElementById('workbench-study').textContent);
+  let studyLinks=libraryLinks;
+
+  // The archive, question library and resume are views over the published
+  // material. Article IDs (including existing shared #faq links) stay stable.
+  const book = {
+    sessions:[], byGroup:new Map(), current:null, route:'', archived:new Set(), browse:false, side:0,
+    storage:workspacePrefix+'study.v2.', timer:0,
+  };
+  function readPreference(key) {
+    try { return JSON.parse(localStorage.getItem(book.storage+key)); }
+    catch { return null; }
+  }
+  function writePreference(key,value) {
+    try { localStorage.setItem(book.storage+key,JSON.stringify(value));return true; }
+    catch { return false; }
+  }
+
+  function buildSessionCatalog(payload) {
+    const groups=payload.faq?.groups || [];
+    book.sessions=[];
+    book.byGroup.clear();
+    const add=meta=>{
+      const owned=meta.groups.map(key=>groups.find(g=>g.id===key))
+        .filter(g=>g?.items.length && !book.byGroup.has(g.id));
+      if (!owned.length) return;
+      const entries=owned.flatMap(group=>group.items.map(item=>({group,item})));
+      const session={...meta,groups:owned,entries};
+      book.sessions.push(session);
+      for (const g of owned) book.byGroup.set(g.id,session);
+    };
+    for (const session of studyLinks.sessions) add(session);
+    const stored=readPreference('archived');
+    book.archived=new Set(Array.isArray(stored)?stored.filter(id=>book.sessions.some(s=>s.id===id)):[]);
+    const last=readPreference('last');
+    book.current=book.sessions.find(s=>s.id===book.current?.id)
+      || book.sessions.find(s=>s.id===last && !book.archived.has(s.id))
+      || book.sessions.find(s=>!book.archived.has(s.id)) || null;
+    for (const session of book.sessions) {
+      const rec=readPreference('case.'+session.id);
+      const primary=session.groups[0].id;
+      if (validStudyHash(session,rec?.origin) && !desk.lastVisit.has('source-origin/'+session.id)) {
+        desk.lastVisit.set('source-origin/'+session.id,rec.origin);
+        if (validPlace(rec.originPlace)) desk.places.set(rec.origin,rec.originPlace);
+      }
+      if (rec?.resume && payload.resumes?.some(doc=>doc.id===rec.resume)) desk.resumeChoices.set(primary,rec.resume);
+      if (validStudyHash(session,rec?.hash) && !desk.lastVisit.has(primary)) {
+        desk.lastVisit.set(primary,rec.hash);
+        if (validPlace(rec.place)) desk.places.set(rec.hash,rec.place);
+      }
+    }
+    desk.group=book.current?.groups[0]?.id || '';
+  }
+
+  function validPlace(place) {
+    return place && place.version===state.data.built_at && Number.isFinite(place.top)
+      && ['leaves','details','meta'].every(k=>Array.isArray(place[k]) && place[k].every(Number.isInteger))
+      && (!place.reader || typeof place.reader==='object' && (!place.reader.key || typeof place.reader.key==='string')
+          && (!place.reader.expanded || Array.isArray(place.reader.expanded)));
+  }
+  function validStudyHash(session,hash) {
+    if (typeof hash!=='string' || !session || hash.length>900) return false;
+    const route=currentReviewAddress(hash).split('?')[0];
+    if ([studyUrl(session),studyUrl(session)+'/career'].includes(route)) return true;
+    if (parseCaseProject(session,route)) return true;
+    if (route.includes('%')) return false;
+    return session.entries.some(({group,item})=>{
+      const start='#faq/group/'+group.id;
+      const entry=start+'/item/'+item.id;
+      if (route===start || route===entry) return true;
+      if (route.startsWith(entry+'/tab/')) return reviewPages(item,state.data.cards).some(t=>entry+'/tab/'+t.id===route);
+      return item.children?.some(q=>entry+'/question/'+q.id===route);
+    });
+  }
+
+  function studyUrl(session) { return '#prep/'+session.id; }
+  function sessionGroup() {
+    if (state.view==='study' && book.route!=='all') return book.current?.groups[0];
+    if (state.view!=='faq' || state.faqFilterCardId) return null;
+    return book.byGroup.get(state.activeFaqGroup)?.groups[0] || null;
+  }
+  function area() {
+    if (state.view==='study' || sessionGroup() || state.activeFaqGroup==='all-prep' && state.view==='faq') return 'prep';
+    if (state.view==='catalog' || state.view==='card' || (state.view==='faq' && state.faqFilterCardId)) return 'cards';
+    if (state.view==='resume') return 'resume';
+    return 'faq';
+  }
+  function lastStudyPage(session=book.current) {
+    if (!session) return state.flatCardIds[0]?'#'+state.flatCardIds[0]:'#library';
+    const hash=desk.lastVisit.get(session.groups[0].id);
+    return validStudyHash(session,hash)?hash:studyUrl(session);
+  }
+  function sessionTitle(session) {
+    return session ? [session.name,session.round || session.role].filter(Boolean).join(' · ') : '';
+  }
+  function chooseSession(session) {
+    book.current=session;
+    desk.group=session?.groups[0]?.id || '';
+  }
+  function rememberArea(hash,place) {
+    if (!place) return;
+    if (sessionGroup() && validStudyHash(book.current,hash)) {
+      const key='case.'+book.current.id;
+      // Save only reading UI state, never answers, editor input or queries.
+      const from=desk.lastVisit.get('source-origin/'+book.current.id);
+      const origin=caseProjectOpen() && validStudyHash(book.current,from)?from:undefined;
+      const position=p=>p && ({
+        version:p.version,view:p.view,top:p.top,side:p.side,
+        leaves:p.leaves,details:p.details,meta:p.meta,points:p.points,
+        reader:p.reader && {key:p.reader.key,projectId:p.reader.projectId,tabId:p.reader.tabId,
+          outline:p.reader.outline,expanded:p.reader.expanded}
+      });
+      const record={hash,resume:desk.resumeChoices.get(desk.group),place:position(place),
+        origin,originPlace:position(desk.places.get(origin))};
+      if (writePreference(key,record) && !book.archived.has(book.current.id)) writePreference('last',book.current.id);
+    } else if (area()==='faq') desk.lastVisit.set('questions',hash);
+    else if (state.view==='card') {
+      desk.lastVisit.set('cards',hash);
+      const company=state.cardMap.get(state.activeCardId)?.company_id;
+      if (company) desk.lastVisit.set('company/'+company,hash);
+    }
+  }
+  function trackStudy() {
+    if (isMob() || !state.data || (!sessionGroup() && state.view!=='resume') || state.editMode || !desk.displayed) return;
+    clearTimeout(book.timer);
+    const key=desk.displayed;
+    book.timer=setTimeout(()=>{
+      if (!document.hidden && key===location.hash && desk.displayed===key) rememberReading(key);
+    },230);
+  }
+  function finishReading() {
+    clearTimeout(book.timer);
+    if (desk.displayed && desk.displayed===location.hash && (sessionGroup() || state.view==='resume')) rememberReading();
+  }
+  mainWrap.addEventListener('scroll',trackStudy,{passive:true});
+  appEl.addEventListener('toggle',trackStudy,true);
+  appEl.addEventListener('click',trackStudy);
+  window.addEventListener('pagehide',finishReading);
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) finishReading(); });
+
+  function parseWorkspace(raw) {
+    if (isMob()) return false;
+    if (!raw) {
+      const landing=lastStudyPage();
+      history.replaceState(null,'',landing);
+      parseHash();
+      return true;
+    }
+
+    if (raw==='library') {
+      state.view='catalog';
+      state.activeFaqGroup='all';
+      state.faqFilterCardId='';
+      return true;
+    }
+    if (raw==='questions') {
+      state.view='library';
+      state.activeFaqGroup='all';
+      state.faqFilterCardId='';
+      return true;
+    }
+    if (raw!=='prep' && !raw.startsWith('prep/')) return false;
+    const [,id,section]=raw.split('/');
+    const session=book.sessions.find(s=>s.id===id);
+    if (session) chooseSession(session);
+    state.view='study';
+    state.activeFaqGroup=desk.group;
+    state.faqFilterCardId='';
+    book.project=session && parseCaseProject(session,'#'+raw);
+    if (book.project) {
+      const existing=preparedPage(session,book.project.id,book.project.tab);
+      if (existing) {
+        history.replaceState(null,'',existing.hash+location.hash.slice(raw.length+1));
+        book.project=null;
+        parseHash();
+        return true;
+      }
+      const previous=desk.lastVisit.get(desk.group);
+      if (validStudyHash(session,previous) && !parseCaseProject(session,previous.split('?')[0])) {
+        desk.lastVisit.set('source-origin/'+session.id,previous);
+      }
+      book.route='project';
+      return true;
+    }
+    book.route=!session?'all':section==='career'?'career':'overview';
+    return true;
+  }
+  function visit(hash,restore=true) {
+    if (!hash || state.activeEditKey || state.editSaving) return;
+    rememberReading();
+    if (location.hash!==hash) history.pushState(null,'',hash);
+    displayRoute(restore);
+  }
+  function resumeStudy() { visit(lastStudyPage()); }
+
+  function entriesFor(session) {
+    // Keep original section numbers, but make paging follow the grouped study list.
+    return session.entries.filter(({item})=>!item.review_home)
+      .sort((a,b)=>Number(Boolean(b.item.review_card))-Number(Boolean(a.item.review_card)));
+  }
+  function entryName(group,item) {
+    return item.project_label || (isPrepFaqGroup(group) ? (group.short || group.title).replace(/^\d+\s*/,'') : item.short || item.title);
+  }
+  function entryUrl(group,item) {
+    return '#faq/group/'+group.id+'/item/'+item.id;
+  }
+  function sourceLabel(gid) {
+    const session=book.byGroup.get(gid);
+    if (session) return sessionTitle(session);
+    const group=state.data.faq.groups.find(g=>g.id===gid);
+    return isTopicFaqGroup(group)?'通用方法':'常见问题';
+  }
+  function selectScene(id) {
+    const session=book.sessions.find(s=>s.id===id);
+    if (session) visit(lastStudyPage(session));
+  }
+  function studyLink(hash,label,cls='',title='') {
+    return '<a class="'+cls+'" href="'+esc(hash)+'" data-workspace-link'+(title?' title="'+esc(title)+'"':'')+'>'+esc(label)+'</a>';
+  }
+  function resumeControl(label='查看简历') {
+    return '<button type="button" class="show-resume" data-study-resume>'+ICO_DOC+'<span>'+esc(label)+'</span></button>';
+  }
+  function currentProject() {
+    if (state.view!=='faq' || !sessionGroup()) return null;
+    const group=state.data.faq.groups.find(g=>g.id===state.activeFaqGroup);
+    return group && interviewItemFor(group,state.faqReader || {});
+  }
+  function isOrdinaryClick(e) {
+    return e.button===0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+  }
+  appShell.addEventListener('click',e=>{
+    if (isMob() || !isOrdinaryClick(e)) return;
+    const link=e.target.closest('[data-workspace-link]');
+    if (link) {
+      e.preventDefault();
+      const origin=book.browse && link.classList.contains('all-project-link') && sessionGroup();
+      if (origin && link.hash!==location.hash) {
+        const chapter=currentProject();
+        const label=chapter?entryName(state.data.faq.groups.find(g=>g.id===state.activeFaqGroup),chapter):
+          caseProjectOpen()?projectLabel(book.project.id):book.route==='career'?'职业经历':'面试背景';
+        book.detour={session:book.current.id,hash:location.hash,label};
+      } else if (!link.closest('main .project-reader') && !link.hasAttribute('data-keep-detour')) {
+        book.detour=null;
+      }
+      visit(link.hash,link.hasAttribute('data-continue'));
+    } else if (e.target.closest('[data-study-resume]')) {
+      if (!state.activeEditKey) selectResume({restoreScroll:true});
+    }
+  });
+
+  function selectedResume(id) {
+    const docs = state.data?.resumes || [];
+    const preferred = id || desk.resumeChoices.get(desk.group) || studyLinks.references[desk.group];
+    return docs.find(doc => doc.id === preferred)
+      || docs.find(doc => doc.id === state.data?.default_resume_id) || docs[0];
+  }
+
+  function rememberReading(hash = location.hash) {
+    if (isMob() || !hash || state.editMode || !state.data) return;
+    const open = selector => [...appEl.querySelectorAll(selector)].flatMap((el,i) =>
+      el.matches('.is-open,details[open],[aria-expanded="true"]') ? [i] : []);
+    desk.places.delete(hash);
+    desk.places.set(hash, {
+      version:state.data.built_at, top:mainWrap.scrollTop, side:book.browse?book.side:sbNav.scrollTop,
+      leaves:open('.leaf'), details:open('details'), meta:open('[data-toggle-meta]'),
+      reader:state.view==='faq' ? {...state.faqReader} : null,
+      points:[...appEl.querySelectorAll('.leaf[data-faq-id]')].map(leaf=>[
+        leaf.dataset.faqId,[...leaf.querySelectorAll('.faq-point')].flatMap((el,i)=>el.open?[i]:[])
+      ]).filter(([,opened])=>opened.length),
+      resume:desk.resumeId, group:desk.group, view:state.view,
+    });
+    if (desk.places.size > 80) desk.places.delete(desk.places.keys().next().value);
+    if (sessionGroup()) desk.lastVisit.set(desk.group,hash);
+    const chapter=currentProject();
+    if (chapter?.review_card && !state.faqReader?.outline) {
+      desk.lastVisit.set('project/'+state.activeFaqGroup+'/'+chapter.id,hash);
+    }
+    rememberArea(hash,desk.places.get(hash));
+    if (state.view === 'resume') {
+      desk.lastVisit.set('resume/'+desk.resumeId,hash);
+      writePreference('resume.'+desk.group+'.'+desk.resumeId,{top:mainWrap.scrollTop,version:state.data.built_at});
+    }
+    desk.displayed = hash;
+  }
+
+  function restoreReading(place) {
+    if (!place || place.version !== state.data.built_at || place.view !== state.view) return false;
+    appShell.classList.toggle('is-scrolled',place.top>72);
+    appEl.querySelectorAll('.leaf').forEach((leaf,i)=>{
+      if (leaf.querySelector(':scope > .leaf-row .leaf-btn')) setAnswerOpen(leaf,place.leaves.includes(i));
+    });
+    appEl.querySelectorAll('details').forEach((el,i)=>{
+      if (el.classList.contains('utility-menu')) el.open=false;
+      else if (el.classList.contains('faq-point') && Array.isArray(place.points)) {
+        const leaf=el.closest('.leaf[data-faq-id]');
+        const open=place.points.find(item=>Array.isArray(item) && item[0]===leaf?.dataset.faqId)?.[1];
+        el.open=Boolean(leaf && Array.isArray(open) && open.includes([...leaf.querySelectorAll('.faq-point')].indexOf(el)));
+      } else el.open=place.details.includes(i);
+    });
+    appEl.querySelectorAll('[data-toggle-meta]').forEach((el,i)=>{
+      if (place.meta.includes(i) !== (el.getAttribute('aria-expanded') === 'true')) el.click();
+    });
+    appEl.querySelectorAll('.sec-block').forEach(sec=>syncSectionToggleLabel(sec));
+    fitProjectJump(place.top);
+    mainWrap.scrollTop = place.top;
+    sbNav.scrollTop = place.side;
+    updateScrolledHeader();
+    return true;
+  }
+
+  function canSwitchReading() {
+    return !state.activeEditKey && !state.editSaving;
+  }
+
+  function resumeLabel(doc) {
+    return doc.label.replace(/^(\d{2}) · /,'方案 $1 · ');
+  }
+
+  function resumeCaption(doc) {
+    const reference = studyLinks.references[desk.group];
+    if (doc.submitted_for?.includes(book.current?.id)) return '本场实际投递版';
+    if (desk.resumeChoices.has(desk.group)) return '本机所选 · 仅供复习';
+    return reference && reference === doc.id ? '本场参考 · 实际投递版待核实' : '参考简历 · 请按投递版本核对';
+  }
+
+  // A title is the source of truth. Short questions are desktop navigation
+  // labels only; the complete wording stays in the title and in the answer.
+  function questionName(question) {
+    return question.nav_label || studyLinks.questionLabels?.[question.id] || question.title;
+  }
+  // The short label is a way to find the original question, never an
+  // excerpt or a separate answer. Keep numeric punctuation significant.
+  function searchTitle(value) {
+    return normalizeSearch(value).replace(/[、,。?!]/g,'');
+  }
+  function matchesTitle(row,query) {
+    return Boolean(query && (row.alias===query || row.evidenceLabels?.includes(query) || searchTitle(row.title)===query));
+  }
+  function questionAddress(group,item,question) {
+    return entryUrl(group,item)+(question===item?'':'/question/'+question.id);
+  }
+  function questionKey(group,item,question) {
+    return faqItemKey(group,item)+(question===item?'':':c:'+question.id);
+  }
+  function directQuestion(group,item,question,compact=false) {
+    const key=questionKey(group,item,question);
+    const active=state.view==='faq' && state.faqReader?.key===key;
+    const label=compact ? faqNavLabel(question) : questionName(question);
+    return `<a class="${compact?'topic-shortcut':'dir-action question-link'}" data-workspace-link
+      href="${esc(questionAddress(group,item,question))}" data-interview-prefix="${esc(key)}"
+      data-question-id="${esc(question.id)}" aria-current="${active?'page':'false'}"
+      title="${esc(question.title)}">${esc(label)}</a>`;
+  }
+
+  function questionSections(entries) {
+    let lastHeading='';
+    return entries.map(({group,item})=>{
+      const heading=studyLinks.applications?.[item.id] || '高频问题';
+      const title=heading!==lastHeading ? '<h2 class="dir-heading">'+esc(heading)+'</h2>' : '';
+      lastHeading=heading;
+      const questions=item.children?.length ? item.children : [item];
+      return title+questions.map(q=>directQuestion(group,item,q)).join('');
+    }).join('');
+  }
+
+  function projectEntry(group,item,row=null) {
+    const active=state.view==='faq' && state.activeFaqGroup===group.id && currentProject()===item;
+    const label=row?.label || entryName(group,item);
+    const linked=sectionQuestions(item,reviewPages(item,state.data.cards));
+    const count=linked.length;
+    const unit=linked.some(e=>e.question.review_source_only)?' 项':' 问';
+    const button=count ? '<button type="button" data-project-questions="'+esc(item.id)+
+      '" aria-label="'+esc(label)+'的追问速查，共 '+count+' 项">'+count+unit+'</button>' : '';
+    const issues=discussionLinks(row,'dir-discussion');
+    return `<div class="dir-project">
+      <button type="button" class="dir-action" data-interview-group="${esc(group.id)}"
+        data-interview-item="${esc(item.id)}" data-interview-prefix="${esc(faqItemKey(group,item))}"
+        aria-current="${active?'page':'false'}">${esc(label)}</button>
+      ${button}</div>${issues}`;
+  }
+
+  function openProjectQuestions(id) {
+    const entry=book.current?.entries.find(e=>e.item.id===id);
+    if (!entry) return;
+    const {group,item}=entry;
+    const rows=sectionQuestions(item,reviewPages(item,state.data.cards));
+    if (rows.length) showProjectQuestions(group,{item,entries:rows});
+  }
+
+  function companyLabel(co) {
+    return co.name.replace(/科技有限公司|\.app$/,'');
+  }
+
+  // A reference resume can contain the same work as a heading, a project and
+  // a set of stages. Use its published card links, never the version's filename.
+  const resumeDirectories=new WeakMap();
+  function resumeProjects(doc) {
+    if (!doc) return [];
+    if (resumeDirectories.has(doc)) return resumeDirectories.get(doc);
+    const source=document.createElement('template');
+    source.innerHTML=doc.html;
+    const projects=new Map();
+    let projectSection=false;
+    for (const heading of source.content.querySelectorAll('h2,h3,h4')) {
+      if (/项目经历/.test(heading.textContent)) projectSection=true;
+      if (/教育经历/.test(heading.textContent)) projectSection=false;
+      const row=heading.nextElementSibling;
+      if (!row?.matches('.resume-jump-row')) continue;
+      const cards=[...new Set([...row.querySelectorAll('[data-jump-card]')].map(button=>
+        resolveCardTarget(button.dataset.jumpCard).cardId).filter(id=>state.cardMap.has(id)))];
+      if (!cards.length) continue;
+      // Only the heading's own project belongs in the short list. Its
+      // supporting cards (e.g. business migrations) stay in the full index.
+      const id=cards[0];
+      if (!projects.has(id)) projects.set(id,{id,cards,main:false});
+      if (projectSection) projects.get(id).main=true;
+    }
+    // An application can be explicitly named in the work results without
+    // having its own heading. A related link by itself is not proof of that.
+    const text=source.content;
+    text.querySelectorAll('.resume-jump-row').forEach(row=>row.remove());
+    const words=normalizeSearch(text.textContent);
+    for (const [id,phrase] of Object.entries(studyLinks.mentionedProjects || {})) {
+      if (!projects.has(id) && state.cardMap.has(id) && words.includes(normalizeSearch(phrase))) {
+        projects.set(id,{id,cards:[id],main:false});
+      }
+    }
+    const result=[...projects.values()].sort((a,b)=>Number(b.main)-Number(a.main));
+    resumeDirectories.set(doc,result);
+    return result;
+  }
+  function projectIssues(session,item) {
+    return isMob() ? [] : (session?.pending || []).filter(note=>note.project===item.id);
+  }
+  function discussionLinks(row,cls) {
+    if (!row?.issues.length) return '';
+    const {group,item}=row.entry;
+    return row.issues.map(note=>{
+      const href=note.question ? questionUrl(group,item,{tab:{id:note.tab},question:{id:note.question}}) :
+        entryUrl(group,item)+(note.tab?'/tab/'+note.tab:'');
+      return '<a class="'+cls+'" data-workspace-link href="'+esc(href)+'">'+pendingBadge()+esc(note.label)+'</a>';
+    }).join('');
+  }
+  function pendingBadge() {
+    return '<span class="discussion-pending">待讨论</span>';
+  }
+  function discussionNote(note,withLabel=false) {
+    return '<div class="discussion-note">'+pendingBadge()+'<div>'+
+      (withLabel ? '<b>'+esc(note.label)+'</b> ' : '')+esc(note.reason)+'</div></div>';
+  }
+  function projectPlan(session) {
+    return entriesFor(session).filter(e=>e.item.review_card).map(entry=>({
+      entry, topic:entry.item.id, label:entryName(entry.group,entry.item),
+      issues:projectIssues(session,entry.item)
+    }));
+  }
+  function projectFamily(id) {
+    const family=studyLinks.projectFamilies?.find(set=>set.some(([key])=>key===id));
+    return family?.filter(([key])=>state.cardMap.has(key)) || [[id,projectLabel(id)]];
+  }
+  function familyKey(id) {
+    return projectFamily(id)[0][0];
+  }
+  function caseProjectUrl(session,id,tab='') {
+    const existing=preparedPage(session,id,tab);
+    if (existing) return existing.hash;
+    return studyUrl(session)+'/project/'+id+(tab?'/tab/'+tab:'');
+  }
+  function parseCaseProject(session,route) {
+    const prefix=studyUrl(session)+'/project/';
+    if (!route.startsWith(prefix)) return null;
+    const [id,step,part,...extra]=route.slice(prefix.length).split('/');
+    const card=state.cardMap.get(id);
+    if (!card || extra.length || (step!==undefined && (step!=='tab' || !card.tabs?.some(t=>t.id===part)))) return null;
+    return {id,tab:part || ''};
+  }
+  function caseProjectOpen() {
+    return state.view==='study' && book.route==='project' && book.project;
+  }
+  function caseLink(id,label,cls,active=false) {
+    return '<a href="'+esc(caseProjectUrl(book.current,id))+'" data-workspace-link data-continue class="'+cls+
+      '" data-case-card="'+esc(id)+'" aria-current="'+(active?'page':'false')+'"><span>'+esc(label)+'</span></a>';
+  }
+  function resumeExtras(session) {
+    const primary=new Set(session.entries.flatMap(e=>(studyLinks.projects[e.item.id] || []).map(p=>p.card)));
+    const covered=id=>primary.has(id) || projectFamily(id).some(([key])=>primary.has(key)) ||
+      (studyLinks.resumeEquivalents?.[id] || []).some(key=>primary.has(key));
+    return resumeProjects(selectedResume()).filter(p=>!covered(p.id));
+  }
+  function projectLabel(id) {
+    const card=state.cardMap.get(id);
+    return studyLinks.projectLabels?.[id] || card?.title.split('｜')[0] || '';
+  }
+  function resumeProjectRows(session,plan,selected) {
+    return resumeExtras(session).map(({id})=>caseLink(id,projectLabel(id),'resume-shortcut',selected===id)).join('');
+  }
+
+  function selectedCaseLink(session,plan) {
+    const id=caseProjectOpen()?.id;
+    if (!id) return '';
+    const extras=resumeExtras(session,plan);
+
+    return (extras.find(p=>p.id===id) || extras.find(p=>familyKey(p.id)===familyKey(id)))?.id || '';
+  }
+
+  function groupDirectory(co) {
+    return co.groups.flatMap(g=>g.cards).filter(item=>state.cardMap.has(item.id));
+  }
+  function completeDirectory() {
+    return state.data.sidebar_companies.map(co=>
+      '<section class="all-company" data-directory-company="'+esc(co.id)+'"><h2>'+esc(companyLabel(co))+'</h2>'+
+      groupDirectory(co).map(item=>studyLink(caseProjectUrl(book.current,item.id),item.short,'all-project-link')).join('')+'</section>'
+    ).join('');
+  }
+  function studySide(session) {
+    if (book.route==='all' || !session) return '';
+    if (book.browse) return completeDirectory();
+    const entries=entriesFor(session);
+    const plan=projectPlan(session);
+    const selected=selectedCaseLink(session,plan);
+    const priority=plan.map(row=>projectEntry(row.entry.group,row.entry.item,row)).join('');
+    const extra=resumeProjectRows(session,plan,selected);
+    return '<div class="study-directory scene-directory">'+
+      '<div class="project-heading"><h2>'+(priority?'重点复习':'项目复习')+'</h2><button type="button" data-all-projects>全部项目 <span aria-hidden="true">→</span></button></div>'+
+      priority+
+      (extra?'<section class="resume-projects" aria-label="简历备查"><h2 class="dir-heading">简历备查</h2>'+extra+'</section>':'')+
+      questionSections(entries.filter(e=>!e.item.review_card))+
+      '<a class="dir-action career-jump" data-workspace-link href="'+studyUrl(session)+'/career" aria-current="'+
+      (book.route==='career'?'page':'false')+'">早期经历与职业选择</a></div>';
+  }
+
+  // Browsing the entire catalog is a sidebar action. It must not rerender
+  // the answer, move its scroll position or discard an unsaved edit.
+  function browseProjects(open) {
+    if (!sessionGroup() || book.browse===open) return;
+    if (open) book.side=sbNav.scrollTop;
+    book.browse=open;
+    renderSidebars();
+    sbNav.scrollTop=open ? 0 : book.side;
+    document.querySelector(open?'#scene-head [data-stop-browse]':'[data-all-projects]')?.focus({preventScroll:true});
+  }
+  function sessionMenu(session) {
+    const other=book.sessions.filter(s=>s!==session && !book.archived.has(s.id));
+    return '<details class="scene-picker"><summary><span><strong>'+
+      (book.archived.has(session.id)?'历史 · ':'')+esc(session.name)+'</strong>'+
+      '<small>'+esc([session.role,session.round].filter(Boolean).join(' · '))+'</small></span>'+ICO_TRI+'</summary>'+
+      '<div class="scene-options">'+studyLink(studyUrl(session),'面试背景')+
+      (other.length?'<span>切换场次</span>'+other.map(s=>'<button type="button" data-switch-to="'+esc(s.id)+'">'+
+        esc(sessionTitle(s))+'</button>').join(''):'')+
+      studyLink('#prep','全部场次与历史','archive-link')+'</div></details>';
+  }
+  function dismissPicker(focus=false) {
+    const picker=document.querySelector('.scene-picker[open]');
+    if (!picker) return false;
+    picker.open=false;
+    if (focus) picker.querySelector('summary').focus({preventScroll:true});
+    return true;
+  }
+  document.addEventListener('pointerdown',e=>{if (!e.target.closest('.scene-picker')) dismissPicker();});
+  document.addEventListener('focusin',e=>{if (!e.target.closest('.scene-picker')) dismissPicker();});
+  appShell.addEventListener('click',e=>{
+    if (!isOrdinaryClick(e) || isMob()) return;
+    const target=e.target.closest('button');
+    if (!target) return;
+    if (target.hasAttribute('data-all-projects')) browseProjects(true);
+    else if (target.hasAttribute('data-stop-browse')) browseProjects(false);
+    else if (target.dataset.switchTo) selectScene(target.dataset.switchTo);
+  });
+
+  function renderProjectLibrary() {
+    if(!state.data.cards.length){
+      viewMarkup('<div class="local-start"><h1>从一段经历开始</h1><p>选一句开场白，发给刚才帮你安装的 Agent。已经在聊项目了，直接接着聊就好。</p>'+
+      '<h2>先聊项目</h2>'+opener('我想整理一个项目。请从我们刚才聊过的内容开始，先帮我定一下主线，一次问我一个最关键的问题。')+
+      '<h2>已有面试邀请</h2>'+opener('这是岗位描述和简历。请先跟我聊业务和岗位，确认后再一起选主讲项目。')+
+      '<p>也可以把原件直接发给 Agent，或放进<button class="notes-btn" data-materials>本机材料箱</button>。讨论先留在对话，正式收录由你确认。</p><button class="notes-btn" data-guide>使用说明</button>　<button class="notes-btn" data-sample>打开独立示例 →</button></div>','library')
+      return
+    }
+    const sections=state.data.sidebar_companies.map(co=>{
+      const cards=groupDirectory(co);
+      const rows=cards.map(item=>studyLink('#'+item.id,item.short,'catalog-link')).join('');
+      return '<section class="catalog-company" data-catalog-company="'+esc(co.id)+'"><h2>'+
+        esc(companyLabel(co))+' <small>'+cards.length+'</small></h2><div>'+rows+'</div></section>';
+    });
+    viewMarkup('<header class="study-header"><div><div class="eyebrow">个人资料库</div><h1>工作总表</h1></div></header>'+
+      sections.join(''),'library');
+  }
+
+  function projectDirectoryIndex() {
+    return '<div class="catalog-index">'+state.data.sidebar_companies.map(co=>
+      '<button class="dir-action" type="button" data-catalog-scroll="'+esc(co.id)+'">'+esc(companyLabel(co))+
+      '<small>'+groupDirectory(co).length+' 个项目</small></button>').join('')+'</div>';
+  }
+  function scrollDirectory(co) {
+    const target=sbNav.querySelector('[data-directory-company="'+CSS.escape(co)+'"]');
+    if (!target) return;
+    sbNav.scrollTop+=target.getBoundingClientRect().top-sbNav.getBoundingClientRect().top;
+  }
+  sbNav.addEventListener('scroll',()=>{
+    if (!book.browse) return;
+    const top=sbNav.getBoundingClientRect().top+12;
+    const active=[...sbNav.querySelectorAll('[data-directory-company]')].filter(el=>el.getBoundingClientRect().top<=top).at(-1);
+    if (active) {
+      for (const button of document.querySelectorAll('#study-nav [data-company]')) {
+        button.setAttribute('aria-pressed',String(button.dataset.company===active.dataset.directoryCompany));
+      }
+    }
+  },{passive:true});
+  sbNav.addEventListener('click',e=>{
+    const id=e.target.closest('[data-catalog-scroll]')?.dataset.catalogScroll;
+    const section=id && appEl.querySelector('[data-catalog-company="'+CSS.escape(id)+'"]');
+    if (section) {
+      appEl.querySelectorAll('[data-catalog-company]').forEach(el=>el.classList.toggle('selected-company',el===section));
+      sbNav.querySelectorAll('[data-catalog-scroll]').forEach(btn=>btn.setAttribute('aria-current',btn.dataset.catalogScroll===id?'location':'false'));
+      section.scrollIntoView({block:'start'});
+    }
+  });
+
+  function questionDirectory() {
+    const groups=state.data.faq.groups.filter(g=>g.items.length && !book.byGroup.has(g.id));
+    const questions=groups.filter(g=>!isTopicFaqGroup(g)).flatMap(g=>g.items.map(q=>directQuestion(g,q,q))).join('');
+    const topics=groups.filter(isTopicFaqGroup).flatMap(g=>g.items.map(item=>{
+      const links=(item.children || []).map(q=>directQuestion(g,item,q,true)).join('');
+      return '<section class="method-group">'+studyLink(entryUrl(g,item),g.short || g.title,'method-title',item.title)+
+        (links?'<div class="method-links">'+links+'</div>':'')+'</section>';
+    })).join('');
+    return '<div class="study-directory knowledge-directory">'+studyLink('#questions','问答与方法目录','dir-action'+
+      (state.view==='library'?' is-active':''))+
+      (questions?'<h2 class="dir-heading">常见问题</h2>'+questions:'')+
+      (topics?'<h2 class="dir-heading">通用方法</h2>'+topics:'')+'</div>';
+  }
+
+  function evidencePath(node,path) {
+    if (!node?.group) return path || '工作总表 · 原文';
+    const base=node.group.short || node.group.title;
+    const session=book.byGroup.get(node.group.id);
+    const use=studyLinks.applications?.[node.topic?.id];
+    const owner=session?.name || sourceLabel(node.group.id);
+    const part=session && !isPrepFaqGroup(node.group) && path?.startsWith(base) ? path.slice(base.length).replace(/^\s*·\s*/,'') : path;
+    return [owner,use || (session?.round || ''),part].filter(Boolean).join(' · ');
+  }
+
+  function periodCheck(node){
+    return node?.item?.boundary ? esc(node.item.boundary) : '';
+  }
+
+  function placePeriodChecks() {
+    if (isMob() || state.editMode) return;
+    for (const id of studyLinks.comparePeriod || []) {
+      const node=refIndex.nodes.get(id),note=periodCheck(node);
+      if (!note) continue;
+      const block=appEl.querySelector('[data-review-source="'+CSS.escape(id)+'"],[data-edit-key="'+CSS.escape(node.editKey)+'"]');
+      if (!block || block.querySelector('.period-note')) continue;
+      const short=block.querySelector('.leaf-cue');
+      if (short && node.id===studyLinks.comparePeriod[0]) {
+        const caption='核对统计范围';
+        short.insertAdjacentHTML('beforeend','<strong class="historic-note">'+caption+'</strong>');
+      }
+      block.querySelector(':scope > .leaf-body,:scope > .leaf-open-body')?.insertAdjacentHTML('beforeend','<div class="source-status period-note">'+note+'</div>');
+    }
+  }
+
+  function addReadingSteps() {
+    if (!sessionGroup() || state.editMode || state.view!=='faq') return;
+    const active=currentProject();
+    if (active?.review_home) return;
+    const session=book.current;
+    const entries=entriesFor(session);
+    const steps=[];
+    const addEntry=({group,item})=>{
+      if (!item.review_card) {
+        for (const q of item.children?.length?item.children:[item]) {
+          steps.push({label:questionName(q),path:questionAddress(group,item,q),key:questionKey(group,item,q),item});
+        }
+      } else {
+        for (const tab of reviewPages(item,state.data.cards).filter(t=>!t.alternate)) {
+          steps.push({label:entryName(group,item)+(tab.id?' · '+tab.short.split('：')[0]:''),
+            path:entryUrl(group,item)+(tab.id?'/tab/'+tab.id:''),item,tab:tab.id});
+        }
+      }
+    };
+    for (const entry of entries) addEntry(entry);
+    const key=state.faqReader?.key;
+    const tabId=appEl.querySelector('[data-review-tab][aria-current="location"]')?.dataset.reviewTab
+      || refIndex.byEdit.get(key)?.item?.review_tab;
+    const index=steps.findIndex(step=>active && step.item===active && (step.key ? key===step.key : !tabId || step.tab===tabId));
+    if (index===-1) return;
+
+    const next=steps[index+1],prev=steps[index-1];
+    const nav=document.createElement('nav');
+    nav.className='reading-steps';
+    nav.setAttribute('aria-label','按复习顺序翻页');
+    nav.innerHTML=(prev ? studyLink(prev.path,'← '+prev.label):studyLink(studyUrl(book.current),'← 面试背景'))+
+      (next ? studyLink(next.path,next.label+' →'):studyLink(studyUrl(book.current)+'/career','早期经历与职业选择 →'));
+    appEl.append(nav);
+  }
+
+  // No autosave into draft_edits. A dirty form is the only time a normal
+  // navigation can discard user input. Search and reference readers stay usable.
+  function editorChanged() {
+    if (isMob() || !state.activeEditKey) return false;
+    const form=appEl.querySelector('.draft-editor');
+    return form && [...form.querySelectorAll('input[name],textarea[name]')].some(field=>field.value!==field.defaultValue);
+  }
+  function leaveEditor() {
+    if (state.editSaving) return false;
+    if (editorChanged() && !window.confirm('这段修改还没暂存。放弃本次输入并离开吗？')) return false;
+    state.activeEditKey=null;
+    return true;
+  }
+  appShell.addEventListener('click',e=>{
+    if (!state.activeEditKey || !isOrdinaryClick(e) || isMob()) return;
+    if (e.target.closest('.draft-editor') && !e.target.closest('[data-de-cancel]')) return;
+    const target=e.target.closest('[data-go],[data-resumes],[data-workspace-link],[data-company],[data-area],[data-switch-to],[data-card-id],[data-interview-item],'+
+      '[data-faq-group],[data-faq-question],[data-study-resume],[data-review-tab],[data-review-subtab],[data-jump-card],'+
+      '[data-open-card-faq],[data-action="toggle-edit"],#btn-toggle-edit,[data-start-edit],[data-de-cancel],'+
+      '[data-tab],[data-topic-group],[data-answer-key],[data-faq-toggle],.current-scene,.pager-btn');
+    if (book.browse && target?.matches('[data-company],[data-stop-browse]')) return;
+    if (!target || target.closest('#drawer,#s-modal')) return;
+    if (!leaveEditor()) {e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  window.addEventListener('beforeunload',e=>{
+    if (!editorChanged()) return;
+    e.preventDefault();
+    e.returnValue='';
+  });
+
+  function renderStudyNav() {
+    const nav=document.getElementById('study-nav');
+    nav.replaceChildren();
+    nav.hidden=isMob();
+    if (isMob()) return;
+    const session=book.current;
+    const current=area();
+    const reviewing=current==='prep' && book.route!=='all' && session;
+    const catalog=current==='cards' || current==='faq';
+    const head=document.getElementById('scene-head');
+    const library=document.getElementById('open-catalog');
+    const tabBar=document.querySelector('.sb-mode');
+    tabBar.hidden=!catalog;
+    library.hidden=catalog;
+    if (reviewing && book.browse) {
+      head.innerHTML='<button type="button" class="current-scene" data-stop-browse>← 返回'+esc(session.name)+'面试</button>';
+    } else if (reviewing) {
+      head.innerHTML=sessionMenu(session);
+    } else if (current==='prep') {
+      head.innerHTML=session && desk.lastVisit.has(desk.group) ?
+        '<button type="button" class="current-scene">← 返回'+esc(session.name)+'面试</button>' :
+        '<strong class="space-title">面试备战</strong>';
+    } else {
+      const label=session && desk.lastVisit.has(desk.group) ? '← 返回'+session.name+'面试' : '← 面试备战';
+      head.innerHTML='<button type="button" class="current-scene">'+esc(label)+'</button>';
+    }
+    const back=head.querySelector('.current-scene:not([data-stop-browse])');
+    if (back) back.onclick=resumeStudy;
+    const shelfVisible=book.browse || current==='cards' && state.view!=='catalog';
+    nav.hidden=!shelfVisible;
+    if (shelfVisible) {
+      const shelf=document.createElement('div');
+      shelf.className='company-switch';
+      shelf.setAttribute('aria-label','快速切换公司');
+      const shown=state.faqFilterCardId || state.activeCardId;
+      for (const company of state.data.sidebar_companies) {
+        const cards=groupDirectory(company);
+        if (!cards.length) continue;
+        const button=document.createElement('button');
+        button.type='button';
+        button.dataset.company=company.id;
+        button.textContent=companyLabel(company);
+        const selected=book.browse?company===state.data.sidebar_companies[0]:cards.some(c=>c.id===shown);
+        button.setAttribute('aria-pressed',String(selected));
+        button.onclick=()=>{
+          if (book.browse) return scrollDirectory(company.id);
+          if (!canSwitchReading()) return;
+          if (selected && state.view==='card') {
+            ensureCardVisibleInSidebar(state.activeCardId);
+            renderSidebars();
+          } else {
+            const recent=desk.lastVisit.get('company/'+company.id);
+            visit(recent || '#'+cards[0].id);
+          }
+          alignCompanyDirectory();
+        };
+        shelf.append(button);
+      }
+      nav.append(shelf);
+    }
+    for (const button of tabBar.querySelectorAll('[data-area]')) {
+      const active=button.dataset.area===current;
+      button.setAttribute('aria-selected',String(active));
+      button.tabIndex=active?0:-1;
+    }
+  }
+
+  function streamlineReading(header,tools,session) {
+    if (state.editMode || state.view!=='faq') return;
+    const item=currentProject();
+    const page=refIndex.byEdit.get(state.faqReader?.key);
+    const nav=appEl.querySelector('#card-sticky-nav');
+    if (!page || item?.review_card || item?.review_home || !nav?.querySelector('[data-faq-toggle]')) return;
+    // These answers are already listed in the directory. Keep the existing
+    // answer controller for links, editing, outlines and legacy URLs.
+    nav.classList.add('side-indexed');
+    const title=header.querySelector('h1.faq-context');
+    const trail=header.querySelector('.scene-trail');
+    // The project-level introduction and its links are still available
+    // from the outline. The single question opens on its actual answer.
+    const overview=header.querySelector(':scope > .faq-topic-heading');
+    const context=header.querySelectorAll(':scope > .faq-topic-goal,:scope > .faq-related');
+    if (overview) overview.hidden=!state.faqReader?.outline;
+    for (const el of context) el.hidden=!state.faqReader?.outline;
+    if (title && trail && session) {
+      const group=page.group;
+      if (isPrepFaqGroup(group)) trail.lastChild.textContent=entryName(group,item);
+      title.classList.add('context-only');
+      title.replaceChildren(...trail.childNodes);
+      trail.remove();
+    }
+    document.title=page.title+' · '+(session?sessionTitle(session):'常见问题');
+  }
+
+  function decorateDesktop() {
+    if (isMob()) return;
+    placePeriodChecks();
+    if (!appEl.querySelector('.reading-steps')) addReadingSteps();
+    const heading=appEl.querySelector('h1');
+    document.title=(heading?.innerText.trim().split('\n')[0] || '面试工作台')+
+      (sessionGroup()?' · '+sessionTitle(book.current):' · 面试工作台');
+    const header=appEl.querySelector(':scope > header');
+    if (!header) return;
+    const session=sessionGroup() && book.current;
+    const title=header.querySelector('h1.faq-context');
+    if (title && session) {
+      const trail=document.createElement('div');
+      trail.className='scene-trail';
+      trail.innerHTML=studyLink(studyUrl(session),sessionTitle(session))+'<span> / </span>'+
+        (studyLinks.applications?.[currentProject()?.id] || (currentProject()?.review_home?'备战笔记':isPrepFaqGroup(session)?'复习专题':currentProject()?.review_card?'项目复习':'本场问答'));
+      header.prepend(trail);
+      header.querySelector('.interview-home-link')?.remove();
+    }
+    const back=book.detour;
+    if (back && session?.id===back.session && (caseProjectOpen() || currentProject()?.review_card) &&
+        back.hash!==location.hash && validStudyHash(session,back.hash)) {
+      header.querySelector('.top-actions')?.insertAdjacentHTML('afterbegin',
+        '<a class="text-action back-to-reading" data-workspace-link data-continue href="'+esc(back.hash)+'">← 回到'+esc(back.label)+'</a>');
+    } else book.detour=null;
+    const tools=header.querySelector('.top-actions');
+    if (!tools) return;
+    streamlineReading(header,tools,session);
+    const controls=[...tools.querySelectorAll('.wb-ref-button,#btn-toggle-edit:not([aria-pressed="true"]),.btn-sim-open')];
+    if (!controls.length || state.editMode) return;
+    const menu=document.createElement('details');
+    menu.className='utility-menu';
+    menu.innerHTML='<summary>更多</summary><div></div>';
+    for (const control of controls) menu.lastElementChild.append(control);
+    tools.append(menu);
+    const outline=appEl.querySelector('.side-indexed [data-faq-toggle]');
+    if (outline) menu.lastElementChild.prepend(outline);
+    menu.addEventListener('click',e=>{
+      if (e.target.closest('button')) {
+        menu.open=false;
+        menu.firstElementChild.focus({preventScroll:true});
+      }
+    },true);
+    menu.addEventListener('keydown',e=>{
+      if (e.key==='Escape') {menu.open=false;menu.firstElementChild.focus({preventScroll:true});e.stopPropagation();}
+    });
+    menu.addEventListener('focusout',e=>{
+      if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open=false;
+    });
+  }
+
+  document.addEventListener('pointerdown',e=>{
+    const open=appEl.querySelector('.utility-menu[open]');
+    if (open && !open.contains(e.target)) open.open=false;
+  });
+  const tabBar=document.querySelector('.sb-mode');
+  tabBar.addEventListener('keydown',e=>{
+    const buttons=[...tabBar.querySelectorAll('[data-area]')];
+    const index=buttons.indexOf(e.target);
+    if (index<0 || !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowLeft'?-1:1)+buttons.length)%buttons.length;
+    buttons[next].focus();buttons[next].click();e.preventDefault();
+  });
+  sbNav.addEventListener('click',e=>{
+    const button=e.target.closest('[data-project-questions]');
+    if (button) openProjectQuestions(button.dataset.projectQuestions);
+  });
+
+  function viewMarkup(html,kind) {
+    state.editTargets.clear();
+    state.hintRegistry.clear();
+    state.hintSeq=0;
+    appEl.classList.remove('is-edit-mode');
+    appEl.dataset.cardId=kind;
+    appEl.innerHTML=html;
+  }
+
+  function whereStopped(session) {
+    const hash=lastStudyPage(session);
+    if (hash.endsWith('/career')) return '早期经历与职业选择';
+    const project=parseCaseProject(session,hash.split('?')[0]);
+    if (project) return projectLabel(project.id);
+    const current=session.entries.find(e=>hash.startsWith(entryUrl(e.group,e.item)));
+    if (!current) return '';
+    const ask=new URLSearchParams(hash.split('?')[1]).get('ask');
+    const q=current.item.children?.find(it=>it.id===ask || hash.endsWith('/question/'+it.id));
+    const tab=reviewPages(current.item,state.data.cards).find(t=>hash.split('?')[0].endsWith('/tab/'+t.id));
+    return [entryName(current.group,current.item),q?.short || tab?.short].filter(Boolean).join(' · ');
+  }
+  function renderAllSessions() {
+    if (!book.sessions.length) {
+      viewMarkup('<section class="local-start"><h1>还没有收录面试</h1><p>把岗位描述发给 Agent，图片、文档或文字都可以。先聊业务和岗位，再看哪些经历能说明你的判断。</p>'+
+        opener('我有一场新面试。请先看这份 JD，从业务和岗位开始聊。我允许记录备战进度，等我确认要收录的部分再写到工作台。')+
+        '<button class="notes-btn" data-progress>查看备战总账</button>　<button class="notes-btn" data-go="library">回到工作总表</button></section>','sessions')
+      return
+    }
+    const rows=section=>book.sessions.filter(s=>book.archived.has(s.id)===section).map(s=>{
+      const label=sessionTitle(s);
+      const count=projectPlan(s).length;
+      const saved=desk.lastVisit.get(s.groups[0].id);
+      return `<article class="case-row">
+        <button type="button" data-open-session="${esc(s.id)}"><strong>${esc(label)}</strong>
+        <span>${s.round?esc(s.role)+' · ':''}${count?count+' 个重点项目':'按问题复习'}</span>
+        ${whereStopped(s)?'<span class="reading-place">上次读到　'+esc(whereStopped(s))+'</span>':''}</button>
+        ${saved && saved!==studyUrl(s)?'<button type="button" class="text-action" data-open-session="'+esc(s.id)+'">继续阅读</button>':''}
+        ${studyLink(studyUrl(s),'面试背景','text-action')}
+        <button type="button" class="text-action quiet" data-shelve="${esc(s.id)}" aria-label="${esc((section?'恢复 ':'归入历史 ')+label)}">${section?'恢复':'归入历史'}</button></article>`;
+    }).join('');
+    viewMarkup(`<header class="study-header"><div><div class="eyebrow">面试备战</div><h1>全部场次</h1></div></header>
+      <section class="reading-list"><h2>我的场次</h2>${rows(false) || '<p>所有场次都在历史里，可随时恢复。</p>'}</section>
+      <section class="reading-list"><h2>历史备战</h2>${rows(true) || '<p>还没有归入历史的场次。</p>'}</section>
+      <p class="local-choice" role="status">归档只调整本浏览器的场次列表，原文、链接和搜索结果都会保留。</p>`,'sessions');
+    appEl.querySelectorAll('[data-open-session]').forEach(btn=>btn.onclick=()=>selectScene(btn.dataset.openSession));
+    appEl.querySelectorAll('[data-shelve]').forEach(btn=>btn.onclick=()=>{
+      const id=btn.dataset.shelve;
+      const archived=new Set(book.archived);
+      const undo=archived.delete(id);
+      if (!undo) archived.add(id);
+      if (!writePreference('archived',[...archived])) {
+        appEl.querySelector('[role="status"]').textContent='浏览器无法保存，列表未更改。';
+        return;
+      }
+      book.archived=archived;
+      if (archived.has(book.current?.id) || !book.current) {
+        chooseSession(book.sessions.find(s=>!archived.has(s.id)));
+        writePreference('last',book.current?.id || '');
+      }
+      renderAll();
+      appEl.querySelector('[data-shelve="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+      appEl.querySelector('[role="status"]').textContent=(undo?'已恢复。':'已归入历史。')+'只影响本浏览器的场次列表。';
+    });
+  }
+
+  function sceneHeader(session,title) {
+    const doc=selectedResume();
+    const caption=doc?.submitted_for?.includes(session.id)?'实际投递版':doc ? (desk.resumeChoices.has(desk.group)?'本场所选 · 仅供复习':studyLinks.references[desk.group]?'参考版 · 实投待核':'参考版') : '';
+    const docLabel=doc?.label.replace(/^\d+ · /,'').split(' (')[0];
+    const archive=book.archived.has(session.id) ? '历史备战':'面试背景';
+    return `<header class="study-header">
+      <div><div class="eyebrow">${title?studyLink(studyUrl(session),sessionTitle(session)):archive+(session.round?'　/　'+esc(session.round):'')}</div>
+        <h1>${title?esc(title):esc(session.name)+'<span>'+esc(session.role)+'</span>'}</h1></div>
+      ${doc?'<div class="case-resume">'+resumeControl('简历 · '+docLabel)+'<small>'+esc(caption)+'</small></div>':''}
+    </header>`;
+  }
+  function renderCareer(session) {
+    const rows=state.data.sidebar_companies.map(co=>{
+      const cards=groupDirectory(co);
+      return '<section class="career-chapter"><h2>'+esc(co.name)+'</h2><p class="career-period">'+esc(co.period||'')+'</p>'+
+        cards.map(c=>'<p>'+studyLink(caseProjectUrl(session,c.id),projectLabel(c.id),'text-action')+' '+esc(state.cardMap.get(c.id)?.lead || '')+'</p>').join('')+'</section>';
+    }).join('');
+    viewMarkup(sceneHeader(session,'履历与职业选择')+rows,'career');
+  }
+
+  function interviewBrief(session) {
+    const brief=studyLinks.briefs?.[session.id];
+    const entries=entriesFor(session);
+    const rows=[];
+    for (const [id,cue] of brief?.focus || []) {
+      const entry=entries.find(e=>e.item.id===id || e.item.children?.some(q=>q.id===id));
+      if (!entry) continue;
+      const {group,item}=entry;
+      const q=item.children?.find(q=>q.id===id);
+      rows.push({title:q?questionName(q):entryName(group,item),url:q?questionAddress(group,item,q):entryUrl(group,item),cue});
+    }
+    if (!rows.length) {
+      for (const {group,item} of entries.filter(e=>e.item.review_card)) {
+        rows.push({title:entryName(group,item),url:entryUrl(group,item),cue:item.goal || item.cue || ''});
+      }
+    }
+    const plan=projectPlan(session);
+    for (const row of rows) {
+      row.plan=plan.find(project=>project.entry && entryUrl(project.entry.group,project.entry.item)===row.url);
+    }
+    const context=brief?.context?'<h2>'+esc(brief.heading)+'</h2><p>'+esc(brief.context)+'</p>':'';
+    const main=rows.map(row=>'<a data-workspace-link class="brief-row" href="'+esc(row.url)+'"><strong>'+
+      esc(row.title)+'</strong><span>'+esc(row.cue)+'</span></a>'+discussionLinks(row.plan,'brief-issue')).join('');
+    const also=(brief?.also || []).filter(([id])=>state.cardMap.has(id))
+      .map(([id,label])=>'<a class="text-action" data-workspace-link href="'+esc(caseProjectUrl(session,id))+'">'+
+        esc(label)+'</a>').join('');
+    return '<section class="interview-brief">'+context+(main?'<h2>复习重点</h2>'+main:'')+
+      (also?'<div class="brief-also"><span>补充案例</span>'+also+'</div>':'')+'</section>';
+  }
+
+  // Ordinary resume shortcuts stay in the scene. A card already covered
+  // by a selected project is opened at its existing tab, never a second view.
+  function preparedPage(session,id,tab='') {
+    for (const entry of session?.entries || []) {
+      const pages=studyLinks.projects[entry.item.id] || [];
+      const page=pages.find(p=>p.card===id && (tab?p.tab===tab:!p.alternate));
+      if (page) return {entry,page,hash:entryUrl(entry.group,entry.item)+'/tab/'+page.id};
+    }
+    return null;
+  }
+
+  function renderCaseProject(session) {
+    const {id,tab:part}=book.project;
+    const family=projectFamily(id);
+    const item={review_card:id};
+    const tabs=family.length===1?reviewPages(item,state.data.cards):family.flatMap(([key,short])=>
+      reviewPages({review_card:key},state.data.cards).map(p=>({...p,id:key,short})));
+    const tab=tabs.find(p=>p.id===(family.length===1?part:id)) || tabs[0];
+    if (!tab) return renderCareer(session);
+    const extra=selectedCaseLink(session,projectPlan(session));
+    const label=extra?'简历备查':'全部项目';
+    const title=projectLabel(family.length>1?family[0][0]:id);
+    appEl.style.removeProperty('--review-jump-height');
+    viewMarkup('','faq');
+    const review=projectReader(item,tabs,tab,session);
+    appEl.innerHTML='<header data-interview-title="'+esc(title)+'"><div class="scene-trail">'+
+      studyLink(studyUrl(session),sessionTitle(session))+'<span> / </span>'+label+'</div>'+
+      '<div class="top-meta"><h1 class="case-project-name">'+esc(title)+'</h1><div class="top-actions"></div></div></header>'+
+      review.bar+review.body;
+    projectControls(review);
+    bindCardInteractions(tab.card);
+    bindProjectReader(review,key=>visit(caseProjectUrl(session,family.length>1?key:id,family.length>1?'':key)));
+  }
+
+  function renderStudyPage() {
+    const session=book.current;
+    if (!session || book.route==='all') return renderAllSessions();
+    if (book.route==='project') return renderCaseProject(session);
+    if (book.route==='career') return renderCareer(session);
+    const home=session.entries.find(e=>e.item.review_home);
+    const main=interviewBrief(session);
+    const info=studyLinks.briefs[session.id] || {};
+    const checks=info.checks?.length ? '<section class="study-evidence" aria-label="核对数字">'+
+      info.checks.map(check=>'<div><strong>'+esc(check.label)+(check.related?' · '+sourceLink(...check.related):'')+
+        '</strong>'+sourceLink(check.source,metricLabel(check))+'</div>').join('')+'</section>' : '';
+    const link=home ? studyLink(entryUrl(home.group,home.item)+'?notes=1','完整备战笔记','text-action'):'';
+    viewMarkup(sceneHeader(session)+main+checks+
+      '<section class="study-more"><div class="list-title"><h2>履历与取舍</h2>'+studyLink(studyUrl(session)+'/career','查看职业经历','text-action')+'</div>'+
+      '<div class="evidence-links"></div></section>'+(link?'<footer class="study-end">'+link+'</footer>':''),'study');
+    const more=appEl.querySelector('.study-more');
+    more.querySelector('.evidence-links').innerHTML=careerEvidence()+evidenceLinks(info.evidence || []);
+    if (info.debrief) more.insertAdjacentHTML('afterend','<div class="case-debrief"><h2>面后回看</h2><span>'+
+      retrospectiveEvidence(info.debrief)+'</span></div>');
+  }
+
+  // All entry points share the same addresses, including split questions and
+  // those that resolve directly to an existing paragraph in the source card.
+  function questionList(session,topic=null) {
+    const rows=[];
+    for (const {group,item} of entriesFor(session)) {
+      if (topic && topic!==item) continue;
+      const label=item.review_card || isPrepFaqGroup(group) ? entryName(group,item) :
+        studyLinks.applications?.[item.id] || '高频问题';
+      const linked=sectionQuestions(item,reviewPages(item,state.data.cards));
+      for (const entry of linked) {
+        const note=projectIssues(session,item).find(n=>n.question===entry.question.id);
+        rows.push({label,href:questionUrl(group,item,entry),title:entry.question.title,note});
+      }
+      for (const q of item.children?.length?item.children:item.review_card?[]:[item]) {
+        if (linked.some(entry=>entry.question.id===q.id)) continue;
+        rows.push({label,href:questionAddress(group,item,q),title:q.title});
+      }
+    }
+    return rows;
+  }
+
+  function showSessionIndex(session) {
+    const rows=questionList(session);
+    let last='';
+    const links=rows.map(row=>{
+      const title=row.label===last?'':'<h3>'+esc(row.label)+'</h3>';
+      last=row.label;
+      return title+'<a class="res-item quick-question" href="'+esc(row.href)+'">'+esc(row.title)+
+        (row.note ? discussionNote(row.note) : '')+'</a>';
+    });
+    sBody.innerHTML='<div class="lookup-controls"><strong>'+esc(session.name)+' · 本场问题</strong>'+
+      '<span>'+rows.length+' 题</span></div><nav class="search-index" aria-label="本场问题">'+links.join('')+'</nav>';
+    sBody.querySelectorAll('.quick-question').forEach((link,index)=>{
+      link.onclick=e=>{
+        if (!isOrdinaryClick(e)) return;
+        const node=citationTarget(link);
+        if (!node) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openLookupResult({kind:'faq',node,highlights:[]},index);
+      };
+    });
+  }
+
+  function sessionSources(session) {
+    const cards=new Set();
+    for (const {item} of entriesFor(session)) {
+      if (item.review_card) cards.add(item.review_card);
+      for (const page of item.review_pages || []) cards.add(page.card);
+      for (const q of item.children || []) {
+        for (const source of originalAnswerSources(q)) cards.add(source.cid);
+      }
+    }
+    // An external passage can be a local source for this interview without
+    // making the rest of its card or a different interview part of this one.
+    for (const edge of refIndex.edges) {
+      const owner=refIndex.nodes.get(edge.target);
+      if (session===book.byGroup.get(owner?.group?.id) || cards.has(owner?.cid)) cards.add(edge.source);
+    }
+    return cards;
+  }
+
+  // Prefer direct evidence for this interview. Related mentions in other
+  // scenes and indirect matches stay available, never above exact titles.
+  function organizeResults(hits,query) {
+    const session=sessionGroup() && book.current;
+    const cards=session && sessionSources(session);
+    const exact=hits.some(hit=>hit.titleHit);
+    const label=searchTitle(query);
+    const named=new Set();
+    if (!exact && label) {
+      for (const co of state.data.sidebar_companies) {
+        for (const item of groupDirectory(co)) {
+          const names=[item.short,projectLabel(item.id),studyLinks.mentionedProjects?.[item.id]];
+          if (names.some(name=>name && searchTitle(name)===label)) named.add(item.id);
+        }
+      }
+    }
+    const {terms,comparative,seekingEvidence}=lookupTerms(query);
+    const sameProject=hit=>named.has(hit.node?.cid);
+    const matchesQuestion=hit=>hit.full && terms.length>1 &&
+      terms.every(t=>!t.numeric && termAt(hit.heading,t.word)>=0);
+    const direct=exact ? hit=>hit.titleHit : named.size ? sameProject : matchesQuestion;
+    // Keep a literal project or question ahead of incidental mentions in the
+    // current interview. Partial matches are never promoted into this group.
+    const literal=hits.some(direct);
+    const local=[],other=[];
+    for (const hit of hits) {
+      const {node,groupId}=hit;
+      const here=session && (book.byGroup.get(groupId || node?.group?.id)===session || cards.has(node?.cid) || cards.has(node?.id));
+      const proposal=studyLinks.applications?.[node?.topic?.id];
+      const focus=here && hit.full && (!literal || direct(hit)) &&
+        !(seekingEvidence && proposal && !hit.titleHit);
+      (focus?local:other).push({...hit,local:!!focus});
+    }
+    // A question can name the wrong comparator. Within a matched project
+    // show the measured baseline first, marked for verification when partial.
+    const leader=local[0] || other[0];
+    if (!literal && comparative && leader?.node?.topic?.review_card) {
+      const sample=hits.find(row=>row.node?.topic===leader.node.topic && row.comparisonEvidence);
+      if (sample && sample.node!==leader.node) {
+        const list=local.length ? local : other;
+        list.unshift({...sample,local:!!local.length,checkComparison:!sample.full});
+      }
+    }
+    if (!literal && seekingEvidence && !local.length && studyLinks.applications?.[other[0]?.node?.topic?.id]) {
+      const primary=other.findIndex(row=>row.kind==='faq' && !studyLinks.applications?.[row.node?.topic?.id] &&
+        row.highlights.length>=other[0].highlights.length-1 && row.score>=other[0].score*0.7);
+      if (primary>0) other.unshift(...other.splice(primary,1));
+    }
+    if (literal) other.sort((a,b)=>Number(direct(b))-Number(direct(a)));
+    const seen=new Set();
+    return local.concat(other).filter(row=>{
+      const node=row.node;
+      if (!node) return true;
+      const originals=node.item?.review_source_only?originalAnswerSources(node.item):[];
+      const ref=originals.length===1?originals[0]:node.answerSource || node;
+      const key=ref.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function readingIndexCard(group,item,related) {
+    const single=item.single_article && item.children?.[0];
+    const title=single ? single.title : related && !item.review_card && book.byGroup.has(group.id) ?
+      (isPrepFaqGroup(group)?entryName(group,item):studyLinks.applications?.[item.id] || '本场问答') :
+      related ? entryName(group,item) : item.title;
+    const label=book.byGroup.has(group.id)?sourceLabel(group.id):isTopicFaqGroup(group)?
+      (item.children?.length?item.children.length+' 节':'') : group.short || group.title;
+    const target=entryUrl(group,item);
+    const children=item.children || [];
+    const links=children.filter(ch=>!related || !ch.card_ids?.length || ch.card_ids.includes(state.faqFilterCardId));
+    const menu=(item.review_card || item.single_article)?'':links.map(ch=>
+      studyLink(target+'/question/'+ch.id,book.byGroup.has(group.id)?questionName(ch):faqNavLabel(ch),'text-action',ch.title)).join('');
+    const direct=menu && related && book.byGroup.has(group.id) ? '<strong>'+esc(title)+'</strong>' : studyLink(target,title,'guide-title');
+    return '<article class="guide-row"><div>'+direct+
+      '<span>'+esc(label)+'</span></div>'+(menu ? '<div class="guide-links">'+menu+'</div>':'')+'</article>';
+  }
+  function renderLibrary(related=null) {
+    const groups=state.data.faq.groups;
+    const buckets=new Map();
+    for (const group of groups) {
+      const session=book.byGroup.get(group.id);
+      if (session && !related) continue;
+      const name=session ? '面试备战' : isTopicFaqGroup(group)?'通用方法':'常见问题';
+      for (const item of group.items) {
+        if (related && !item.card_ids?.includes(related.card_id)) continue;
+        if (!buckets.has(name)) buckets.set(name,[]);
+        buckets.get(name).push(readingIndexCard(group,item,related));
+      }
+    }
+    const total=[...buckets.values()].reduce((n,list)=>n+list.length,0);
+    const rows=['常见问题','通用方法','面试备战'].map(name=>{
+      const items=buckets.get(name);
+      return items ? '<section class="reading-list"><h2>'+name+' <small>'+items.length+'</small></h2>'+items.join('')+'</section>' : '';
+    }).join('');
+    const back=related?'<button type="button" class="text-action" data-back-origin>← 返回原卡</button>':'';
+    viewMarkup('<header class="study-header"><div><div class="eyebrow">'+(related?esc(compactCardName(related)):'个人资料库')+
+      '</div><h1>'+(related?'关联资料 <small>'+total+' 项</small>':'常见问题与通用方法')+'</h1></div>'+back+'</header>'+
+      (rows || (related?'<p>暂未关联资料。</p>':'<p>还没有收录跨项目的问答或方法。</p>'+opener('我想把刚才聊到的判断整理成以后也能用的答法。先看看现有原文能不能直接回答，再决定是否需要新建。'))),'library');
+    if (related) appEl.querySelector('[data-back-origin]').onclick=()=>{
+      const address=desk.lastVisit.get('cards');
+      visit(address && address.split(/[/?]/)[0]==='#'+related.card_id ? address:'#'+related.card_id);
+    };
+  }
+
+  function renderResumeDirectory(doc) {
+    const heading = (entry) => entry.title.replace(/^[一二三四五]、|^项目 \d+：|科技有限公司|【|】/g,'')
+      .replace(/（.*?）| · .+| ｜ .+/g,'');
+    const directory = document.createElement('nav');
+    directory.className = 'resume-directory';
+    directory.setAttribute('aria-label','按简历顺序复习');
+    for (const section of doc.sections) {
+      const button = document.createElement('button');
+      button.type='button';
+      button.textContent=heading(section);
+      button.title=section.title;
+      if (/工作经历|项目经历|教育经历|个人优势|基本信息/.test(section.title)) button.className='resume-chapter';
+      button.dataset.sectionId=section.id;
+      button.onclick=()=>{
+        const h = document.getElementById(section.id);
+        if (h) mainWrap.scrollTop+=h.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top-89;
+      };
+      directory.append(button);
+    }
+    sbNav.replaceChildren(directory);
+    sbNav.scrollTop=0;
+    updateResumeSection();
+  }
+
+  function updateResumeSection() {
+    const buttons = [...sbNav.querySelectorAll('[data-section-id]')];
+    if (!buttons.length) return;
+    const active = buttons.filter(b=>document.getElementById(b.dataset.sectionId)?.getBoundingClientRect().top<=107).at(-1);
+    if (!active || active.classList.contains('is-current')) return;
+    for (const b of buttons) b.classList.toggle('is-current',b===active);
+    const box=sbNav.getBoundingClientRect(), current=active.getBoundingClientRect();
+    if (current.bottom>box.bottom || current.top<box.top) active.scrollIntoView({block:'nearest'});
+  }
+
+  // A desktop citation already has a preview. Keep its description available
+  // to assistive technology without asking the browser to show a second tooltip.
+  function citationDescriptionAttr() {
+    return isMob() ? 'title' : 'aria-description';
+  }
+
+  function sourceLink(id, label) {
+    const node = refIndex.nodes.get(id);
+    if (!node) return '';
+    return '<a class="study-source wb-inline" href="'+esc(referenceHref(node))+'" data-ref-go="'+esc(id)+'" '+citationDescriptionAttr()+'="'+esc(node.title)+'">'+esc(label)+'</a>';
+  }
+
+  function renderResumeStudy(doc) {
+    appEl.innerHTML = `
+      <header class="resume-tools">
+        <label for="resume-choice">简历版本</label>
+        <select id="resume-choice">${state.data.resumes.map(r =>
+          '<option value="'+esc(r.id)+'"'+(r.id===doc.id?' selected':'')+'>'+esc(resumeLabel(r))+'</option>').join('')}</select>
+        <span>${esc(resumeCaption(doc))}</span>
+      </header>
+      <article class="resume-view">${doc.html}</article>`;
+    renderResumeDirectory(doc);
+    document.getElementById('resume-choice').onchange = e => {
+      desk.resumeChoices.set(desk.group,e.target.value);
+      if (book.current) {
+        const key='case.'+book.current.id;
+        writePreference(key,{...(readPreference(key) || {}),resume:e.target.value});
+      }
+      selectResume({id:e.target.value});
+    };
+    const projects = new Map();
+    for (const {group,item} of book.byGroup.get(desk.group)?.entries || []) {
+      for (const tab of reviewPages(item,state.data.cards)) {
+        if (!projects.has(tab.sourcePage)) projects.set(tab.sourcePage,{group,item,tab});
+      }
+    }
+    appEl.querySelectorAll('.resume-jump-row').forEach(row=>{
+      const buttons=[...row.querySelectorAll('[data-jump-card]')];
+      let primary;
+      for (const button of buttons) {
+        const {cardId,tabId}=resolveCardTarget(button.dataset.jumpCard,button.dataset.jumpTab || '');
+        const tab = tabId || state.cardMap.get(cardId)?.tabs?.[0].id || 'root';
+        const related=projects.get('card/'+cardId+'/'+tab);
+        if (related && !primary) primary=related;
+        button.onclick=()=>book.current && desk.lastVisit.has(desk.group)
+          ? visit(caseProjectUrl(book.current,cardId,tab==='root'?'':tab))
+          : selectCard(cardId,{tabId:tab,fromResume:true});
+      }
+      if (primary) {
+        const toProject = document.createElement('button');
+        toProject.className='resume-project';
+        toProject.type='button';
+        toProject.textContent='本场 · '+entryName(primary.group,primary.item);
+        toProject.onclick=()=>openInterviewItem(primary.group.id,primary.item.id,primary.tab.id);
+        row.prepend(toProject);
+      }
+    });
+    addResumeNotes(appEl.querySelector('.resume-view'));
+  }
+
+  // Reading aids are calculated from the current source. Never put a warning,
+  // search term or inferred value back into an editable field.
+  function lookupBoundary(node,text) {
+    const period=periodCheck(node);
+    if(period)return period;
+
+    for (const [key,value] of Object.entries(node?.item?.hints || {})) {
+      if (!/数据验证边界/.test(key)) continue;
+      const detail=refIndex.byItem.get(value);
+      const limit=detail?.published?.match(/暂无独立统计[^。；]+/);
+      if (limit) return sourceLink(detail.id,'数据范围')+'　'+esc(limit[0])+'。';
+    }
+    return '';
+  }
+
+  function addResumeNotes(root) {
+    for(const el of root.querySelectorAll('[data-evidence]')){
+      const ref=el.dataset.evidence;
+      if(refIndex.nodes.has(ref))el.insertAdjacentHTML('beforeend',sourceLink(ref,'查看项目依据'));
+    }
+  }
+
+  // Resolve old bookmarks and saved inline links the same way as a fresh visit.
+  // A retired chapter is never added back to the project just to keep a URL alive.
+  function currentReviewAddress(hash) {
+    if (isMob() || !hash?.startsWith('#faq/group/')) return hash;
+    const [path, query]=hash.split('?');
+    const ask=new URLSearchParams(query).get('ask');
+    const oldQuestion=ask && path.split('/tab/')[0]+'/question/'+ask;
+    return studyLinks.redirects?.[oldQuestion] || studyLinks.redirects?.[path] || hash;
+  }
+  function parseHash() {
+    const address=currentReviewAddress(location.hash);
+    if (address!==location.hash) history.replaceState(null,'',address);
+    const raw = (window.location.hash || '').replace(/^#/, '').split('?')[0].trim();
+    if (parseWorkspace(raw)) return;
+    if (!raw) return;
+    if (raw === 'resume' || raw.startsWith('resume/')) {
+      desk.resumeId = selectedResume(raw.split('/')[1])?.id || '';
+      if (raw.startsWith('resume/') && raw.split('/')[1]===desk.resumeId) {
+        if (!book.current) desk.resumeChoices.set('',desk.resumeId);
+      }
+      state.view = 'resume';
+      return;
+    }
+    if (raw === 'faq') {
+      state.view = 'faq';
+      state.activeFaqGroup = 'all';
+      state.faqFilterCardId = '';
+      return;
+    }
+    if (raw.startsWith('faq/group/')) {
+      const [groupPath, itemPath] = raw.slice('faq/group/'.length).split('/item/');
+      const gid = decodeURIComponent(groupPath).trim();
+      state.view = 'faq';
+      state.activeFaqGroup = gid || 'all';
+      state.faqFilterCardId = '';
+      if (itemPath) {
+        const [itemId, kind, id] = itemPath.split('/').map(decodeURIComponent);
+        const group = state.data.faq.groups.find(g => g.id === gid);
+        const item = group?.items.find(it => it.id === itemId);
+        if (!isMob() && item?.review_home && !kind && !location.hash.includes('?') && book.byGroup.has(gid)) {
+          const url=studyUrl(book.byGroup.get(gid));
+          history.replaceState(null,'',url);
+          parseWorkspace(url.slice(1));
+          return;
+        }
+        if (item) {
+          state.faqReader = { projectId: item.id, tabId: kind === 'tab' ? id : '' };
+          if (kind === 'tab' && item.review_card) {
+            const ask = new URLSearchParams(location.hash.split('?')[1]).get('ask');
+            const tab = resolveQuestionTab(item, id, ask);
+            if (tab !== id) {
+              state.faqReader.tabId = tab;
+              history.replaceState(null, '', location.hash.replace('/tab/'+encodeURIComponent(id)+'?', '/tab/'+encodeURIComponent(tab)+'?'));
+            }
+          }
+          if (!item.children?.length && !item.review_card) state.faqReader.key = faqItemKey(group,item);
+          const entry = kind === 'question' && item.children?.find(ch => ch.id === id);
+          if (entry && item.review_card && !isMob() && !location.hash.includes('?ref=')) {
+            const where=questionUrl(group,item,{tab:{id:entry.review_tab},question:entry});
+            state.faqReader.tabId=entry.review_tab;
+            history.replaceState(null,'',where);
+            return;
+          }
+          if (entry?.review_source_only) {
+            state.faqReader.tabId = entry.review_tab;
+            state.faqReader.locate = id;
+          } else if (entry) {
+            state.faqReader.key = faqItemKey(group, item) + ':c:' + id;
+          }
+        }
+      }
+      return;
+    }
+    if (raw.startsWith('faq/card/')) {
+      const cidRaw = decodeURIComponent(raw.slice('faq/card/'.length)).trim();
+      const resolvedFaqCard = resolveCardTarget(cidRaw);
+      state.view = 'faq';
+      state.activeFaqGroup = 'all';
+      state.faqFilterCardId = state.cardMap.has(resolvedFaqCard.cardId) ? resolvedFaqCard.cardId : '';
+      return;
+    }
+    const [rawCid, tabPart] = raw.split('/tab/');
+    const resolved = resolveCardTarget(rawCid, tabPart || '');
+    if (state.cardMap.has(resolved.cardId)) {
+      state.view = 'card';
+      state.activeCardId = resolved.cardId;
+      if (resolved.tabId) state.activeTabByCard[resolved.cardId] = resolved.tabId;
+    }
+  }
+
+  function syncHash(push = true) {
+    let target = '#' + state.activeCardId;
+    if (caseProjectOpen()) target=caseProjectUrl(book.current,book.project.id,book.project.tab);
+    else if (state.view === 'catalog') target='#library';
+    else if (state.view === 'library') target='#questions';
+    else if (state.view === 'resume') {
+      target = '#resume'+(!isMob() && desk.resumeId ? '/'+desk.resumeId : '');
+    } else if (state.view === 'faq') {
+      if (state.faqFilterCardId) target = '#faq/card/' + encodeURIComponent(state.faqFilterCardId);
+      else if (state.activeFaqGroup && state.activeFaqGroup !== 'all') {
+        target = '#faq/group/' + encodeURIComponent(state.activeFaqGroup);
+        const group = state.data.faq.groups.find(g => g.id === state.activeFaqGroup);
+        const reader = state.faqReader;
+        const item = group && reader && (hasProjectReview(group) ? interviewItemFor(group, reader)
+          : group.items.find(it => reader.key === faqItemKey(group,it) || reader.key?.startsWith(faqItemKey(group,it) + ':c:')));
+        if (item && (reader.projectId || reader.key || reader.focusId)) {
+          target += '/item/' + encodeURIComponent(item.id);
+          const question = item.children?.find(ch => reader.key === faqItemKey(group, item) + ':c:' + ch.id);
+          if (question) target += '/question/' + encodeURIComponent(question.id);
+          else if (reader.tabId) target += '/tab/' + encodeURIComponent(reader.tabId);
+        }
+      }
+      else target = '#faq';
+    } else if (state.view === 'card') {
+      const card = state.cardMap.get(state.activeCardId);
+      if (card?.layout === 'tabbed' && state.activeTabByCard[card.card_id]) {
+        target += '/tab/' + state.activeTabByCard[card.card_id];
+      }
+    }
+    if (window.location.hash !== target) {
+      if (push) history.pushState(null, '', target);
+      else history.replaceState(null, '', target);
+    }
+    desk.displayed=target;
+  }
+
+  function ensureCardVisibleInSidebar(cardId) {
+    for (const co of state.data.sidebar_companies) {
+      for (const grp of co.groups) {
+        if (grp.cards.some(c => c.id === cardId)) {
+          state.openCompanies.add(co.id);
+          state.openGroups.add(grp.id);
+          return;
+        }
+      }
+    }
+  }
+
+  // Keep the company heading and its project list together. For a long
+  // company, keep the resumed card in view without scrolling the article.
+  function alignCompanyDirectory() {
+    const active = sbNav.querySelector('.nav-item.is-active');
+    const company = active?.closest('.co-block');
+    if (!company || !active.getClientRects().length) return;
+    const inset = parseFloat(getComputedStyle(sbNav).paddingTop) || 0;
+    const bottom = active.getBoundingClientRect().bottom;
+    const target = [company, active.closest('.grp-block'), active].find(el =>
+      el && bottom - el.getBoundingClientRect().top <= sbNav.clientHeight - 2 * inset
+    ) || active;
+    sbNav.scrollTop += target.getBoundingClientRect().top - sbNav.getBoundingClientRect().top - inset;
+  }
+
+  function shortSecLabel(label) {
+    const s = String(label || '').trim();
+    if (!s) return '';
+    if (!isMob() && /主要工作/.test(s)) return '主要工作';
+    if (/背景|定位/.test(s)) return '背景';
+    if (/痛点/.test(s)) return '痛点';
+    if (/方案|重构方案/.test(s) && !/取舍|难点/.test(s)) return '方案';
+    if (/负责|分工/.test(s)) return '职责';
+    if (/取舍|难点|底座/.test(s)) return '取舍';
+    if (/成果|落地/.test(s)) return '成果';
+    if (/主要工作|核心举措/.test(s)) return '主要工作';
+    if (/后续/.test(s)) return '后续';
+    return s.replace(/[｜|（(].*$/, '').slice(0, 6);
+  }
+
+  function compactCardName(card) {
+    const base = String(card?.title || '').split(/[｜|]/)[0].trim();
+    const m = String(card?.kicker || '').match(/(\d{2})$/);
+    return m ? `${m[1]} · ${base}` : base;
+  }
+
+  function getStickyOffset() {
+    let offset = 16;
+    if (isMob()) offset += 48;
+    const tabsWrap = document.getElementById('card-tabs-wrap');
+    const stickyNav = document.getElementById('card-sticky-nav');
+    if (tabsWrap) {
+      offset += Math.round(tabsWrap.getBoundingClientRect().height || 44);
+    } else if (stickyNav) {
+      const h = Math.round(stickyNav.getBoundingClientRect().height || 0);
+      offset += Math.max(h, isMob() ? 36 : 44);
+    }
+    return offset;
+  }
+
+  // Only extend the bottom after an explicit jump. Short final sections
+  // can otherwise share the same scroll limit and select the wrong heading.
+  function fitProjectJump(top) {
+    if (!appEl.querySelector('.with-study-tools')) return;
+    const height=Math.ceil(top+mainWrap.clientHeight);
+    appEl.style.removeProperty('--review-jump-height');
+    if (height>mainWrap.scrollHeight) appEl.style.setProperty('--review-jump-height',height+'px');
+  }
+
+  function syncProjectLayout() {
+    if (!appEl.querySelector('.with-study-tools')) return;
+    if (appEl.style.getPropertyValue('--review-jump-height')) {
+      const top=mainWrap.scrollTop;
+      fitProjectJump(top);
+      mainWrap.scrollTop=top;
+    }
+    updateScrollSpy();
+  }
+
+  function scrollToSection(anchorId) {
+    const sec = appEl.querySelector(`.sec-block[data-sec-anchor="${CSS.escape(anchorId)}"]`);
+    if (!sec) return;
+    const wrapRect = mainWrap.getBoundingClientRect();
+    const secRect = sec.getBoundingClientRect();
+    const targetTop = Math.max(0, mainWrap.scrollTop + (secRect.top - wrapRect.top) - getStickyOffset());
+    fitProjectJump(targetTop);
+    mainWrap.scrollTo({top:targetTop,behavior:appEl.querySelector('.with-study-tools')?'instant':'smooth'});
+    setActiveJumpPill(anchorId);
+  }
+
+  function setActiveJumpPill(anchorId) {
+    const btns = [...appEl.querySelectorAll('[data-jump-sec]')];
+    if (!btns.length) return;
+    btns.forEach(btn => {
+      const act = btn.dataset.jumpSec === anchorId;
+      btn.classList.toggle('is-active', act);
+      btn.setAttribute('aria-current', act ? 'location' : 'false');
+    });
+  }
+
+  function updateScrollSpy() {
+    const inProject=(state.view==='faq' || caseProjectOpen()) && appEl.querySelector('.with-study-tools');
+    if (state.view!=='card' && !inProject) return;
+    const secs = [...appEl.querySelectorAll('.sec-block[data-sec-anchor]')];
+    if (secs.length < 2) return;
+    const wrapRect = mainWrap.getBoundingClientRect();
+    const threshold = getStickyOffset() + 28;
+    const remaining=mainWrap.scrollHeight-mainWrap.scrollTop-mainWrap.clientHeight;
+    const atBottom=inProject ? mainWrap.scrollTop>0 && remaining<=2 : remaining<=24;
+    let activeId = secs[0].dataset.secAnchor;
+    if (atBottom && (!inProject || !appEl.style.getPropertyValue('--review-jump-height'))) {
+      activeId = secs[secs.length - 1].dataset.secAnchor;
+    } else {
+      for (const sec of secs) {
+        const top = sec.getBoundingClientRect().top - wrapRect.top;
+        if (top <= threshold) activeId = sec.dataset.secAnchor;
+        else break;
+      }
+    }
+    if (appEl.querySelector('[data-jump-sec].is-active')?.dataset.jumpSec!==activeId) setActiveJumpPill(activeId);
+  }
+
+  function updateScrolledHeader() {
+    const scrolled = mainWrap.scrollTop > 72;
+    appShell.classList.toggle('is-scrolled', scrolled);
+    mobHead.setAttribute('aria-hidden', String(!scrolled));
+    updateScrollSpy();
+  }
+
+  function expandMatchingLeaf(query, rootEl = appEl) {
+    const ql = (query || '').trim().toLowerCase();
+    if (!ql || !rootEl) return false;
+    const leaves = rootEl.classList?.contains('leaf') ? [rootEl] : [...rootEl.querySelectorAll('.leaf')];
+    for (const leaf of leaves) {
+      const txt = (leaf.textContent || '').toLowerCase();
+      const scope = leaf.dataset.hintScope || '';
+      const hintsMap = scope ? state.hintRegistry.get(scope) : null;
+      let matchedHintKey = '';
+      if (hintsMap) {
+        for (const [hk, hv] of Object.entries(hintsMap)) {
+          const hPlain = `${hk} ${hv.title || ''} ${htmlToPlainDraft(hv.body_html || '')}`.toLowerCase();
+          if (hPlain.includes(ql)) {
+            matchedHintKey = hk;
+            break;
+          }
+        }
+      }
+      if (txt.includes(ql) || matchedHintKey) {
+        const pendingWrap = leaf.closest('.sec-pending-body');
+        if (pendingWrap && pendingWrap.hidden) {
+          pendingWrap.hidden = false;
+          const pSec = pendingWrap.closest('.sec-block');
+          const pBtn = pSec?.querySelector('[data-toggle-pending-sec]');
+          const expBtn = pSec?.querySelector('[data-expand-sec]');
+          if (pBtn) {
+            pBtn.textContent = '收起旧稿';
+            pBtn.setAttribute('aria-expanded', 'true');
+          }
+          if (expBtn) expBtn.hidden = false;
+        }
+        if (state.view === 'faq') jumpToFaqAnswer(leaf);
+        else {
+          setAnswerOpen(leaf, true);
+          syncSectionToggleLabel(leaf.closest('.sec-block'));
+        }
+        requestAnimationFrame(() => {
+          if (!leaf.isConnected || leaf.hidden) return;
+          if (state.view !== 'faq') leaf.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (state.view === 'faq' && !matchedHintKey) revealFaqMatch(leaf, ql);
+          if (matchedHintKey) {
+            const sel = `[data-hint-key="${CSS.escape(matchedHintKey)}"]`;
+            const trig = leaf.querySelector('.faq-example' + sel) || leaf.querySelector('.hint-trigger' + sel);
+            if (trig) {
+              const heading = leaf.querySelector('.faq-question')?.textContent.toLowerCase() || '';
+              if (trig.classList.contains('faq-example') && !heading.includes(ql)) {
+                const rect = trig.getBoundingClientRect();
+                if (rect.bottom > mainWrap.getBoundingClientRect().bottom - 70) {
+                  trig.scrollIntoView({ block: 'center' });
+                  updateScrolledHeader();
+                }
+                showHintForTrigger(trig, { pin: true });
+              }
+              trig.classList.add('is-hit-flash');
+              setTimeout(() => trig.classList.remove('is-hit-flash'), 2200);
+            }
+          }
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function selectCard(cardId, opts = {}) {
+    rememberReading();
+    const resolved = resolveCardTarget(cardId, opts.tabId || '');
+    const targetId = resolved.cardId;
+    const targetTab = resolved.tabId;
+    if (!state.cardMap.has(targetId)) return;
+    const sameCard = state.view === 'card' && state.activeCardId === targetId;
+    if (state.view === 'resume') {
+      state.resumeScrollTop = mainWrap.scrollTop;
+    } else if (state.view === 'faq') {
+      state.faqScrollTop = mainWrap.scrollTop;
+    }
+    if (opts.fromFaqJump && state.view === 'faq') {
+      state.cameFromFaq = {
+        groupId: state.activeFaqGroup,
+        filterCardId: state.faqFilterCardId,
+        scrollTop: mainWrap.scrollTop,
+        reader: state.faqReader,
+      };
+    } else if (!opts.preserveFaqCtx) {
+      state.cameFromFaq = null;
+    }
+    const prevCardObj = state.cardMap.get(state.activeCardId);
+    if (opts.fromCardJump && state.view === 'card' && prevCardObj && prevCardObj.card_id !== targetId) {
+      const numMatch = String(prevCardObj.kicker || '').match(/(\d{2})$/);
+      state.returnCardCtx = {
+        cardId: prevCardObj.card_id,
+        tabId: state.activeTabByCard[prevCardObj.card_id] || '',
+        scrollTop: mainWrap.scrollTop,
+        openKeys: [...appEl.querySelectorAll('.leaf.is-open[data-edit-key]')].map(el => el.dataset.editKey),
+        label: compactCardName(prevCardObj),
+        shortCode: numMatch ? numMatch[1] : '',
+      };
+    } else if (!opts.preserveReturnCtx) {
+      state.returnCardCtx = null;
+    }
+    closeAllOverlays();
+    state.view = 'card';
+    state.activeCardId = targetId;
+    state.cameFromResume = Boolean(opts.fromResume);
+    if (targetTab) state.activeTabByCard[targetId] = targetTab;
+    ensureCardVisibleInSidebar(targetId);
+    syncHash(opts.push !== false);
+    renderAll();
+    if (sameCard && targetTab) {
+      const tabsEl = document.getElementById('card-tabs-wrap');
+      const tabTop = tabsEl ? tabsEl.offsetTop - (isMob() ? 52 : 8) : 0;
+      if (mainWrap.scrollTop > tabTop) mainWrap.scrollTop = Math.max(0, tabTop);
+    } else {
+      mainWrap.scrollTop = 0;
+    }
+    updateScrolledHeader();
+    if (opts.highlightQuery) {
+      expandMatchingLeaf(opts.highlightQuery);
+    }
+    // Only reveal in sidebar when jumping from outside the sidebar AND item is clipped outside viewport
+    if (!opts.fromSidebar) {
+      requestAnimationFrame(() => {
+        const act = sbNav.querySelector('.nav-item.is-active');
+        if (!act) return;
+        const navRect = sbNav.getBoundingClientRect();
+        const actRect = act.getBoundingClientRect();
+        if (actRect.top < navRect.top + 8 || actRect.bottom > navRect.bottom - 8) {
+          act.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }
+    checkFreshness();
+  }
+
+  function restoreReturnCard() {
+    const ctx = state.returnCardCtx;
+    if (!ctx || !state.cardMap.has(ctx.cardId)) return;
+    state.returnCardCtx = null;
+    selectCard(ctx.cardId, { tabId: ctx.tabId });
+    if (ctx.openKeys && ctx.openKeys.length) {
+      const openSet = new Set(ctx.openKeys);
+      appEl.querySelectorAll('.leaf[data-edit-key]').forEach(leaf => {
+        if (openSet.has(leaf.dataset.editKey)) {
+          leaf.classList.add('is-open');
+          const body = leaf.querySelector('.leaf-body');
+          const btn = leaf.querySelector('.leaf-btn');
+          if (body) body.hidden = false;
+          if (btn) btn.setAttribute('aria-expanded', 'true');
+          syncSectionToggleLabel(leaf.closest('.sec-block'));
+        }
+      });
+    }
+    requestAnimationFrame(() => {
+      mainWrap.scrollTop = ctx.scrollTop || 0;
+      updateScrolledHeader();
+    });
+  }
+
+  function selectFaq(opts = {}) {
+    rememberReading();
+    if (state.view === 'resume') {
+      state.resumeScrollTop = mainWrap.scrollTop;
+    }
+    const prevCardObj = state.cardMap.get(state.activeCardId);
+    if (opts.fromCard && state.view === 'card' && prevCardObj) {
+      const numMatch = String(prevCardObj.kicker || '').match(/(\d{2})$/);
+      state.returnCardToFaqCtx = {
+        cardId: prevCardObj.card_id,
+        tabId: state.activeTabByCard[prevCardObj.card_id] || '',
+        scrollTop: mainWrap.scrollTop,
+        openKeys: [...appEl.querySelectorAll('.leaf.is-open[data-edit-key]')].map(el => el.dataset.editKey),
+        label: compactCardName(prevCardObj),
+        shortCode: numMatch ? numMatch[1] : '',
+      };
+    } else if (!opts.preserveReturnCard) {
+      state.returnCardToFaqCtx = null;
+    }
+    closeAllOverlays();
+    state.view = 'faq';
+    state.cameFromResume = false;
+    state.cameFromFaq = null;
+    state.returnCardCtx = null;
+    if (opts.filterCardId !== undefined) {
+      state.faqFilterCardId = opts.filterCardId || '';
+      if (state.faqFilterCardId) state.activeFaqGroup = 'all';
+    } else if (opts.groupId !== undefined) {
+      state.activeFaqGroup = opts.groupId || 'all';
+      state.faqFilterCardId = '';
+    }
+    if (opts.editKey) {
+      state.editMode = true;
+      state.activeEditKey = opts.editKey;
+    }
+    state.faqReader = opts.reader || { key: opts.answerKey || opts.editKey, outline: false };
+    if (opts.focusFaqId || opts.highlightQuery) {
+      state.faqReader.searching = true;
+      state.faqReader.focusId = opts.focusFaqId;
+    }
+    syncHash(opts.push !== false);
+    renderAll();
+    mainWrap.scrollTop = opts.restoreScroll ? (opts.scrollTop ?? state.faqScrollTop ?? 0) : 0;
+    updateScrolledHeader();
+    if (opts.focusFaqId) {
+      const targetLeaf = appEl.querySelector(`.leaf[data-faq-id="${CSS.escape(opts.focusFaqId)}"]`);
+      const targetTopic = !targetLeaf ? appEl.querySelector(`.faq-topic[data-faq-id="${CSS.escape(opts.focusFaqId)}"]`) : null;
+      if (targetLeaf) {
+        if (!(opts.highlightQuery && expandMatchingLeaf(opts.highlightQuery, targetLeaf))) jumpToFaqAnswer(targetLeaf);
+      } else if (targetTopic) {
+        const hitChild = opts.highlightQuery ? expandMatchingLeaf(opts.highlightQuery, targetTopic) : false;
+        if (!hitChild) {
+          jumpToFaqAnswer(targetTopic.querySelector('.leaf'));
+        }
+      } else if (opts.highlightQuery) {
+        expandMatchingLeaf(opts.highlightQuery);
+      }
+    } else if (opts.editKey) {
+      requestAnimationFrame(() => {
+        const form = appEl.querySelector(`.draft-editor[data-draft-form="${CSS.escape(opts.editKey)}"]`);
+        if (form) {
+          form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const firstField = form.querySelector('input[type="text"], textarea');
+          if (firstField) firstField.focus({ preventScroll: true });
+        }
+      });
+    } else if (opts.highlightQuery) {
+      expandMatchingLeaf(opts.highlightQuery);
+    }
+    checkFreshness();
+  }
+
+  function restoreCardFromFaq() {
+    const ctx = state.returnCardToFaqCtx;
+    if (!ctx || !state.cardMap.has(ctx.cardId)) {
+      selectCard(state.activeCardId);
+      return;
+    }
+    state.returnCardToFaqCtx = null;
+    selectCard(ctx.cardId, { tabId: ctx.tabId });
+    if (ctx.openKeys && ctx.openKeys.length) {
+      const openSet = new Set(ctx.openKeys);
+      appEl.querySelectorAll('.leaf[data-edit-key]').forEach(leaf => {
+        if (openSet.has(leaf.dataset.editKey)) {
+          leaf.classList.add('is-open');
+          const body = leaf.querySelector('.leaf-body');
+          const btn = leaf.querySelector('.leaf-btn');
+          if (body) body.hidden = false;
+          if (btn) btn.setAttribute('aria-expanded', 'true');
+          syncSectionToggleLabel(leaf.closest('.sec-block'));
+        }
+      });
+    }
+    requestAnimationFrame(() => {
+      mainWrap.scrollTop = ctx.scrollTop || 0;
+      updateScrolledHeader();
+    });
+  }
+
+  function restoreFaqFromCard() {
+    const ctx = state.cameFromFaq;
+    state.cameFromFaq = null;
+    if (!ctx) {
+      selectFaq({ groupId: 'all' });
+      return;
+    }
+    selectFaq({
+      groupId: ctx.groupId || 'all',
+      filterCardId: ctx.filterCardId || undefined,
+      restoreScroll: true,
+      scrollTop: ctx.scrollTop || 0,
+      reader: ctx.reader,
+    });
+  }
+
+  function selectResume(opts = {}) {
+    rememberReading();
+    const doc = selectedResume(opts.id || (state.cameFromResume && opts.restoreScroll ? desk.resumeId : ''));
+    if (doc && !isMob()) desk.resumeId = doc.id;
+    closeAllOverlays();
+    const restorePos = Boolean(opts.restoreScroll);
+    state.view = 'resume';
+    state.cameFromResume = false;
+    state.cameFromFaq = null;
+    state.returnCardCtx = null;
+    state.returnCardToFaqCtx = null;
+    syncHash(opts.push !== false);
+    renderAll();
+    if (restorePos && !opts.anchor && !isMob()) {
+      const saved=desk.places.get(desk.lastVisit.get('resume/'+desk.resumeId));
+      const bookmark=readPreference('resume.'+desk.group+'.'+desk.resumeId);
+      if (saved?.group===desk.group && restoreReading(saved)) return;
+      if (bookmark?.version===state.data.built_at && Number.isFinite(bookmark.top)) {
+        mainWrap.scrollTop=bookmark.top; updateResumeSection();updateScrolledHeader();return;
+      }
+    }
+    if (opts.anchor) {
+      requestAnimationFrame(() => {
+        const target = appEl.querySelector('#' + CSS.escape(opts.anchor));
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        updateScrolledHeader();
+      });
+    } else {
+      mainWrap.scrollTop = restorePos && isMob() ? state.resumeScrollTop : 0;
+      updateScrolledHeader();
+    }
+    checkFreshness();
+  }
+
+  /* ===================================================================
+     SIDEBAR & MOBILE DIRECTORY RENDERER
+     =================================================================== */
+  function buildNavHTML() {
+    return state.data.sidebar_companies.map(co => {
+      const coOpen = state.openCompanies.has(co.id);
+      const totalCards = co.groups.reduce((n, g) => n + g.cards.length, 0);
+      const groupsHTML = co.groups.map(grp => {
+        const gOpen = state.openGroups.has(grp.id);
+        const renderCardLi = (item, isSub = false) => {
+          const active = state.view === 'card' && state.activeCardId === item.id;
+          return `<li>
+            <button type="button" class="nav-item${isSub ? ' is-sub' : ''}${active ? ' is-active' : ''}${item.muted ? ' is-muted' : ''}" data-card-id="${esc(item.id)}" aria-current="${active ? 'page' : 'false'}">
+              <span class="nav-code">${esc(item.code)}</span>
+              <span class="nav-txt">${esc(item.short)}</span>
+            </button>
+          </li>`;
+        };
+        const segments = [];
+        for (const item of grp.cards) {
+          const sg = item.subgroup || '';
+          const last = segments[segments.length - 1];
+          if (sg && last && last.subgroup === sg) {
+            last.items.push(item);
+          } else {
+            segments.push({ subgroup: sg, items: [item] });
+          }
+        }
+        const itemsHTML = segments.map(seg => {
+          if (!seg.subgroup) {
+            return seg.items.map(it => renderCardLi(it, false)).join('');
+          }
+          return `<li class="nav-subgroup">
+            <div class="nav-subhead">${esc(seg.subgroup)}</div>
+            <ul class="nav-sublist">${seg.items.map(it => renderCardLi(it, true)).join('')}</ul>
+          </li>`;
+        }).join('');
+        if (co.groups.length === 1) {
+          return `<ul class="grp-list">${itemsHTML}</ul>`;
+        }
+        return `<div class="grp-block${gOpen ? ' is-open' : ''}${grp.muted ? ' is-muted' : ''}">
+          <button type="button" class="grp-head" data-toggle-grp="${esc(grp.id)}" aria-expanded="${gOpen}">
+            <span>${esc(grp.title)}</span>
+            <span>${grp.cards.length}</span>
+          </button>
+          <ul class="grp-list">${itemsHTML}</ul>
+        </div>`;
+      }).join('');
+
+      return `<div class="co-block${coOpen ? ' is-open' : ''}">
+        <button type="button" class="co-head" data-toggle-co="${esc(co.id)}" aria-expanded="${coOpen}">
+          <span class="co-tri">${ICO_TRI}</span>
+          <span class="co-name">${esc(co.name)}（${totalCards}）</span>
+          <span class="co-period">${isMob() ? '' : '项目 '}${esc(co.period)}</span>
+        </button>
+        <div class="co-body">${groupsHTML}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function buildMobDirModesHTML() {
+    return `<div class="mob-dir-modes" role="tablist" aria-label="视图切换">
+      <button type="button" class="mob-dir-mode-btn${state.view === 'card' ? ' is-active' : ''}" data-mob-switch-view="card">工作总表</button>
+      <button type="button" class="mob-dir-mode-btn${state.view === 'faq' ? ' is-active' : ''}" data-mob-switch-view="faq">常见问题</button>
+      <button type="button" class="mob-dir-mode-btn${state.view === 'resume' ? ' is-active' : ''}" data-mob-switch-view="resume">简历</button>
+    </div>`;
+  }
+
+  function isTopicFaqGroup(grp) {
+    return Boolean(grp && grp.kind === 'topic');
+  }
+
+  // A job with linked project cards has its own directory, separate from the
+  // common methods and the older multi-topic collection.
+  function hasProjectReview(grp) {
+    return isTopicFaqGroup(grp) && grp.items?.some(item => item.review_card);
+  }
+
+  function isPrepFaqGroup(grp) {
+    return isTopicFaqGroup(grp) && !hasProjectReview(grp) && String(grp.id || '').startsWith('prep-');
+  }
+
+  function resolveFaqNavGroupForId(grpId) {
+    if (!grpId) return 'all';
+    const allGroups = state.data?.faq?.groups || [];
+    const hit = allGroups.find(g => g.id === grpId);
+    return isTopicFaqGroup(hit) ? hit.id : 'all';
+  }
+
+  // Short navigation labels only. New questions remain reachable without a label.
+  const faqNavLabels = new Map();
+
+  function faqNavLabel(item) {
+    return item.short || faqNavLabels.get(item.id) || item.title.split('（')[0] || item.title;
+  }
+
+  function faqItemKey(group, item) {
+    return `faq::${group.id}::faq::q:${item.id}`;
+  }
+
+  function isInterviewArticle(item) {
+    return item?.single_article && !item.review_card && item.children?.length === 1;
+  }
+
+  // A job is a directory. Its active entry owns the article and question tabs.
+  function interviewItemFor(group, reader = {}) {
+    return group.items.find(item => {
+      const key = faqItemKey(group, item);
+      return reader.key === key || reader.key?.startsWith(key + ':c:')
+        || item.id === reader.projectId || item.id === reader.focusId
+        || (reader.focusId && item.children?.some(q => q.id === reader.focusId));
+    }) || group.items[0];
+  }
+
+  function buildFaqNavHTML() {
+    const groups = state.data?.faq?.groups || [];
+    const regular = groups.filter(g => !isTopicFaqGroup(g));
+    const interviews = groups.filter(hasProjectReview);
+    const topics = groups.filter(g => isTopicFaqGroup(g) && !book.byGroup.has(g.id) && g.items.length);
+    const preps = groups.filter(g => isPrepFaqGroup(g) && g.items.length);
+    const empty = groups.filter(g => !g.items.length);
+    const total = list => list.reduce((n, g) => n + g.items.length, 0);
+    const currentCard = state.view==='faq' && state.cardMap.get(state.faqFilterCardId);
+    function row(id, label, count, kind = '', description = '') {
+      const active = state.view==='faq' && !currentCard && state.activeFaqGroup === id;
+      return `<li><button type="button" class="faq-nav-item ${kind}${active ? ' is-active' : ''}"
+        data-faq-group="${esc(id)}" aria-current="${active ? 'page' : 'false'}" title="${esc(description || label)}">
+        <span class="faq-nav-lbl">${esc(label)}</span><span class="faq-nav-cnt">${esc(String(count))}</span>
+      </button></li>`;
+    }
+    const regularRows = regular.filter(g => g.items.length).map(g =>
+      row(g.id, g.short || g.title, g.items.length, 'faq-nav-category', g.description)
+      + g.items.map(q => `<li><button type="button" class="faq-nav-question" data-faq-question="${esc(q.id)}"
+        title="${esc(q.title)}"><span>${esc(q.num)}</span>${esc(faqNavLabel(q))}</button></li>`).join('')
+    ).join('');
+    const topicRows = topics.map(g => {
+      const sections = g.items.length === 1 && g.items[0].children?.length;
+      return row(g.id, g.short || g.title, sections ? sections + ' 节' : g.items.length, '', g.description);
+    }).join('');
+    const interviewRows = interviews.map(g => {
+      const items = g.items.map(item => {
+        const key = faqItemKey(g, item);
+        const pages = item.review_pages?.length || state.cardMap.get(item.review_card)?.tabs?.length;
+        const count = pages || item.children?.length;
+        const label = item.short || item.title;
+        return `<li><button type="button" class="faq-nav-item" data-interview-group="${esc(g.id)}"
+            data-interview-item="${esc(item.id)}" data-interview-prefix="${esc(key)}"
+            title="${esc(item.title)}"><span class="faq-nav-lbl">${esc(item.num)}　${esc(label)}</span>
+            <span class="faq-nav-cnt">${count || ''} ${pages ? '页' : isInterviewArticle(item) ? '篇' : '题'}</span></button></li>`;
+      }).join('');
+      return `<div class="faq-nav-sec is-topic-sec"><ul class="faq-nav-list">
+        ${row(g.id, g.short || g.title, g.items.length, 'faq-nav-index', g.title)}${items}
+      </ul></div>`;
+    }).join('');
+    const prepRows = preps.map(g => {
+      const sections = g.items.length === 1 && g.items[0].children?.length;
+      return row(g.id, g.short || g.title, sections ? sections + ' 节' : g.items.length, '', g.description);
+    }).join('');
+    return `<div class="faq-nav-wrap">
+      ${currentCard ? `<div class="faq-nav-sec"><div class="faq-nav-item is-active">关联 · ${esc(compactCardName(currentCard))}</div></div>` : ''}
+      <div class="faq-nav-sec"><ul class="faq-nav-list">
+        ${row('all', '全部常见问题', total(regular), 'faq-nav-index')}
+        ${regularRows}
+      </ul></div>
+      ${topicRows ? `<div class="faq-nav-sec is-topic-sec"><ul class="faq-nav-list">
+        ${row('all-topics', '全部方法论专题', total(topics), 'faq-nav-index')}
+        ${topicRows}
+      </ul></div>` : ''}
+      ${interviewRows}
+      ${prepRows ? `<div class="faq-nav-sec is-topic-sec"><ul class="faq-nav-list">
+        ${row('all-prep', '初面备战 · 通用专题', total(preps), 'faq-nav-index')}
+        ${prepRows}
+      </ul></div>` : ''}
+      ${empty.length ? `<details class="faq-nav-empty"${empty.some(g => g.id === state.activeFaqGroup) ? ' open' : ''}>
+        <summary>暂无问答的分类（${empty.length}）</summary>
+        <ul class="faq-nav-list">${empty.map(g => row(g.id, g.short || g.title, 0)).join('')}</ul>
+      </details>` : ''}
+    </div>`;
+  }
+
+  function renderSidebars() {
+    const prevSbScroll = sbNav.scrollTop;
+    const prevMobScroll = mobNav.scrollTop;
+    const isFaq = state.view === 'faq';
+    const wasFaq = Boolean(sbNav.querySelector('.faq-nav-wrap'));
+    const navCoreHtml = isFaq ? buildFaqNavHTML() : buildNavHTML();
+    const before=sbNav.dataset.navKey;
+    const key=book.browse?'browse':state.view==='catalog'?'catalog':area()+(area()==='prep'?'/'+book.current?.id+'/'+(book.route==='all'?'list':'scene'):'');
+    sbNav.dataset.navKey=key;
+    sbNav.innerHTML=state.view==='catalog'?projectDirectoryIndex():area()==='prep'?studySide(book.current):area()==='faq'?questionDirectory():buildNavHTML();
+    if (book.browse) {
+      const tail=document.createElement('div');
+      tail.className='co-scroll-tail';
+      sbNav.append(tail);
+      const last=tail.previousElementSibling;
+      if (last) tail.append(last);
+    }
+    if (state.view === 'card' && !isMob()) {
+      // The last few companies together may be shorter than the viewport.
+      // Reserve only the missing space below them, never between companies.
+      const start = sbNav.querySelector('.nav-item.is-active')?.closest('.co-block');
+      if (start?.previousElementSibling) {
+        const tail = document.createElement('div');
+        tail.className = 'co-scroll-tail';
+        start.before(tail);
+        while (tail.nextElementSibling) tail.append(tail.nextElementSibling);
+      }
+    }
+    sbNav.setAttribute('aria-label',book.browse?'全部项目':({prep:'面试备战目录',faq:'常见问题与通用方法',resume:'简历目录',cards:'公司与业务导航'})[area()]);
+    mobNav.innerHTML = buildMobDirModesHTML() + navCoreHtml;
+    sbNav.scrollTop = key!==before ? 0 : prevSbScroll;
+    mobNav.scrollTop = isFaq && !wasFaq ? 0 : prevMobScroll;
+
+    if (dirSheetKicker && dirSheetTitle) {
+      if (isFaq) {
+        const faq = state.data?.faq;
+        dirSheetKicker.textContent = `${faq?.faq_count || 0} 道常见问题 · ${faq?.topic_count || 0} 个方法论专题`;
+        dirSheetTitle.textContent = '选择问题或专题';
+      } else {
+        dirSheetKicker.textContent = '全量目录 · 公司与业务';
+        dirSheetTitle.textContent = '切换业务卡';
+      }
+    }
+
+    renderStudyNav();
+    if (mobBtnFaq) mobBtnFaq.classList.toggle('is-active', state.view === 'faq');
+    if (mobBtnFaqTxt) mobBtnFaqTxt.textContent = '常见问题';
+    mobBtnView.classList.toggle('is-active', state.view === 'resume');
+    mobBtnViewTxt.textContent = '简历';
+
+    mobNav.querySelectorAll('[data-mob-switch-view]').forEach(btn => {
+      btn.onclick = () => {
+        const v = btn.dataset.mobSwitchView;
+        closeDirSheet(false);
+        if (v === 'faq') selectFaq({ groupId: 'all' });
+        else if (v === 'resume') selectResume();
+        else selectCard(state.activeCardId);
+      };
+    });
+
+    for (const container of [sbNav, mobNav]) {
+      const isDeskSidebar = container === sbNav;
+      container.querySelectorAll('[data-toggle-co]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.toggleCo;
+          if (state.openCompanies.has(id)) state.openCompanies.delete(id);
+          else state.openCompanies.add(id);
+          renderSidebars();
+        };
+      });
+      container.querySelectorAll('[data-toggle-grp]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.toggleGrp;
+          if (state.openGroups.has(id)) state.openGroups.delete(id);
+          else state.openGroups.add(id);
+          renderSidebars();
+        };
+      });
+      container.querySelectorAll('[data-card-id]').forEach(btn => {
+        btn.onclick = () => selectCard(btn.dataset.cardId, { fromSidebar: isDeskSidebar });
+      });
+      container.querySelectorAll('[data-faq-question]').forEach(btn => {
+        btn.onclick = () => {
+          if (isDeskSidebar) {
+            const group=state.data.faq.groups.find(g=>g.items.some(it=>it.id===btn.dataset.faqQuestion));
+            if (group) visit(entryUrl(group,{id:btn.dataset.faqQuestion}),false);
+            return;
+          }
+          const id = btn.dataset.faqQuestion;
+          const leaf = appEl.querySelector(`.faq-sec > .leaf[data-faq-id="${CSS.escape(id)}"]`);
+          if (leaf) {
+            closeAllOverlays();
+            jumpToFaqAnswer(leaf);
+          } else {
+            selectFaq({ groupId: 'all', focusFaqId: id, preserveReturnCard: Boolean(state.returnCardToFaqCtx) });
+          }
+        };
+      });
+      container.querySelectorAll('[data-interview-item]').forEach(btn => {
+        btn.onclick = () => {
+          const {interviewGroup:gid,interviewItem:id}=btn.dataset;
+          const last=desk.lastVisit.get('project/'+gid+'/'+id);
+          if (isDeskSidebar && last && currentProject()?.id!==id && desk.places.has(last)) visit(last);
+          else openInterviewItem(gid,id);
+        };
+      });
+      container.querySelectorAll('[data-faq-group]').forEach(btn => {
+        btn.onclick = () => selectFaq({ groupId: btn.dataset.faqGroup, preserveReturnCard: Boolean(state.returnCardToFaqCtx) });
+      });
+    }
+  }
+
+  /* ===================================================================
+     INLINE DRAFT HELPERS (D23: HTML <-> Plain/Light-Markdown, Zero HTML Exposure)
+     =================================================================== */
+  function visualLen(str) {
+    let score = 0;
+    for (const ch of String(str || '')) {
+      score += ch.charCodeAt(0) < 128 ? 0.5 : 1;
+    }
+    return Math.ceil(score);
+  }
+
+  function bodyVisualLen(mdStr) {
+    const cleaned = String(mdStr || '')
+      .replace(/^[ \t]*(?:[-•*]|\d+[.)])\s+/gm, '')
+      .replace(/^[ \t]*>\s*/gm, '')
+      .replace(/\[\[([^\]|\n]+?)(?:\|[^\]\n]+?)?\]\]/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1');
+    return visualLen(cleaned);
+  }
+
+  function extractHintKeysFromMd(mdStr) {
+    const out = [];
+    const seen = new Set();
+    const rx = /\[\[([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g;
+    let m;
+    while ((m = rx.exec(String(mdStr || ''))) !== null) {
+      const word = m[1].replace(/^\*\*|\*\*$/g, '').trim();
+      const hk = (m[2] || word).replace(/^\*\*|\*\*$/g, '').trim();
+      if (hk && !seen.has(hk)) {
+        seen.add(hk);
+        out.push(hk);
+      }
+    }
+    return out;
+  }
+
+  function inlineNodesToMd(node) {
+    let out = '';
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) {
+        out += child.nodeValue || '';
+      } else if (child.nodeType === 1) {
+        const tag = child.tagName.toLowerCase();
+        const inner = inlineNodesToMd(child);
+        if (child.hasAttribute && child.hasAttribute('data-hint')) {
+          const hk = (child.getAttribute('data-hint') || '').trim();
+          const plainInner = inner.replace(/^\*\*|\*\*$/g, '').trim();
+          out += (hk && hk !== plainInner) ? `[[${inner}|${hk}]]` : `[[${inner}]]`;
+        } else if (tag === 'strong' || tag === 'b') out += `**${inner}**`;
+        else if (tag === 'code') out += `\`${inner}\``;
+        else if (tag === 'br') out += '\n';
+        else out += inner;
+      }
+    }
+    return out;
+  }
+
+  function listNodeToMdLines(listEl, depth, outLines) {
+    const isOrdered = listEl.tagName.toLowerCase() === 'ol';
+    const indent = '  '.repeat(depth);
+    let itemIdx = 0;
+    for (const li of listEl.children) {
+      if (li.tagName.toLowerCase() !== 'li') continue;
+      itemIdx += 1;
+      const marker = isOrdered ? `${itemIdx}.` : '-';
+      const ownParts = [];
+      const subLists = [];
+      for (const n of li.childNodes) {
+        if (n.nodeType === 1) {
+          const nTag = n.tagName.toLowerCase();
+          if (nTag === 'ul' || nTag === 'ol') {
+            subLists.push(n);
+            continue;
+          }
+          ownParts.push(inlineNodesToMd(n));
+        } else if (n.nodeType === 3) {
+          ownParts.push(n.nodeValue || '');
+        }
+      }
+      const ownTxt = ownParts.join('').replace(/\s+\n/g, '\n').trim();
+      if (ownTxt || subLists.length) {
+        outLines.push(ownTxt ? `${indent}${marker} ${ownTxt}` : `${indent}${marker}`);
+      }
+      for (const sub of subLists) {
+        listNodeToMdLines(sub, Math.min(depth + 1, 2), outLines);
+      }
+    }
+  }
+
+  function htmlToPlainDraft(htmlStr) {
+    if (!htmlStr) return '';
+    const box = document.createElement('div');
+    box.innerHTML = htmlStr;
+    const blocks = [];
+    for (const child of box.childNodes) {
+      if (child.nodeType === 3) {
+        const t = (child.nodeValue || '').trim();
+        if (t) blocks.push(t);
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const tag = child.tagName.toLowerCase();
+      if (tag === 'ul' || tag === 'ol') {
+        const lines = [];
+        listNodeToMdLines(child, 0, lines);
+        if (lines.length) blocks.push(lines.join('\n'));
+      } else if (tag === 'p') {
+        const txt = inlineNodesToMd(child).trim();
+        if (txt) {
+          if (child.classList.contains('note-line')) blocks.push(`> ${txt}`);
+          else blocks.push(txt);
+        }
+      } else if (tag === 'table') {
+        const rows = [];
+        for (const tr of child.querySelectorAll('tr')) {
+          const cells = [...tr.children].map(td => inlineNodesToMd(td).trim());
+          if (cells.length) rows.push(cells.join(' | '));
+        }
+        if (rows.length) blocks.push(rows.join('\n'));
+      } else {
+        const txt = inlineNodesToMd(child).trim();
+        if (txt) blocks.push(txt);
+      }
+    }
+    return blocks.join('\n\n');
+  }
+
+  function formatInlineCore(text) {
+    let s = esc(text);
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return s;
+  }
+
+  function formatInlineMd(text) {
+    const raw = String(text || '');
+    const rx = /\[\[([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g;
+    let last = 0;
+    let out = '';
+    let m;
+    while ((m = rx.exec(raw)) !== null) {
+      if (m.index > last) out += formatInlineCore(raw.slice(last, m.index));
+      const word = m[1].trim();
+      const cleanWord = word.replace(/^\*\*|\*\*$/g, '').trim();
+      const hk = (m[2] || cleanWord).replace(/^\*\*|\*\*$/g, '').trim();
+      out += hk ? `<span data-hint="${esc(hk)}">${formatInlineCore(word)}</span>` : formatInlineCore(word);
+      last = m.index + m[0].length;
+    }
+    if (last < raw.length) out += formatInlineCore(raw.slice(last));
+    return out;
+  }
+
+  function formatFaqIntroHtml(raw) {
+    const normalized = String(raw || '')
+      .replace(/<(?:strong|b)>(.*?)<\/(?:strong|b)>/gi, '**$1**')
+      .replace(/<code>(.*?)<\/code>/gi, '`$1`');
+    return normalized.split(/\n+/).map(line => formatInlineCore(line.trim())).filter(Boolean).join('<br>');
+  }
+
+  // Read the existing list structure. A preview is a verbatim clause or a set
+  // of source headings, never an authored replacement for the answer.
+  function faqPointPreview(item) {
+    const copy = item.cloneNode(true);
+    copy.querySelectorAll('.hint-q').forEach(el => el.remove());
+    const children = row => [...row.querySelectorAll(':scope > :is(ul,ol) > li')];
+    const label = row => row.querySelector(':scope > strong')?.textContent.trim() || '';
+    const subheads = rows => rows.map(row => label(row).replace(/（[^（）]*）$/, '')).filter(Boolean);
+    const direct = row => {
+      const line = row.cloneNode(true);
+      line.querySelectorAll('ul,ol,:scope > strong:first-child').forEach(el => el.remove());
+      return line.textContent.trim().replace(/^[：:]\s*/, '').replace(/[：；。]+$/, '');
+    };
+    const rows = children(copy);
+    const text = direct(copy);
+    if (text) {
+      const rule = copy.querySelector(':scope > strong:not(:first-child)')?.textContent;
+      if (rule && rule.length > 15) return [rule];
+      // For a statement followed by an example or a purpose clause, quote the
+      // independent statement. Keep conditions attached to their conclusion.
+      const first = text.split(/[；。]|——/)[0].replace(/（[^（）]*）$/, '');
+      const action = first.match(/，((?:到点|把)[^，]+)$/)?.[1];
+      if (action) return [action];
+      if (rows.length && first.includes('，核心包含')) return [first.split('，核心包含')[0], ...subheads(rows)];
+      const lead = first.split(/，(?=支持|免去|让|保证|企业只需|查清)/)[0];
+      if (lead.length >= 12 && !/^(当|在|如果|针对|为|围绕|根据)/.test(lead)) return [lead];
+      return [first];
+    }
+    const method = rows.find(row => /^(具体做法|具体定法|一一对应的改造做法)$/.test(label(row)));
+    if (!method) {
+      const headings=subheads(rows);
+      if (headings.length || !rows.length) return headings;
+      // A compact plain list can start with parallel conditions instead of
+      // bold subheads. Keep the original words, never invent a summary.
+      const conditions=rows.map(r=>direct(r).match(/^([^，。；：]{2,12})[，：]/)?.[1]);
+      return conditions.every(Boolean) ? conditions : [];
+    }
+    const how = direct(method);
+    const parts = children(method);
+    if (parts.length && (!how || label(method) === '一一对应的改造做法'
+      || /三类(分组标签|情况)/.test(how))) return subheads(parts);
+    if (label(method) === '具体定法') {
+      const definition = rows.find(row => label(row) === '定义与价值');
+      const what = definition && direct(definition);
+      const purpose = what?.match(/核心价值是(防止[^（。；]+)/)?.[1];
+      if (purpose) return [purpose];
+      const concept = what?.split('；')[0];
+      if (concept && concept.length <= 35) return [concept];
+    }
+    const quote = method.querySelector(':scope > strong:not(:first-child)')?.textContent;
+    if (quote && quote.length > 40) return [quote];
+    return [how.split(/[；。]/)[0]];
+  }
+
+  function prepareFaqPoints(leaf, expanded) {
+    // bindProjectFollowups owns the folds for explicitly numbered answers.
+    if (refIndex.byEdit.get(leaf.dataset.editKey)?.item.review_points) return;
+    const body = leaf.querySelector('.leaf-body');
+    if (!body) return;
+    const list = body.querySelector(':scope > :is(ol,ul)');
+    if (!list) return;
+    if (list.classList.contains('faq-points')) {
+      list.querySelectorAll('.faq-point').forEach((point, i) => {
+        point.open = Boolean(expanded?.includes(i));
+      });
+      return;
+    }
+    const rows = [...list.children];
+    // Unstructured answers and new formats continue to display as written.
+    if (rows.length < 2 || rows.some(row => !row.firstElementChild?.matches('strong')
+      || row.firstElementChild.querySelector('button,[role="button"]')
+      || row.firstChild !== row.firstElementChild)) return;
+
+    const isPrepLeaf = String(leaf.dataset.editKey || '').startsWith('faq::prep-');
+    list.classList.add('faq-points');
+    const points = [];
+    for (const row of rows) {
+      const name = row.firstElementChild;
+      const qualifier = name.childNodes.length === 1 && name.firstChild.nodeType === Node.TEXT_NODE
+        ? name.textContent.match(/^(.{4,})（([^（）]{9,})）$/) : null;
+      let prepDirect = '';
+      if (isPrepLeaf) {
+        const clone = row.cloneNode(true);
+        clone.querySelectorAll('ul,ol,:scope > strong:first-child,.hint-q').forEach(el => el.remove());
+        prepDirect = clone.textContent.trim().replace(/^[：:]\s*/, '').replace(/[：；。]+$/, '');
+      }
+      const preview = prepDirect ? [prepDirect] : (qualifier ? [qualifier[2]] : faqPointPreview(row));
+      if (qualifier) {
+        const suffix = document.createElement('span');
+        suffix.className = 'faq-title-note';
+        suffix.append(name.firstChild.splitText(qualifier[1].length));
+        name.append(suffix);
+      }
+      const point = document.createElement('details');
+      point.className = 'faq-point';
+      const head = document.createElement('summary');
+      const title = document.createElement('span');
+      title.className = 'faq-point-title';
+      title.append(name);
+      if (row.firstChild?.nodeType === Node.TEXT_NODE && /^[：:]/.test(row.firstChild.data)) {
+        row.firstChild.splitText(1);
+        const colon = document.createElement('span');
+        colon.className = 'faq-colon';
+        colon.append(row.firstChild);
+        title.append(colon);
+      }
+      head.append(title);
+      const excerpt = document.createElement('span');
+      excerpt.className = 'faq-excerpt';
+      excerpt.textContent = preview.join(' · ');
+      head.append(excerpt);
+      head.insertAdjacentHTML('beforeend', ICO_TRI);
+      const full = document.createElement('div');
+      full.className = 'faq-point-copy';
+      full.append(...row.childNodes);
+      point.append(head, full);
+      row.append(point);
+      points.push(point);
+    }
+
+    const tools = document.createElement('div');
+    tools.className = 'faq-point-tools';
+    tools.innerHTML = `<span>${points.length} 个要点</span><button type="button"></button>`;
+    const button = tools.querySelector('button');
+    const update = () => {
+      const open = points.flatMap((p, i) => p.open ? [i] : []);
+      if (leaf.isConnected && state.faqReader?.key === leaf.dataset.editKey) state.faqReader.expanded = open;
+      button.textContent = open.length === points.length ? '只看要点' : '展开全文';
+    };
+    points.forEach((point, i) => {
+      point.open = Boolean(expanded?.includes(i));
+      point.ontoggle = () => {
+        if (!point.open && point.contains(state.hintActiveTrigger)) closeHintOverlay(false);
+        update();
+      };
+    });
+    button.onclick = () => {
+      closeHintOverlay(false);
+      const open = !points.every(point => point.open);
+      points.forEach(point => { point.open = open; });
+      update();
+    };
+    list.before(tools);
+    update();
+  }
+
+  function revealFaqMatch(leaf, query) {
+    const point = [...leaf.querySelectorAll('.faq-point')].find(p => p.textContent.toLowerCase().includes(query));
+    if (!point || point.querySelector('summary')?.innerText.toLowerCase().includes(query)) return;
+    point.open = true;
+    const match = [...point.querySelectorAll('li')].reverse().find(li => li.textContent.toLowerCase().includes(query)) || point;
+    const top = match.getBoundingClientRect().top - mainWrap.getBoundingClientRect().top;
+    if (top > mainWrap.clientHeight * 0.55) mainWrap.scrollTop += top - getStickyOffset();
+  }
+
+  function decorateBodyHints(bodyHtml, hintsMap, scopeId, inline = false) {
+    if (!bodyHtml || !bodyHtml.includes('data-hint')) return bodyHtml || '';
+    const box = document.createElement('div');
+    box.innerHTML = bodyHtml;
+    box.querySelectorAll('[data-hint]').forEach(el => {
+      const hk = (el.getAttribute('data-hint') || '').trim();
+      const rec = hintsMap && hk ? hintsMap[hk] : null;
+      if (!rec || !rec.body_html) return;
+      const btn = document.createElement(inline ? 'span' : 'button');
+      if (inline) {
+        btn.setAttribute('role', 'button');
+        btn.tabIndex = 0;
+      } else btn.type = 'button';
+      btn.className = 'hint-trigger';
+      btn.dataset.hintScope = scopeId;
+      btn.dataset.hintKey = hk;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', `查看详情：${rec.title || hk}`);
+      btn.innerHTML = `<span class="hint-word">${el.innerHTML}</span><span class="hint-q" aria-hidden="true">?</span>`;
+      el.replaceWith(btn);
+    });
+    return box.innerHTML;
+  }
+
+  function buildHintCardEditorHtml(hk, hTitle, hBody, isFaqChild = false) {
+    const htLim = isFaqChild ? 60 : 24;
+    const hbLim = isFaqChild ? 800 : 260;
+    return `
+      <div class="de-hint-card" data-hint-card="${esc(hk)}">
+        <div class="de-hint-head">问号词条 [[${esc(hk)}]]</div>
+        <label class="de-field">
+          <span class="de-lbl"><span>浮层标题</span><span class="de-count" data-vlen-for="hint::${esc(hk)}::title">${visualLen(hTitle)}/${htLim}</span></span>
+          <input type="text" class="de-input" name="hint::${esc(hk)}::title" value="${esc(hTitle)}" spellcheck="false">
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>浮层详情（追问细则/清单/案例，支持 - 分点、缩进两空格写二/三级列表、**加粗**）</span><span class="de-count" data-vlen-for="hint::${esc(hk)}::body_text">${bodyVisualLen(hBody)}/${hbLim}</span></span>
+          <textarea class="de-textarea" name="hint::${esc(hk)}::body_text" rows="${isFaqChild ? 4 : 3}" spellcheck="false">${esc(hBody)}</textarea>
+        </label>
+      </div>
+    `;
+  }
+
+  function buildNestedListHtml(entries) {
+    if (!entries.length) return '';
+    const indentStack = [entries[0].rawSpaces];
+    const normalized = entries.map((entry, idx) => {
+      if (idx > 0) {
+        while (indentStack.length > 1 && entry.rawSpaces < indentStack[indentStack.length - 1]) {
+          indentStack.pop();
+        }
+        if (entry.rawSpaces > indentStack[indentStack.length - 1] && indentStack.length < 3) {
+          indentStack.push(entry.rawSpaces);
+        }
+      }
+      return {
+        level: indentStack.length - 1,
+        kind: entry.kind,
+        html: formatInlineMd(entry.text),
+      };
+    });
+
+    const buf = [];
+    const openLists = [];
+    const openList = kind => {
+      buf.push(`<${kind}>`);
+      openLists.push({ kind, hasOpenLi: false });
+    };
+    const closeTopList = () => {
+      const top = openLists.pop();
+      if (top.hasOpenLi) buf.push('</li>');
+      buf.push(`</${top.kind}>`);
+    };
+
+    for (const item of normalized) {
+      if (!openLists.length || item.level > openLists.length - 1) {
+        openList(item.kind);
+        buf.push(`<li>${item.html}`);
+        openLists[openLists.length - 1].hasOpenLi = true;
+      } else {
+        while (openLists.length - 1 > item.level) {
+          closeTopList();
+        }
+        if (openLists[item.level].kind !== item.kind) {
+          closeTopList();
+          openList(item.kind);
+        } else if (openLists[item.level].hasOpenLi) {
+          buf.push('</li>');
+        }
+        buf.push(`<li>${item.html}`);
+        openLists[item.level].hasOpenLi = true;
+      }
+    }
+    while (openLists.length) closeTopList();
+    return buf.join('');
+  }
+
+  function plainDraftToHtml(text) {
+    const raw = String(text || '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
+    if (!raw) return '';
+    const lines = raw.split('\n');
+    const out = [];
+    let listEntries = [];
+    let paraLines = [];
+
+    const flushList = () => {
+      if (listEntries.length) {
+        out.push(buildNestedListHtml(listEntries));
+        listEntries = [];
+      }
+    };
+    const flushPara = () => {
+      if (paraLines.length) {
+        const joined = paraLines.join('<br>');
+        out.push(`<p>${joined}</p>`);
+        paraLines = [];
+      }
+    };
+
+    for (const line of lines) {
+      const expanded = line.replace(/\t/g, '  ');
+      const trimmed = expanded.trim();
+      if (!trimmed) {
+        flushList();
+        flushPara();
+        continue;
+      }
+      const mList = expanded.match(/^( *)(?:([-•*])|(\d+)[.)])\s+(.*)$/);
+      if (mList) {
+        flushPara();
+        listEntries.push({
+          rawSpaces: mList[1].length,
+          kind: mList[3] ? 'ol' : 'ul',
+          text: mList[4].trim(),
+        });
+      } else if (/^>\s*/.test(trimmed)) {
+        flushList();
+        flushPara();
+        out.push(`<p class="note-line">${formatInlineMd(trimmed.replace(/^>\s*/, ''))}</p>`);
+      } else {
+        flushList();
+        paraLines.push(formatInlineMd(trimmed));
+      }
+    }
+    flushList();
+    flushPara();
+    return out.join('');
+  }
+
+  function getDraftForKey(key) {
+    return (key && state.draftEdits && state.draftEdits[key]) || null;
+  }
+
+  function draftCountTotal() {
+    return Object.keys(state.draftEdits || {}).length;
+  }
+
+  function draftCountForCard(cardId) {
+    return Object.values(state.draftEdits || {}).filter(e => e && e.card_id === cardId).length;
+  }
+
+  async function loadDraftEdits() {
+    try {
+      const resp = await deskFetch('/api/drafts', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const res = await resp.json();
+      if (res && typeof res.edits === 'object') {
+        state.draftEdits = res.edits || {};
+      }
+    } catch (_) {
+      // Non-blocking: workbench remains readable even if drafts endpoint unavailable
+    }
+  }
+
+  function renderInlineEditor(key) {
+    const meta = state.editTargets.get(key);
+    if (!meta) return '';
+    const existing = getDraftForKey(key);
+    const noteVal = existing?.note || '';
+    const hasSavedDraft = Boolean(existing);
+
+    function buildHintsEditorSection(curBody) {
+      const baseHints = meta.before.hints || {};
+      const hkSet = new Set(Object.keys(baseHints));
+      for (const fk of Object.keys(existing?.fields || {})) {
+        const hm = fk.match(/^hint::(.+?)::(?:title|body_text)$/);
+        if (hm) hkSet.add(hm[1]);
+      }
+      for (const hk of extractHintKeysFromMd(curBody)) hkSet.add(hk);
+      const isFaqChildTarget = meta.targetType === 'faq_child';
+      const cardsHtml = [...hkSet].map(hk => {
+        const b = baseHints[hk] || { title: hk, body_text: '' };
+        const hTitle = existing?.fields?.[`hint::${hk}::title`]?.after ?? b.title;
+        const hBody = existing?.fields?.[`hint::${hk}::body_text`]?.after ?? b.body_text;
+        return buildHintCardEditorHtml(hk, hTitle, hBody, isFaqChildTarget);
+      }).join('');
+      return `
+        <div class="de-hints-sec" data-de-hints-sec>
+          <div class="de-hints-bar">
+            <span class="de-hints-lbl">词条问号详情（在上方正文用 [[词名]] 标记后可在此编辑浮层内容）</span>
+            <button type="button" class="de-hints-sync" data-de-sync-hints>同步正文 [[词]]</button>
+          </div>
+          <div class="de-hints-list" data-de-hints-list>${cardsHtml}</div>
+        </div>
+      `;
+    }
+
+    let fieldsHtml = '';
+    if (meta.targetType === 'lead') {
+      const curLead = existing?.fields?.lead?.after ?? meta.before.lead;
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>总背景 / 整体脉络（常驻标题下方，支持 **加粗**）</span><span class="de-count" data-vlen-for="lead">${visualLen(curLead)} 视觉字</span></span>
+          <textarea class="de-textarea" name="lead" rows="3" spellcheck="false">${esc(curLead)}</textarea>
+        </label>
+      `;
+    } else if (meta.targetType === 'overview') {
+      const curOv = existing?.fields?.overview?.after ?? meta.before.overview;
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>段落总览</span><span class="de-count" data-vlen-for="overview">${visualLen(curOv)} 视觉字</span></span>
+          <textarea class="de-textarea" name="overview" rows="3" spellcheck="false">${esc(curOv)}</textarea>
+        </label>
+      `;
+    } else if (meta.targetType === 'pillar') {
+      const curTitle = existing?.fields?.title?.after ?? meta.before.title;
+      const curGoal = existing?.fields?.goal?.after ?? meta.before.goal;
+      const tMax = meta.isFaqTopic ? 65 : 20;
+      const gMax = meta.isFaqTopic ? 220 : 95;
+      const tLbl = meta.isFaqTopic ? '专题大题（自然面试问法）' : '主干标题';
+      const gLbl = meta.isFaqTopic
+        ? '一句话总主线（折叠与展开时常驻大题下方，串联各分节脉络）'
+        : '主干说明（极简交代解决的问题与子项关系，可用（…）列举）';
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>${tLbl}</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/${tMax}</span></span>
+          <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>${gLbl}</span><span class="de-count" data-vlen-for="goal">${visualLen(curGoal)}/${gMax}</span></span>
+          <textarea class="de-textarea" name="goal" rows="3" spellcheck="false">${esc(curGoal)}</textarea>
+        </label>
+      `;
+    } else if (meta.targetType === 'faq_child') {
+      const curTitle = existing?.fields?.title?.after ?? meta.before.title;
+      const curCue = existing?.fields?.cue?.after ?? meta.before.cue;
+      const curBody = existing?.fields?.body_text?.after ?? meta.before.body_text;
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>分节问句标题（独占第一行，兼容自然问句、圆括号与 ＋ 号）</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/65</span></span>
+          <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>分节开头总起段（独占第二行常驻简介，展开本节时不消失，支持 **加粗**）</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/360</span></span>
+          <textarea class="de-textarea" name="cue" rows="3" spellcheck="false">${esc(curCue)}</textarea>
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>分节展开列表（顺接在上方总起段下，支持 1. / - 多级列表、**加粗**、[[词名]] 挂项目案例问号）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)}/3500</span></span>
+          <textarea class="de-textarea is-body" name="body_text" rows="10" spellcheck="false">${esc(curBody)}</textarea>
+        </label>
+        ${buildHintsEditorSection(curBody)}
+      `;
+    } else if (meta.targetType === 'faq_item') {
+      const curTitle = existing?.fields?.title?.after ?? meta.before.title;
+      const curCue = existing?.fields?.cue?.after ?? meta.before.cue;
+      const curBody = existing?.fields?.body_text?.after ?? meta.before.body_text;
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>面试问题（面试官常问的自然问法）</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/42</span></span>
+          <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>破题提纲（先正面点明是什么与核心作用，再用完整人话列由哪几部分组成或怎么搭）</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/105</span></span>
+          <textarea class="de-textarea" name="cue" rows="2" spellcheck="false">${esc(curCue)}</textarea>
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>展开回答（上方一段核心定位与作用/设计目的 ＋ 空一行后用 - 分点，缩进两空格可写二/三级列表，支持 [[词名]]）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)}/520</span></span>
+          <textarea class="de-textarea is-body" name="body_text" rows="6" spellcheck="false">${esc(curBody)}</textarea>
+        </label>
+        ${buildHintsEditorSection(curBody)}
+      `;
+    } else if (meta.isOpenMode) {
+      const curTitle = existing?.fields?.title?.after ?? meta.before.title;
+      const curBody = existing?.fields?.body_text?.after ?? meta.before.body_text;
+      const maxTitle = curTitle.includes('｜') ? 20 : 18;
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>条目标题</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/${maxTitle}</span></span>
+          <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>直出正文（直出＋抽屉型，支持 - 分点、**加粗**、[[词名]] 挂问号）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)} 视觉字</span></span>
+          <textarea class="de-textarea is-body" name="body_text" rows="5" spellcheck="false">${esc(curBody)}</textarea>
+        </label>
+        ${buildHintsEditorSection(curBody)}
+      `;
+    } else {
+      const curTitle = existing?.fields?.title?.after ?? meta.before.title;
+      const curCue = existing?.fields?.cue?.after ?? meta.before.cue;
+      const curBody = existing?.fields?.body_text?.after ?? meta.before.body_text;
+      const maxTitle = curTitle.includes('｜') ? 20 : 18;
+      fieldsHtml = `
+        <label class="de-field">
+          <span class="de-lbl"><span>标题</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/${maxTitle}</span></span>
+          <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>折叠简介（目的/卡点先行＋核心抓手，至多 2 处逗号/分号）</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/70</span></span>
+          <textarea class="de-textarea" name="cue" rows="2" spellcheck="false">${esc(curCue)}</textarea>
+        </label>
+        <label class="de-field">
+          <span class="de-lbl"><span>展开正文（支持 - / 1. 分点、缩进两空格写二/三级列表、**加粗**、[[词名]] 挂问号）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)} 视觉字</span></span>
+          <textarea class="de-textarea is-body" name="body_text" rows="5" spellcheck="false">${esc(curBody)}</textarea>
+        </label>
+        ${buildHintsEditorSection(curBody)}
+      `;
+    }
+
+    return `
+      <form class="draft-editor" data-draft-form="${esc(key)}">
+        <div class="de-head">
+          <span class="de-head-title">原位改稿 · ${esc(meta.sectionLabel || '')}${meta.targetLabel ? ` · ${esc(meta.targetLabel)}` : ''}</span>
+          <span class="de-head-hint">仅存草稿箱，不改正式库 · ⌘Enter 暂存</span>
+        </div>
+        ${fieldsHtml}
+        <label class="de-field">
+          <span class="de-lbl"><span>给 AI 的批注（可选：哪里觉得有 AI 味 / 为什么这么改）</span></span>
+          <input type="text" class="de-input is-note" name="note" value="${esc(noteVal)}" placeholder="例如：原句太书面、想把人工兜底说更直白…" spellcheck="false">
+        </label>
+        <div class="de-err" data-de-err hidden></div>
+        <div class="de-actions">
+          <button type="submit" class="de-btn is-primary" data-de-save>暂存草稿</button>
+          <button type="button" class="de-btn" data-de-cancel>取消</button>
+          ${hasSavedDraft ? `<button type="button" class="de-btn is-danger" data-de-revert="${esc(key)}">还原正式版</button>` : ''}
+        </div>
+      </form>
+    `;
+  }
+
+  /* ===================================================================
+     DIRECTION-01 CARD RENDERING
+     =================================================================== */
+
+  /* ------------------- Live content references -------------------
+     Index original data, never rendered text or the drafts overlay. Only
+     relationships are saved. Both directions use the same list of edges.
+     Paths use the card's published numbering independent of array order.
+     For unnumbered children use ref_id or the unique title, never an index.
+  */
+  function makeReferenceIndex(payload, bindings, personal) {
+    const byItem = new WeakMap();
+    const nodes = new Map(), byEdit = new Map(), incoming = new Map(), outgoing = new Map();
+    const catalog = [], seen = new Set(), whole = new Map(), errors = [];
+    const seg = x => String(x).replaceAll('%', '%25').replaceAll('/', '%2F');
+    const append = (map, key, v) => {
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(v);
+    };
+    function register(node, listed = true) {
+      const { id, item, editKey } = node;
+      if (seen.has(id)) {
+        // An ambiguous title/number must never silently bind to another row.
+        nodes.delete(id);
+        errors.push(id);
+        return;
+      }
+      seen.add(id);
+      nodes.set(id, node);
+      byItem.set(item,node);
+      if (editKey && !node.hint) byEdit.set(editKey, node);
+      if (listed) catalog.push(node);
+      for (const [hint, detail] of Object.entries(item.hints || {})) {
+        register({ ...node, id: id + '/hint/' + seg(hint), item: detail, parent: id,
+          title: detail.title || hint, kind: '问号', hint, path: node.path + ' · ' + node.title });
+      }
+    }
+    for (const card of payload.cards) {
+      const cid = card.card_id;
+      for (const tab of card.tabs?.length ? card.tabs : [card]) {
+        const tid = tab === card ? 'root' : tab.id;
+        const page = 'card/' + cid + '/' + tid;
+        const base = { cid, tid, page, path: card.title + (tab === card ? '' : ' · ' + (tab.short || tab.title)) };
+        register({ ...base, id: page, title: base.path, item: tab, kind: '项目' }, false);
+        const sections = sourceSections(tab);
+        for (const section of sections) {
+          const sid = section.id;
+          const secPath = base.path + ' · ' + section.label;
+          const prefix = cid + '::' + tid + '::' + sid + '::';
+          const isPillar = Boolean(section.pillars?.length);
+          const list = (isPillar ? section.pillars : section.items) || [];
+          list.forEach((item, idx) => {
+            const editKey = prefix + (isPillar ? 'pillar:' : 'item:') + idx;
+            const id = page + '/' + sid + '/' + seg(item.ref_id || item.id || item.num || item.title);
+            const kind = sid === 'outcomes' ? '成果' : sid === 'tradeoffs' ? '取舍' : isPillar ? '主要工作' : '业务条目';
+            register({ ...base, id, editKey, kind, item, title:item.title, path:secPath });
+            (item.children || []).forEach((child, j) => {
+              register({ ...base, id:id + '/child/' + seg(child.ref_id || child.id || child.num || child.title),
+                editKey:editKey + ':child:' + j, title:child.title, path:secPath + ' · ' + item.title,
+                kind:'具体措施', item:child });
+            });
+          });
+        }
+      }
+    }
+    for (const group of payload.faq?.groups || []) {
+      for (const topic of group.items) {
+        const base = 'faq/' + group.id + '/' + topic.id;
+        const key = faqItemKey(group,topic);
+        const groupName = group.short || group.title;
+        const topicName = topic.short || topic.title;
+        if (topic.review_card) {
+          for (const tab of reviewPages(topic,payload.cards)) {
+            const id = base + '/tab/' + (tab.id || 'root');
+            const node = {id, page:id, group, topic, item:{}, reviewTab:tab.id, sourcePage:tab.sourcePage, kind:'整卡',
+              title:tab.family ? tab.short+' · '+tab.source.short : tab.short || tab.title, path:groupName+' · '+topicName};
+            register(node,false);
+            append(whole,tab.sourcePage,node);
+          }
+        }
+        const children = topic.children?.length ? topic.children : [topic];
+        for (const item of children) {
+          const isTopic = item !== topic;
+          const id = base + (isTopic ? '/' + item.id : '');
+          register({id, page:id, group,topic,item,kind:isTopic?'专题':'问答',
+            path:groupName + (isTopic && topicName !== groupName ? ' · ' + topicName : ''),
+            title:item.title, editKey:key + (isTopic ? ':c:' + item.id : '')});
+        }
+      }
+    }
+    const edges = [], unique = new Set();
+    function add(target,source,part,personalOnly,slot) {
+      if (typeof source!=='string' || typeof target!=='string' || !source || !target || target===source) return;
+      const sig = JSON.stringify([target,source,part,slot?.heading || slot?.reviewPart || '']);
+      if (unique.has(sig)) return;
+      unique.add(sig);
+      const edge = {target,source,part,personal:personalOnly,slot};
+      edges.push(edge);
+      append(outgoing,target,edge);
+      if (!nodes.has(target) || !nodes.has(source)) errors.push(target+' ← '+source);
+      else append(incoming,source,edge);
+    }
+    for (const slot of bindings) {
+      for (const source of slot.sources || []) add(slot.target,source,slot.part || 'cue',false,slot);
+    }
+    for (const n of nodes.values()) {
+      for (const ref of Array.isArray(n.item.references) ? n.item.references : []) {
+        if (typeof ref === 'string') add(n.id,ref,'full',false);
+        else if (ref) add(n.id,ref.source,ref.part || 'full',false,
+          ref.anchor || ref.label ? {anchor:ref.anchor,label:ref.label,sources:[ref.source]} : null);
+      }
+    }
+    for (const ref of personal) add(ref.target,ref.source,ref.part,true);
+    return { nodes, byItem, byEdit, incoming, outgoing, edges, whole, errors,
+      catalog:catalog.filter(x=>nodes.has(x.id)) };
+  }
+
+  const refStorageKey = workspacePrefix+'references.v1';
+  let refIndex, refPanel = null;
+  const refText = html => {
+    const template = document.createElement('template');
+    template.innerHTML = html || '';
+    return template.content.textContent.trim().replace(/\s+/g,' ');
+  };
+  function personalRefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(refStorageKey) || '[]');
+      return Array.isArray(saved) ? saved.filter(r => r && typeof r.source==='string' && typeof r.target==='string'
+        && ['cue','full'].includes(r.part)) : [];
+    } catch { return []; }
+  }
+  // Keep the question's wording. Only replace complete, matching sets of figures.
+  function citedIntro(intro, source) {
+
+    const range = /\d+(?:\.\d+)?\s*[%％]?\s*[-–—~～至]\s*\d+(?:\.\d+)?\s*[%％]/g;
+    const values = source?.cue?.match(range);
+    if (!values || values.length !== intro.match(range)?.length) return intro;
+    let index = 0;
+    return intro.replace(range, () => values[index++]);
+  }
+
+  function reviewTable(item) {
+    const box = document.createElement('div');
+    box.innerHTML = item.body_html;
+    const markers = box.querySelectorAll('p[data-review-table]');
+    if (markers.length !== 1) return;
+    const marker = markers[0];
+    const ref = item.references?.[marker.dataset.reviewTable];
+    if (ref?.part !== 'full' ||
+        marker.querySelector('a[data-ref-go]')?.dataset.refGo !== ref.source) return;
+    const source = refIndex.nodes.get(ref.source);
+    const table = source?.item?.table_html;
+    if (table) marker.insertAdjacentHTML('beforebegin', table);
+    return {source:ref.source, html:box.innerHTML};
+  }
+  function introContent(node, text) {
+    if (!node?.introSource) return document.createTextNode(text);
+    const link = document.createElement('a');
+    link.className = 'wb-inline';
+    link.href = referenceHref(node.introSource);
+    link.dataset.refGo = node.introSource.id;
+    link.textContent = node.cue;
+    const suffix = (refIndex.outgoing.get(node.id) || []).find(edge=>edge.slot?.introSuffix);
+    const second = suffix && refIndex.nodes.get(suffix.source);
+    if (second && node.cue.endsWith(suffix.slot.introSuffix)) {
+      const pair=document.createElement('span');
+      const rest=link.cloneNode(false);
+      rest.href=referenceHref(second);
+      rest.dataset.refGo=second.id;
+      rest.title=second.title;
+      rest.textContent=suffix.slot.introSuffix;
+      link.textContent=node.cue.slice(0,-rest.textContent.length);
+      pair.append(link,rest);
+      return pair;
+    }
+    return link;
+  }
+  // Select a published numbered point after its table and live sources have
+  // resolved. The original answer and its editing fields stay intact.
+  function citedPoint(html,number) {
+    const block=document.createElement('div');
+    block.innerHTML=html;
+    const part=document.createElement('div');
+    let selected=false;
+    for (const row of [...block.children]) {
+      const heading=row.matches('p') && row.firstElementChild?.matches('strong:only-child') &&
+        row.textContent.trim().match(/^(\d{2})\s+/);
+      if (heading) selected=heading[1]===number;
+      else if (selected) part.append(row);
+    }
+    if (!part.childElementCount) return {cue:'',html:refMissing()};
+    const first=part.firstElementChild;
+    const cue=first.matches('p') && !first.childElementCount ? first.textContent.trim() : '';
+    if (cue && part.childElementCount>1) first.remove();
+    else return {cue:'',html:part.innerHTML};
+    return {cue,html:part.innerHTML};
+  }
+
+  function buildReferences() {
+    refIndex = makeReferenceIndex(state.data,studyLinks.inlineReferences,personalRefs());
+    for (const n of refIndex.catalog) {
+      if (n.item.review_part) {
+        const source = reviewPartSource(n, 'main');
+        if (source) n.readingItem = combinedReviewAnswer(n.item, source);
+      } else if (n.group && Number.isInteger(n.item.review_answer_ref)) {
+        // Read a single published answer, never another redirect or the editor's fallback.
+        const ref = n.item.references?.[n.item.review_answer_ref];
+        const source = refIndex.nodes.get(ref?.source);
+        if (ref?.part === 'full' && source?.group && !source.hint && source.item.body_html
+          && source.item.review_answer_ref == null && !source.item.review_part && !source.item.review_source_only) {
+          n.answerSource = source;
+          n.readingItem = { ...n.item, cue:source.item.cue, hints:source.item.hints, jump_tabs:[] };
+        }
+      }
+      const item = n.readingItem || n.item;
+      n.cue = (item.cue || item.goal || '').replaceAll('**','');
+    }
+    for (const n of refIndex.catalog) {
+      const plan = n.item.review_points;
+      if (Number.isInteger(plan?.intro_ref)) {
+        const ref = n.item.references?.[plan.intro_ref];
+        n.introSource = refIndex.nodes.get(ref?.source);
+        n.cue = citedIntro(plan.intro, n.introSource);
+      }
+      if (n.item.body_html?.includes('data-review-table')) n.table = reviewTable(n.item);
+    }
+    // Resolve the original's inline sources and data table after all nodes
+    // have been prepared. Order of interview groups must not affect reuse.
+    for (const n of refIndex.catalog) {
+      const source=n.answerSource;
+      if (source) {
+        const full=applyReferenceSlots(source.item.body_html,source,true);
+        const excerpt=n.item.review_excerpt && citedPoint(full,n.item.review_point);
+        n.cue=n.readingItem.cue=excerpt ? excerpt.cue : source.cue;
+        n.introSource=excerpt ? null : source.introSource;
+        n.readingItem.body_html=(excerpt ? excerpt.html : full+reviewProjectLinks(source.item.jump_tabs))+
+          reviewProjectLinks(n.item.jump_tabs);
+      }
+      const html = applyReferenceSlots((n.readingItem || n.item).body_html,n,true);
+      // A link label may mention a result obtained in another project. Keep
+      // the link in the reader but do not index that result as this answer's.
+      let body=html || '';
+      if (body.includes('question-evidence')) {
+        const readable=document.createElement('template');
+        readable.innerHTML=body;
+        readable.content.querySelectorAll('.question-evidence').forEach(el=>el.remove());
+        body=readable.innerHTML;
+      }
+      const text = refText(body.replace(/<\/(?:li|p|th|td|h[1-6])>/gi,'$& '));
+      n.published = text;
+      n.preview = n.cue || text.slice(0,100);
+      n.search = [n.path,n.title,n.kind,n.hint,n.cue,text].join(' ').toLowerCase();
+    }
+    desk.index=null;
+    if (!isMob()) buildDeskSearch();
+  }
+
+  function refPage() {
+    if (caseProjectOpen()) {
+      const {id,tab}=book.project;
+      const tid=tab || state.cardMap.get(id)?.tabs?.[0]?.id || 'root';
+      return refIndex.nodes.get('card/'+id+'/'+tid);
+    }
+    if (state.view==='card') {
+      const card=state.cardMap.get(state.activeCardId);
+      if(!card) return null;
+      const tid=card?.tabs?.length ? (state.activeTabByCard[card.card_id] || card.tabs[0].id) : 'root';
+      return refIndex.nodes.get('card/'+card.card_id+'/'+tid);
+    }
+    if (state.view!=='faq' || state.faqReader?.outline) return null;
+    if (appEl.querySelector('[data-project-reader]')) {
+      const g=state.data.faq.groups.find(x=>x.id===state.activeFaqGroup);
+      const item=interviewItemFor(g,state.faqReader || {});
+      const tab=appEl.querySelector('[data-review-subtab][aria-current="location"]')?.dataset.reviewSubtab
+        || appEl.querySelector('[data-project-reader]').dataset.projectReader;
+      return refIndex.nodes.get('faq/'+g.id+'/'+item.id+'/tab/'+tab);
+    }
+    return refIndex.byEdit.get(state.faqReader?.key);
+  }
+
+  const refIcon = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 1 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 1 0 7 7l1.7-1.7"/></svg>';
+  function refOrigin(n) {
+    return '<button type="button" class="wb-origin" data-ref-go="'+esc(n.id)+'" '+citationDescriptionAttr()+'="'+esc(n.path+' · '+n.title)+'">'+
+      refIcon+esc(n.path)+' ↗</button>';
+  }
+  function refMissing() {
+    return '<span class="wb-missing">原文已移动或不可用，请核对引用</span>';
+  }
+  function reviewPartSource(node, part) {
+    const edge = refIndex.outgoing.get(node?.id)?.find(e => e.slot?.reviewPart === part);
+    const source = edge && refIndex.nodes.get(edge.source);
+    return source?.item.body_html ? source : null;
+  }
+  // Keep linked projects inside the expanded answer, away from the question title.
+  function reviewProjectLinks(jumps) {
+    if (!jumps?.length) return '';
+    const links = jumps.map(j => {
+      if (j.source) return sourceLink(j.source,j.short || j.label);
+      const href = '#'+encodeURIComponent(j.card_id)+(j.tab_id ? '/tab/'+encodeURIComponent(j.tab_id) : '');
+      return '<a class="wb-inline" href="'+esc(href)+'">'+esc(j.short || j.label || j.card_id)+'</a>';
+    });
+    return '<p>'+links.join('　·　')+'</p>';
+  }
+  // Keep the editor's own answer untouched. The reader uses the live primary
+  // answer, its hints, other reading links and the separately marked follow-up.
+  function combinedReviewAnswer(question, source) {
+    const box = document.createElement('div');
+    box.innerHTML = question.body_html;
+    const more = [...box.querySelectorAll(':scope > [data-review-part="more"]')];
+    more.forEach(row => row.remove());
+    const links = [...box.querySelectorAll('a.wb-inline')]
+      .filter(a => a.getAttribute('href') !== referenceHref(source) && a.dataset.refGo !== source.id);
+    const related = links.length ? '<p>'+links.map(a => a.outerHTML).join('　·　')+'</p>' : '';
+    return { ...question, cue:source.item.cue, hints:source.item.hints, jump_tabs:source.item.jump_tabs,
+      body_html:source.item.body_html + related + more.map(row => row.outerHTML).join('') };
+  }
+  // Named slots allow legacy answers to retain their wording around referenced
+  // results. No edits, HTML or alternate numbers are persisted into the source.
+  function applyReferenceSlots(html, node, published = false) {
+    if (!node || !html || (state.editMode && !published)) return html;
+    if (node.table && html === node.item.body_html) html = node.table.html;
+    const slots=new Set((refIndex.outgoing.get(node.id)||[]).map(r=>r.slot).filter(Boolean));
+    if (!slots.size) return html;
+    const box=document.createElement('div');
+    box.innerHTML=html;
+    for (const slot of slots) {
+      if (slot.anchor || slot.label) {
+        const source=slot.sources[0];
+        const existing=box.querySelector('[data-ref-go="'+CSS.escape(source)+'"]');
+        if (existing) continue;
+        let link=sourceLink(source,slot.anchor || slot.label);
+        if (slot.sourcePart) {
+          // Link to just the published half of a split answer. Its other
+          // half may have a different question, project stage and purpose.
+          const original=refIndex.nodes.get(source);
+          if (isMob()) continue;
+          if (!original) { box.insertAdjacentHTML('beforeend',refMissing()); continue; }
+          const q=original.item;
+          const more=slot.sourcePart==='more';
+          const href=questionUrl(original.group,original.topic,{
+            tab:{id:more ? q.review_part.tab || q.review_tab : q.review_tab},
+            question:{id:q.id+(more ? '-more':'')}
+          });
+          const title=more ? q.review_part.title : q.review_title || q.title;
+          link='<a class="wb-inline study-source detail-hint" href="'+esc(href)+'" aria-label="'+
+            esc(slot.anchor+'，'+title)+'">'+esc(slot.anchor)+'<span class="hint-q" aria-hidden="true">?</span></a>';
+        }
+        if (!link) { box.insertAdjacentHTML('beforeend',refMissing()); continue; }
+        if (slot.anchor) {
+          const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT);
+          let text;
+          while ((text=walker.nextNode())) {
+            if (text.data.includes(slot.anchor) && !text.parentElement.closest('a,button,script,style')) break;
+          }
+          if (!text) { box.insertAdjacentHTML('beforeend',refMissing()); continue; }
+          const match=text.splitText(text.data.indexOf(slot.anchor));
+          match.splitText(slot.anchor.length);
+          const temp=document.createElement('template');
+          temp.innerHTML=link;
+          match.replaceWith(temp.content);
+        } else {
+          let row=box.querySelector(':scope > .question-evidence');
+          if (!row) {
+            row=document.createElement('div');
+            row.className='question-evidence';
+            box.append(row);
+          }
+          row.insertAdjacentHTML('beforeend',link);
+        }
+        continue;
+      }
+      // The main answer is already inline. Keep a link to the second answer.
+      if (slot.reviewPart === 'main' || slot.introSuffix) continue;
+      if (slot.reviewPart === 'more') {
+        const source=refIndex.nodes.get(slot.sources[0]);
+        const rows=[...box.children].filter(row=>row.dataset.reviewPart===slot.reviewPart);
+        if (!source?.item.body_html || !rows.length) continue;
+        const link=document.createElement('a');
+        link.className='wb-inline';
+        link.href=referenceHref(source);
+        link.textContent=source.title;
+        rows[0].replaceChildren(link);
+        rows.slice(1).forEach(row=>row.remove());
+        continue;
+      }
+      // A later stage may still be a proposal. Keep the approved example
+      // verbatim and let its published source specify the delivery status.
+      if (slot.contextAfter) {
+        const matches=[...box.querySelectorAll('li > strong:first-child')].filter(h=>h.textContent.trim()===slot.contextAfter);
+        const source=refIndex.nodes.get(slot.sources[0]);
+        if (matches.length!==1 || !source?.cue) { box.insertAdjacentHTML('beforeend',refMissing()); continue; }
+        const row=matches[0].parentElement;
+        row.insertAdjacentHTML('beforeend','<span class="source-status">实施阶段　'+sourceLink(source.id,source.cue)+'</span>');
+        continue;
+      }
+      const headings=[...box.querySelectorAll('li > strong:first-child')].filter(h=>h.textContent.trim()===slot.heading);
+      if (headings.length!==1) {
+        box.insertAdjacentHTML('beforeend',refMissing());
+        continue;
+      }
+      const label=headings[0], row=label.parentNode;
+      const original=row.textContent.slice(label.textContent.length).trim();
+      const tail=slot.keepTail ? original.split('。').slice(1).join('。') : '';
+      const lead=slot.keepLeadThrough && original.includes(slot.keepLeadThrough)
+        ? original.split(slot.keepLeadThrough)[0]+slot.keepLeadThrough : '';
+      const next=slot.keepNextLeadAfter && original.split(slot.keepNextLeadAfter)[1];
+      if (slot.startAt) {
+        const start=[...row.childNodes].find(n=>n.nodeType===3 && n.data.includes(slot.startAt));
+        if (!start) { row.insertAdjacentHTML('beforeend',refMissing()); continue; }
+        start.data=start.data.split(slot.startAt)[0]+'。';
+        while(start.nextSibling) start.nextSibling.remove();
+        row.append(document.createElement('br'));
+      } else {
+        while(label.nextSibling) label.nextSibling.remove();
+        row.append('　'+lead);
+      }
+      slot.sources.forEach((id,index)=>{
+        const src=refIndex.nodes.get(id);
+        if(index) {
+          if (!row.textContent.endsWith('。')) row.append('。');
+          row.append(document.createElement('br'));
+          if(index===1 && next?.includes('，')) row.append(next.split('，')[0]+'，');
+        }
+        if(!src?.cue){ row.insertAdjacentHTML('beforeend',refMissing()); return; }
+        const b=document.createElement('a');
+        b.href=referenceHref(src);
+        b.className='wb-inline';
+        b.dataset.refGo=id;
+        b.setAttribute(citationDescriptionAttr(),'查看原文 · '+src.path+' · '+src.title);
+        b.textContent=(slot.includeTitle?.includes(index)?src.title+'。':'')+src.cue;
+        row.append(b);
+      });
+      if (!row.textContent.endsWith('。')) row.append('。');
+      if(tail) row.append(tail);
+    }
+    return box.innerHTML;
+  }
+
+  function copyCitationText(html, owner, inReader = true) {
+    const copied=document.createElement('div');
+    copied.innerHTML=applyReferenceSlots(html||'',owner,true);
+    copied.querySelectorAll('[data-hint]').forEach(word=>{
+      const h=refIndex.byItem.get((owner?.readingItem || owner?.item)?.hints?.[word.dataset.hint]);
+      if(!h) return;
+      const q=document.createElement('button');
+      q.type='button'; q.className='wb-inline';
+      q.dataset.refGo=h.id;
+      q.textContent = word.textContent + (inReader || /[?？]$/.test(word.textContent.trim()) ? '' : ' ?');
+      q.setAttribute(citationDescriptionAttr(),h.title);
+      word.replaceWith(q);
+    });
+    // Never duplicate editor controls or DOM ids. Let nested source links
+    // open within this reader, without wiring unrelated application actions.
+    const allowed = inReader ? ':not([data-topic-group][data-answer-key])' : '';
+    copied.querySelectorAll('button:not([data-ref-go])'+allowed+', [data-open-doc], [data-open-visual], script, style, iframe, form').forEach(el=>el.remove());
+    copied.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    return copied.innerHTML;
+  }
+
+  function referenceMarkup(n,part) {
+    if (!n) return refMissing();
+    const title='<strong class="wb-ref-title">'+esc(n.title)+'</strong>';
+    const intro = n.answerSource ? formatFaqIntroHtml(n.readingItem.cue) : esc(n.cue);
+    const cue=n.cue ? '<div class="wb-ref-cue">'+intro+'</div>' : '';
+    if (part==='cue' && n.cue) return title+cue;
+    // Render one source level only. An embedded answer never recursively
+    // transcludes its own references or creates a second editable source.
+    const children=(n.item.children || []).map(x=>{
+      const entry=refIndex.byItem.get(x);
+      return '<div class="wb-ref-child"><strong>'+esc(x.title)+'</strong>'+copyCitationText(x.body_html,entry,false)+'</div>';
+    }).join('');
+    const full=copyCitationText((n.readingItem || n.item).body_html,n,false)+children;
+    if (!full) return title+cue;
+    return '<details class="wb-ref-full"><summary>'+title+cue+'</summary><div class="wb-ref-text">'+full+'</div></details>';
+  }
+
+  // Resolve only reading links, not directory entries, explicit navigation,
+  // same-page jumps or external URLs. No page load is needed for a preview.
+  function citationTarget(link) {
+    if (!link || !refIndex || (state.editMode && !citationReader) || link.classList.contains('wb-local')) return null;
+    const { refGo, answerKey, jumpCard, jumpTab } = link.dataset;
+    if (refGo) return refIndex.nodes.get(refGo);
+    if (answerKey) return refIndex.byEdit.get(answerKey);
+    const hash = currentReviewAddress(link.getAttribute('href'));
+    if (!jumpCard && !hash?.startsWith('#')) return null;
+    const [base, search] = (hash || '').slice(1).split('?');
+    const params = new URLSearchParams(search);
+    if (params.has('questions') || params.has('uses')) return null;
+    const ref = params.get('ref');
+    if (base.startsWith('faq/group/')) {
+      const [, , group, , topic, kind, key] = base.split('/');
+      const id = 'faq/' + group + '/' + topic;
+      const ask = params.get('ask');
+      if (ask) {
+        const chapter = state.data.faq.groups.find(g => g.id === group)?.items.find(i => i.id === topic);
+        if (!chapter?.review_card) return null;
+        const tab = resolveQuestionTab(chapter, key, ask);
+        const hit = sectionQuestions(chapter, reviewPages(chapter, state.data.cards))
+          .find(e => e.question.id === ask && (!tab || tab === e.tab.id));
+        if (!hit) return null;
+        if (hit.answerSource) return hit.answerSource;
+        const original = refIndex.byItem.get(hit.question);
+        if (original) return {...original, href:questionUrl({id:group}, chapter, hit)};
+        return {id:hash, href:questionUrl({id:group},chapter,hit), item:hit.question, title:hit.question.title,
+          cue:hit.question.cue, path:[chapter.short,hit.tab.short,hit.label].filter(Boolean).join(' · ')};
+      }
+      if (kind && kind !== 'question') return null;
+      const page = id + (kind ? '/' + key : '');
+      return refIndex.nodes.get(page + (ref ? '/' + ref : ''));
+    }
+    const [cid, tab] = base.split('/tab/');
+    const target=resolveCardTarget(jumpCard || cid,jumpTab || tab || '');
+    const card = state.cardMap.get(target.cardId);
+    if (!card) return null;
+    const tid = target.tabId || card.tabs?.[0]?.id || 'root';
+    const page='card/'+card.card_id+'/'+tid;
+    const related=refIndex.nodes.get(link.dataset.relatedSource);
+    if (jumpCard && related?.page===page) return related;
+    return refIndex.nodes.get(page+(ref ? '/'+ref : ''));
+  }
+
+  const citationSelector = 'a.wb-inline,button.wb-inline[data-ref-go],.wb-quote .wb-origin,' +
+    'button.detail-link[data-topic-group][data-answer-key],button.leaf-side-jump[data-from-leaf]';
+  const readingScope = '.leaf-body,.leaf-open-body,.leaf-row,.leaf-open-head,.wb-quote,.faq-related';
+  function citationLink(el) {
+    const link = el.closest?.(citationSelector);
+    if (!link || isMob()) return null;
+    if (link.classList.contains('study-source')) return link;
+    if (link.closest('.interview-home,.draft-editor,.wb-local')) return null;
+    if (dBody.contains(link)) return citationReader ? link : null;
+    if (hpBody.contains(link)) return link;
+    if (!appEl.contains(link) || !link.closest(readingScope)) return null;
+    if (link.dataset.jumpCard && !link.closest('.leaf, .faq-topic-heading, header, .extra-projects')) return null;
+    return link;
+  }
+
+  function citationArticle(node) {
+    if (node.article) return node.article;
+    const article = document.createElement('article');
+    article.className = 'citation-article';
+    const source = node.readingItem || node.item;
+    if (source.review_source_only) {
+      for (const target of originalAnswerSources(source)) {
+        const title = document.createElement('h3');
+        title.textContent = target.title;
+        article.append(title, citationArticle(target));
+      }
+      if (!article.childElementCount) article.innerHTML = refMissing();
+      appendReviewRelated(article, source);
+      return article;
+    }
+    if (node.cid && node.page === node.id) {
+      const card=state.cardMap.get(node.cid);
+      const roles = source.role_points?.length ? source.role_points : card?.role_points;
+      const lead = source.lead || card?.lead;
+      if (lead) article.insertAdjacentHTML('beforeend','<p>'+formatFaqIntroHtml(lead)+'</p>');
+      if (roles?.length || card?.period) {
+        const info=document.createElement('details');
+        info.innerHTML='<summary>时间与本人职责</summary><p>'+esc(source.period || card.period)+'</p>'+
+          (roles || []).map(entry=>'<p><strong>'+esc(entry.label)+'</strong>　'+copyCitationText(entry.text)+'</p>').join('');
+        article.append(info);
+      }
+      const blocks = sourceSections(source);
+      for (const section of blocks) {
+        const items = section.pillars?.length ? section.pillars : section.items || [];
+        if (!items.length && !section.overview && !section.prose_html) continue;
+        const title = document.createElement('h3');
+        title.textContent = section.label;
+        article.append(title);
+        if (section.overview) {
+          const overview = document.createElement('p');
+          overview.textContent = refText(section.overview);
+          article.append(overview);
+        }
+        if (section.prose_html) article.insertAdjacentHTML('beforeend', copyCitationText(section.prose_html));
+        for (const item of items) {
+          const child = refIndex.byItem.get(item);
+          if (!child) continue;
+          const row = document.createElement('details');
+          row.innerHTML = '<summary>'+esc(child.title)+'</summary>'+citationArticle(child).innerHTML;
+          row.dataset.readingSource=child.id;
+          article.append(row);
+        }
+      }
+    } else {
+      const cue = node.cue || source.cue || source.goal;
+      if (cue) {
+        const lead = document.createElement('p');
+        lead.className = 'citation-lead';
+        if (node.answerSource) lead.innerHTML = formatFaqIntroHtml(source.cue);
+        else lead.append(introContent(node, cue.replaceAll('**','')));
+        article.append(lead);
+      }
+      article.insertAdjacentHTML('beforeend', copyCitationText(source.body_html, node));
+      for (const child of source.children || []) {
+        const heading = document.createElement('h3');
+        heading.textContent = child.title;
+        article.append(heading);
+        article.insertAdjacentHTML('beforeend', copyCitationText(child.body_html,refIndex.byItem.get(child)));
+      }
+      // Cited figures are read from their original rows, never pasted into a copy.
+      for (const edge of extraReferenceEdges(node.id)) {
+        const linked = refIndex.nodes.get(edge.source);
+        if (!linked) continue;
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'wb-inline';
+        link.dataset.refGo = linked.id;
+        link.textContent = linked.cue || linked.title;
+        article.append(link);
+      }
+    }
+    const boundary=lookupBoundary(node,article.textContent);
+    if (boundary) article.insertAdjacentHTML('beforeend','<div class="source-status">'+boundary+'</div>');
+    const more=studyLinks.also?.[node.id];
+    if (more?.length && !isMob()) {
+      const links=document.createElement('nav');
+      links.className='see-evidence';
+      links.setAttribute('aria-label','相关依据');
+      links.innerHTML=more.map(([key,label])=>sourceLink(key,label)).join('');
+      if (links.childElementCount) article.append(links);
+    }
+    if (!article.textContent.trim()) article.textContent = '此处仅有标题，可打开原文查看上下文。';
+    return article;
+  }
+
+  let citationReader = null;
+  function hideCitationPeek() {
+    hintPop.classList.remove('citation-peek');
+    hintPop.querySelector('.citation-pin')?.remove();
+    hintPop.style.removeProperty('--peek-space');
+  }
+
+  function showCitationPeek(link,node) {
+    if (!link.isConnected || state.hintPinned || !drawer.hidden || !sModal.hidden || state.editMode) return;
+    closeHintOverlay(false);
+    state.hintActiveTrigger = link;
+    link.setAttribute('aria-expanded','true');
+    link.classList.add('is-active');
+    hintPop.classList.add('citation-peek');
+    hpTitle.textContent = node.title;
+    hpBody.replaceChildren(citationArticle(node));
+    hpBody.scrollTop = 0;
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.className = 'citation-pin';
+    pin.textContent = '展开阅读';
+    pin.onclick = () => showCitationReader(link,node);
+    hpPinTag.before(pin);
+    const rect = link.getBoundingClientRect();
+    const available = Math.max(rect.top,window.innerHeight-rect.bottom);
+    hintPop.style.setProperty('--peek-space',Math.max(96,available-94)+'px');
+    hintPop.hidden = false;
+    positionHintPopover(link);
+  }
+
+  function showCitationReader(link, node) {
+    if (!citationReader) {
+      const fromPeek = hintPop.contains(link);
+      const trigger = (fromPeek ? state.hintActiveTrigger : link) || link;
+      const peek = hintPop.classList.contains('citation-peek') && !hintPop.hidden
+        && (fromPeek || state.hintActiveTrigger === link);
+      const offset = peek ? hpBody.scrollTop : 0;
+      closeAllOverlays();
+      showDrawerShell();
+      state.lastFocused = trigger;
+      citationReader = [];
+      drawer.classList.add('citation-drawer');
+      dBg.classList.add('citation-backdrop');
+      dFoot.hidden = dDocTabs.hidden = dToc.hidden = true;
+      dMeta.hidden = false;
+      if (fromPeek && peek) {
+        const parent = citationTarget(trigger);
+        if (parent) citationReader.push({node:parent,article:citationArticle(parent),top:offset});
+      }
+      if (peek && !fromPeek) {
+        citationReader.push({node,article:hpBody.firstElementChild || citationArticle(node),top:offset});
+        renderCitationReader();
+        return;
+      }
+    } else {
+      citationReader.at(-1).top = dBody.scrollTop;
+    }
+    const existing = citationReader.findIndex(e=>e.node.id===node.id);
+    if (existing >= 0) citationReader.length = existing+1;
+    else citationReader.push({node,article:citationArticle(node),top:0});
+    renderCitationReader();
+  }
+
+  function renderCitationReader() {
+    const entry=citationReader.at(-1);
+    const {node,article,top} = entry;
+    const label=node.group && sourceLabel(node.group.id);
+    const path=node.path && node.path!==node.title ? node.path : '';
+    dKicker.textContent=label ? evidencePath(node,path) : path || '工作总表 · 原文';
+    dTitle.textContent = node.title;
+    dMeta.replaceChildren();
+    if (citationReader.length > 1) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.textContent = '← 返回上一条';
+      back.onclick = () => {
+        citationReader.pop();
+        renderCitationReader();
+      };
+      dMeta.append(back);
+    }
+    const original = document.createElement('a');
+    original.href = node.href || referenceHref(node);
+    original.target = '_blank';
+    original.rel = 'noopener';
+    original.textContent = '在新标签打开原文 ↗';
+    dMeta.append(original);
+
+    if (!isMob() && node.cid && node.page===node.id) {
+      const input=document.createElement('input');
+      input.type='search';
+      input.className='citation-filter';
+      input.placeholder='筛选这页的标题和正文';
+      input.setAttribute('aria-label',input.placeholder);
+      const rows=[...article.querySelectorAll(':scope > details')];
+      const count=document.createElement('span');
+      count.setAttribute('aria-live','polite');
+      const initial=entry.openRows || rows.filter(row=>row.open);
+      entry.openRows=initial;
+      input.value=entry.filter || '';
+      input.oninput=()=>{
+        entry.filter=input.value;
+        const terms=input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        let hits=0;
+        for (const row of rows) {
+          row.hidden=terms.some(t=>!row.textContent.toLowerCase().includes(t));
+          row.open=terms.length ? !row.hidden : initial.includes(row);
+          if (!row.hidden) hits++;
+        }
+        for (const title of article.querySelectorAll(':scope > h3')) {
+          let next=title.nextElementSibling;
+          while (next && next.tagName!=='H3' && (next.tagName!=='DETAILS'||next.hidden)) next=next.nextElementSibling;
+          title.hidden=terms.length>0 && next?.tagName!=='DETAILS';
+        }
+        count.textContent=terms.length ? hits+' 项' : '';
+        dBody.scrollTop=0;
+      };
+      const box=document.createElement('div');
+      box.className='citation-filter-wrap';
+      if (input.value) input.oninput();
+      box.append(input,count);
+      dMeta.append(box);
+    }
+    dBody.replaceChildren(article);
+    dBody.scrollTop = top;
+    dBody.tabIndex = 0;
+    dBody.focus({preventScroll:true});
+  }
+
+  // Bind once at the shell: FAQ sections, inline hints and references are
+  // rebuilt as the user changes projects. Navigation and in-page jumps remain native.
+  // A drawer closing under a stationary cursor dispatches pointerover. Only
+  // real pointer movement should initiate a new reading session.
+  let hoveredCitation = null;
+  appShell.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || state.hintPinned || !drawer.hidden || isMob()) return;
+    const link = citationLink(e.target);
+    if (!link || link === hoveredCitation || hintPop.contains(link)) return;
+    const node = citationTarget(link);
+    if (!node) return;
+    hoveredCitation = link;
+    if (state.hintActiveTrigger && state.hintActiveTrigger !== link) closeHintOverlay(false);
+    clearHintTimers();
+    if (state.hintActiveTrigger !== link) {
+      state.hintShowTimer = setTimeout(()=>showCitationPeek(link,node),220);
+    }
+  }, {passive:true});
+  appShell.addEventListener('pointerout', e => {
+    const link = hoveredCitation;
+    if (!link || !link.contains(e.target) || link.contains(e.relatedTarget)) return;
+    hoveredCitation = null;
+    if (state.hintShowTimer) clearHintTimers();
+    if (state.hintActiveTrigger === link) scheduleHideHint(210);
+  });
+  appShell.addEventListener('click', e => {
+    if (e.button!==0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    const link = citationLink(e.target);
+    const node = citationTarget(link);
+    if (!node) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showCitationReader(link,node);
+  },true);
+
+  function refBlock(edge) {
+    const n=refIndex.nodes.get(edge.source);
+    return '<section class="wb-quote" data-ref-source="'+esc(edge.source)+'">'+
+      (n ? refOrigin(n) : '') + referenceMarkup(n,edge.part)+'</section>';
+  }
+  function extraReferenceEdges(id) {
+    const node = refIndex.nodes.get(id);
+    return (refIndex.outgoing.get(id) || []).filter(r => !r.slot &&
+      r.source !== node?.introSource?.id && r.source !== node?.answerSource?.id && r.source !== node?.table?.source);
+  }
+  function extraRefs(id) {
+    if(!id || state.editMode) return '';
+    return extraReferenceEdges(id).map(refBlock).join('');
+  }
+  function usesOf(node, exact=false) {
+    const edges=refIndex.edges.filter(e=>{
+      const from=refIndex.nodes.get(e.source);
+      if(!from || !refIndex.nodes.has(e.target)) return false;
+      return exact ? node.id===from.id : node.page===from.page;
+    });
+    return {edges, whole:refIndex.whole.get(node.page)||[]};
+  }
+  function updateRefButton() {
+    const btn=appEl.querySelector('[data-refs]');
+    if(!btn) return;
+    const page=refPage();
+    btn.hidden=!page;
+    if(!page) return;
+    const own=refIndex.edges.filter(r=>refIndex.nodes.get(r.target)?.page===page.id);
+    const used=usesOf(page);
+    const count=new Set(used.edges.map(r=>r.target)).size;
+    const action=own.length||page.reviewTab!==undefined?'引用来源':count?'被引用':'引用';
+    btn.innerHTML=refIcon+'<span>'+action+(own.length||count?' '+(own.length||count):'')+'</span>';
+    btn.title='管理引用 · 查看原文和使用位置';
+    btn.dataset.refs=own.length||page.reviewTab!==undefined?'current':count||used.whole.length?'back':'add';
+  }
+
+  function backButton(n) {
+    if(!n || state.editMode) return '';
+    const count=new Set((refIndex.incoming.get(n.id)||[]).map(e=>e.target)).size;
+    return count ? '<button type="button" class="wb-back" data-ref-back="'+esc(n.id)+
+      '" title="查看哪些地方引用了这段内容">被引用 '+count+'</button>' : '';
+  }
+
+  function mountReferences() {
+    if (state.editMode || state.view==='resume') return;
+
+    const page=refPage();
+    const tools=appEl.querySelector('header .top-actions');
+    if(!tools) return;
+    tools.insertAdjacentHTML('afterbegin','<button type="button" class="meta-action-btn wb-ref-button" data-refs>引用</button>');
+    updateRefButton();
+    if(page?.cid || page?.reviewTab!==undefined) {
+      const host=appEl.querySelector('.sec-block');
+      if(host && page) host.insertAdjacentHTML('beforebegin',extraRefs(page.id));
+    }
+    for (const el of appEl.querySelectorAll('.leaf[data-edit-key],.pillar[data-edit-key]')) {
+      const n=refIndex.byEdit.get(el.dataset.editKey);
+      const row=el.querySelector(':scope > .leaf-row,:scope > .leaf-open-head,:scope > .pillar-head');
+      row?.insertAdjacentHTML('beforeend',backButton(n));
+    }
+  }
+
+  function referenceHref(n) {
+    const route=n.cid ? n.cid+(n.tid==='root'?'':'/tab/'+n.tid)
+      : 'faq/group/'+n.group.id+'/item/'+n.topic.id+(n.reviewTab!==undefined
+        ? (n.reviewTab?'/tab/'+n.reviewTab:'') : n.topic.children?.length
+          ? '/question/'+(n.hint?refIndex.nodes.get(n.parent).item.id:n.item.id) : '');
+    const key=n.id.slice(n.page.length+1);
+    return '#'+route+(key?'?ref='+encodeURIComponent(key):'');
+  }
+
+  function revealLinkedReference() {
+    if (state.view === 'faq' && state.faqReader?.locate && !state.editMode) {
+      focusProjectQuestion(state.faqReader.locate);
+      return;
+    }
+    const query=location.hash.split('?')[1];
+    if(!query || state.editMode) return;
+    const params=new URLSearchParams(query);
+    if (state.view==='resume' && params.get('section')) {
+      const section=document.getElementById(params.get('section'));
+      if (appEl.contains(section)) section.scrollIntoView({block:'start'});
+      return;
+    }
+    if (params.has('questions')) {
+      appEl.querySelector('[data-review-outline].review-find')?.click();
+      return;
+    }
+    if (params.has('ask')) { focusProjectQuestion(params.get('ask')); return; }
+    const key=params.get('uses') || params.get('ref');
+    const page=refPage();
+    const node=key && page && refIndex.nodes.get(page.id+'/'+key);
+    if(node && node.page===page.id) revealReference(node,'',params.has('uses'));
+  }
+
+  // Project reviews reuse the original objects without their editing controls.
+  // Give each displayed source a stable address, separate from draft keys.
+  function reviewSourceAttr(item) {
+    const node = refIndex.byItem.get(item);
+    return node?.cid ? ' data-review-source="' + esc(node.id) + '"' : '';
+  }
+
+  function pointToReadingTarget(target, focusTarget = target) {
+    const top = target.getBoundingClientRect().top - mainWrap.getBoundingClientRect().top;
+    const destination=mainWrap.scrollTop+top-getStickyOffset()-8;
+    fitProjectJump(destination);
+    mainWrap.scrollTop=destination;
+    updateScrolledHeader();
+    target.classList.add('wb-ref-focus');
+    setTimeout(() => target.classList.remove('wb-ref-focus'), 2300);
+    focusTarget.focus({ preventScroll: true });
+  }
+
+  function bindReviewReferences(leaf) {
+    for (const link of leaf.querySelectorAll('.wb-inline[data-ref-go]')) {
+      const id = CSS.escape(link.dataset.refGo);
+      const local = appEl.querySelector('[data-review-source="' + id + '"]');
+      // The standalone question has only its own live excerpt. Explicit
+      // "查看原文" and "工作总表原卡" links still open the source card.
+      const target = local || leaf.querySelector('.wb-quote[data-ref-source="' + id + '"]');
+      if (!target || target.contains(link)) continue;
+      const section = local?.closest('[data-sec-label]')?.dataset.secLabel;
+      link.setAttribute(citationDescriptionAttr(),'在本页查看' + (section || '引用内容'));
+      link.classList.add('wb-local');
+      link.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeHintOverlay(false);
+        const pending = target.closest('.sec-pending-body');
+        const container = target.closest('.sec-block');
+        if (pending?.hidden) container.querySelector('[data-toggle-pending-sec]')?.click();
+        if (local?.classList.contains('leaf')) {
+          setAnswerOpen(local, true);
+          syncSectionToggleLabel(container);
+        }
+        appEl.querySelector('.review-return')?.remove();
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'review-return';
+        back.textContent = '↑ 返回追问';
+        back.onclick = () => {
+          back.remove();
+          setAnswerOpen(leaf, true);
+          pointToReadingTarget(leaf, link);
+        };
+        target.append(back);
+        pointToReadingTarget(target, back);
+      });
+    }
+  }
+
+  // Navigating an edge should reveal the exact entry, including the correct
+  // FAQ question, project tab, collapsed section and optional hint dialog.
+  function goToReference(id, origin='') {
+    const n=refIndex.nodes.get(id);
+    if(!n) return;
+    closeAllOverlays();
+    if(n.cid) {
+      selectCard(n.cid,{tabId:n.tid==='root'?'':n.tid,
+        fromFaqJump:state.view==='faq',fromCardJump:state.view==='card'});
+    } else if(n.reviewTab!==undefined) {
+      openInterviewItem(n.group.id,n.topic.id,n.reviewTab);
+    } else {
+      selectFaq({groupId:n.group.id,answerKey:n.editKey,fromCard:state.view==='card'});
+    }
+    if(n.id!==n.page) history.replaceState(null,'',referenceHref(n));
+    revealReference(n,origin);
+  }
+
+  function revealReference(n,origin,openBacklinks=false) {
+    requestAnimationFrame(()=>{
+      if(n.page!==refPage()?.id) return;
+      const key=n.editKey;
+      const block=key && appEl.querySelector('[data-edit-key="'+CSS.escape(key)+'"]');
+      const pending=block?.closest('.sec-pending-body');
+      if(pending?.hidden) pending.closest('section').querySelector('[data-toggle-pending-sec]')?.click();
+      if(block?.classList.contains('leaf') && n.cid && !n.hint && !block.classList.contains('is-open-static')){
+        setAnswerOpen(block,true);
+        syncSectionToggleLabel(block.closest('.sec-block'));
+      }
+      let anchor=block;
+      if(n.hint && block) {
+        if(n.cid && block.classList.contains('leaf') && !block.classList.contains('is-open-static')) setAnswerOpen(block,true);
+        const sel='[data-hint-key="'+CSS.escape(n.hint)+'"]';
+        anchor=block.querySelector('.review-point '+sel)||block.querySelector('.faq-example'+sel)||block.querySelector(sel)||block;
+      } else if(origin) {
+        const bounds=block||appEl;
+        anchor=bounds.querySelector('[data-ref-source="'+CSS.escape(origin)+'"], [data-ref-go="'+CSS.escape(origin)+'"]')||block;
+      }
+      if(!anchor) return;
+      for(let p=anchor.parentElement;p && p!==appEl;p=p.parentElement) {
+        if (p.tagName==='DETAILS') p.open=true;
+      }
+      const offset=anchor.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top;
+      mainWrap.scrollTop+=offset-Math.max(84,getStickyOffset()+16);
+      updateScrolledHeader();
+      anchor.classList.add('wb-ref-focus');
+      setTimeout(()=>anchor.classList.remove('wb-ref-focus'),2300);
+      if(openBacklinks) showReferences('back',n.id);
+      else if(n.hint && anchor!==block) showHintForTrigger(anchor,{pin:true});
+      else if(anchor.matches('button')) anchor.focus({preventScroll:true});
+    });
+  }
+
+  function displayRefList(edges,back) {
+    const groups=new Map();
+    for(const e of edges) {
+      const key=back?e.target:e.source;
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(e);
+    }
+    return [...groups].map(([key,group])=>{
+      const n=refIndex.nodes.get(key);
+      const first=group[0];
+      const action=back?'定位引用':'查看原文';
+      const info=back ? (refPanel.exactId ? '' : group.map(e=>refIndex.nodes.get(e.source)?.title).filter(Boolean).join('、')) : n?.preview;
+      const personal=first.personal && !back;
+      return '<div class="wb-item">'+
+        '<div class="wb-path">'+esc(n?.path || '来源不可用')+'</div>'+
+        '<div class="wb-name">'+esc(n?.title || '原文已移动或删除')+'</div>'+
+        (info?'<div class="wb-desc">'+(back?'引用了「'+esc(info)+'」':esc(info))+'</div>':'')+
+        '<div class="wb-ops">'+(n?'<button type="button" data-ref-go="'+esc(n.id)+'" data-ref-from="'+
+          esc(back?first.source:'')+'">'+action+' ↗</button>':'')+
+        (personal?'<button type="button" data-ref-remove="'+esc(key)+'">移除引用</button>':'')+
+        '<span>'+(first.personal?'本机':'共用')+(n?.hint?' · 问号详情':'')+'</span></div></div>';
+    }).join('');
+  }
+
+  function showReferences(mode='current',exactId='') {
+    const page=refPage();
+    if(!page || state.editMode) return;
+    const exact=exactId && refIndex.nodes.get(exactId);
+    const refTarget=exact||page;
+    const active=refIndex.edges.filter(r=>refIndex.nodes.get(r.target)?.page===page.id);
+    const used=usesOf(refTarget,!!exact);
+    const backCount=new Set(used.edges.map(e=>e.target)).size;
+    const panelAlreadyOpen=!!refPanel && !drawer.hidden;
+    if(!panelAlreadyOpen) {
+      closeAllOverlays();
+      showDrawerShell();
+    }
+    refPanel={mode,exactId,owner:page.id};
+    dKicker.textContent='内容引用';
+    dTitle.textContent=refTarget.title;
+    dFoot.hidden=!isMob();
+    dNext.hidden=dPrev.hidden=dCounter.hidden=true;
+    dDocTabs.hidden=dMeta.hidden=dToc.hidden=true;
+    drawer.classList.add('wb-ref-drawer');
+    dBody.scrollTop=0;
+    const tab=(id,label)=>'<button type="button" data-ref-tab="'+id+'" aria-pressed="'+(id===mode)+'">'+label+'</button>';
+    let out='<div class="wb-tabs">'+tab('current','直接引用 '+active.length)+tab('back','被引用 '+backCount)+tab('add','＋ 添加引用')+'</div>';
+    if(mode==='back'){
+      if(exact) out+='<button class="wb-quiet" type="button" data-ref-all>← 查看本页全部引用</button>';
+      out+=displayRefList(used.edges,true);
+      if(used.whole.length) out+='<div class="wb-subtitle">随原卡一同展示</div>'+used.whole.map(t=>
+        '<div class="wb-item"><button type="button" class="wb-jump" data-ref-go="'+esc(t.id)+'">'+esc(t.path)+' · '+esc(t.title)+' ↗</button></div>').join('');
+      if(!used.whole.length&&!backCount) out+='<p class="wb-note">还没有其他页面引用这里的内容。</p>';
+    } else if(mode==='current') {
+      out+=displayRefList(active,false);
+      if(page.reviewTab!==undefined){
+        const src=refIndex.nodes.get(page.sourcePage);
+        if(src) out+='<div class="wb-item">整页沿用 · '+refOrigin(src)+'</div>';
+      }
+      if(!active.length && page.reviewTab===undefined)out+='<p class="wb-note">本页暂无直接引用。关联项目提供背景材料，不计入引用次数。</p>';
+    } else {
+      out+='<div class="wb-add"><label for="wb-find">从工作总表和常见问题选取原文</label>'+
+        '<input id="wb-find" type="search" autocomplete="off" placeholder="搜项目、取舍、成果、问号…">'+
+        '<div class="wb-filter">'+['全部','主要工作','取舍','成果','问号','问答'].map(k=>'<button type="button" data-ref-kind="'+k+'" aria-pressed="'+(k==='全部')+'">'+k+'</button>').join('')+
+        '</div><p class="wb-note">加入本页，仅在当前浏览器保存引用关系。原文仍由来源页维护。</p></div>'+
+        '<div id="wb-results"></div>';
+    }
+    dBody.innerHTML='<div class="wb-panel">'+out+'<div role="status" id="wb-ref-status"></div></div>';
+    if(mode==='add'){
+      const query=dBody.querySelector('#wb-find');
+      query.oninput=()=>drawRefResults();
+      drawRefResults();
+      if(!isMob()) requestAnimationFrame(()=>query.focus({preventScroll:true}));
+    }
+  }
+
+  function drawRefResults(limit=32) {
+    const owner=refPanel?.owner;
+    const results=dBody.querySelector('#wb-results');
+    if(!owner||!results)return;
+    const terms=dBody.querySelector('#wb-find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const kind=dBody.querySelector('[data-ref-kind][aria-pressed=true]').dataset.refKind;
+    const used=new Set(refIndex.edges.filter(e=>refIndex.nodes.get(e.target)?.page===owner).map(e=>e.source));
+    const matches=refIndex.catalog.filter(n=>n.page!==owner && (kind==='全部'||n.kind===kind||
+      (kind==='主要工作' && n.kind==='具体措施')||(kind==='问答'&&n.kind==='专题')) && terms.every(q=>n.search.includes(q)));
+    const options=matches.slice(0,limit).map(n=>{
+      const control=used.has(n.id)?'<span>已引用</span>':
+        (n.cue?'<button type="button" data-ref-add="'+esc(n.id)+'" data-part="cue">只引简介</button>':'')+
+        '<button type="button" class="wb-primary" data-ref-add="'+esc(n.id)+'" data-part="full">引用本段</button>';
+      return '<section class="wb-item"><div class="wb-path">'+esc(n.path)+' · '+esc(n.kind)+'</div>'+
+        '<div class="wb-name">'+esc(n.title)+'</div><div class="wb-desc">'+esc(n.preview)+'</div>'+
+        '<div class="wb-ops">'+control+'<button type="button" data-ref-go="'+esc(n.id)+'">查看原文 ↗</button></div></section>';
+    });
+    results.innerHTML='<div class="wb-subtitle" role="status">'+(matches.length?'找到 '+matches.length+' 处':'没有匹配的内容')+'</div>'+
+      options.join('')+(limit<matches.length?'<button class="wb-quiet" type="button" data-ref-more="'+(limit+32)+'">显示更多</button>':'');
+  }
+
+  function updatePersonalRef(source,part) {
+    const target=refPanel?.owner;
+    if(!target || refPage()?.id!==target || state.activeEditKey) return;
+    const refs=personalRefs();
+    let next;
+    if(part){
+      const n=refIndex.nodes.get(source);
+      if(!n||target===n.page||refIndex.edges.some(e=>e.target===target && e.source===source))return;
+      next=refs.concat({target,source,part});
+    }else{
+      next=refs.filter(r=>r.target!==target||r.source!==source);
+    }
+    try {localStorage.setItem(refStorageKey,JSON.stringify(next));}
+    catch{
+      dBody.querySelector('#wb-ref-status').textContent='浏览器无法保存。请允许本站保存数据后重试。';
+      return;
+    }
+    const oldScroll=mainWrap.scrollTop;
+    closeDrawer(false);
+    buildReferences();
+    renderAll();
+    mainWrap.scrollTop=oldScroll;
+    updateScrolledHeader();
+    if(part){
+      const el=appEl.querySelector('[data-ref-source="'+CSS.escape(source)+'"]');
+      if(el) {
+        const targetTop=el.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top;
+        mainWrap.scrollTop+=targetTop-Math.max(90,getStickyOffset()+16);
+        el.classList.add('wb-ref-focus');
+        setTimeout(()=>el.classList.remove('wb-ref-focus'),2300);
+        el.querySelector('summary,button')?.focus({preventScroll:true});
+      }
+    }else{
+      showReferences('current');
+      dBody.querySelector('#wb-ref-status').textContent='已移除本机引用，原文保留。';
+    }
+  }
+
+  appShell.addEventListener('click', e=>{
+    const button=e.target.closest('button,a[data-ref-go]');
+    if(!button)return;
+    if(button.tagName==='A') {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+    }
+    const d=button.dataset;
+    if(d.refGo)goToReference(d.refGo,d.refFrom);
+    else if(d.refBack)showReferences('back',d.refBack);
+    else if(d.refs)showReferences(d.refs);
+    else if(d.refTab)showReferences(d.refTab, d.refTab==='back'?refPanel?.exactId:'');
+    else if(d.refAll!==undefined)showReferences('back');
+    else if(d.refKind) {
+      dBody.querySelectorAll('[data-ref-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+      drawRefResults();
+    }
+    else if(d.refMore) drawRefResults(Number(d.refMore));
+    else if(d.refAdd)updatePersonalRef(d.refAdd,d.part);
+    else if(d.refRemove)updatePersonalRef(d.refRemove);
+  });
+  window.addEventListener('storage',e=>{
+    if(!state.data || (e.key!==refStorageKey && e.key!==null)) return;
+    buildReferences();
+    if (!['card','faq'].includes(state.view)||state.editMode) return;
+    const panel=refPanel;
+    rerenderCardPreservingView(state.cardMap.get(state.activeCardId));
+    if(panel && panel.owner===refPage()?.id)showReferences(panel.mode,panel.exactId);
+  });
+
+  function renderOrganicLinks(item) {
+    const parts = [];
+    for (const d of (item.details || [])) {
+      parts.push(`<button type="button" class="detail-link" data-open-detail="${esc(d.id)}">详情：${esc(d.title)} ↗</button>`);
+    }
+    for (const v of (item.visuals || [])) {
+
+      parts.push(`<button type="button" class="detail-link" data-open-visual="${esc(v.id)}">${esc(v.kind)}：${esc(v.title)} ↗</button>`);
+    }
+    for (const doc of (item.attached_docs || [])) {
+      parts.push(`<button type="button" class="detail-link" data-open-doc="${esc(doc.id)}" data-doc-anchor="${esc(doc.anchor || '')}">底稿：${esc(doc.title)} ↗</button>`);
+    }
+    if (!parts.length) return '';
+    return `<div class="organic-details">${parts.join('')}</div>`;
+  }
+
+  function renderGallery(item) {
+    if (!item.images || !item.images.length) return '';
+    return `<div class="img-gallery">${item.images.map(img => `
+      <button type="button" class="img-thumb-btn" data-zoom-src="${esc(img.src)}" data-zoom-cap="${esc(img.caption)}">
+        <img src="${esc(img.src)}" alt="${esc(img.alt)}" loading="lazy">
+        <div class="img-thumb-cap">${esc(img.caption)}</div>
+      </button>
+    `).join('')}</div>`;
+  }
+
+  function inferShortJumpCode(j) {
+    if (j.short) return String(j.short);
+    if (j.tab_id && /^\d+$/.test(String(j.tab_id))) {
+      const s = String(j.tab_id);
+      return s.length === 2 ? `${s[0]}.${s[1]}` : s;
+    }
+    const m = String(j.label || '').match(/(\d\.\d|\d{2})/);
+    return m ? m[1] : '详情';
+  }
+
+  function renderLeafJumps(item, showName = false) {
+    if (!item.jump_tabs || !item.jump_tabs.length) return '';
+    const btns = item.jump_tabs.map(j => {
+      const code = inferShortJumpCode(j);
+      const sourceTab=!isMob() && showName && j.tab_id && j.label?.startsWith('跳转到 ') &&
+        state.cardMap.get(j.card_id)?.tabs?.find(tab=>tab.id===j.tab_id);
+      const tip = sourceTab ? '跳转到 '+(j.label.split(' · ')[0].slice(4))+' · '+
+        (sourceTab.short || sourceTab.title) : j.label || `跳转到 ${j.card_id}`;
+      const detail = tip.split(' · ').slice(1).join(' · ');
+      const caption = showName && detail ? detail : code;
+      const source = j.source || studyLinks.related?.[detail];
+      const attrs = isMob() ? ` title="${esc(tip)}"` : source ? ` data-related-source="${esc(source)}"` : '';
+      return `<button type="button" class="leaf-side-jump" data-jump-card="${esc(j.card_id)}" data-jump-tab="${esc(j.tab_id || '')}" data-from-leaf="1"${attrs} aria-label="${esc(tip)}">${esc(caption)}<span class="lsj-arr" aria-hidden="true">↗</span></button>`;
+    }).join('');
+    return `<div class="leaf-side-jumps">${btns}</div>`;
+  }
+
+  function renderLead(rawLead, editCtx = null) {
+    const key = editCtx?.key || '';
+    const beforeText = htmlToPlainDraft(rawLead || '');
+    if (!beforeText && !(state.editMode && key && getDraftForKey(key))) return '';
+    let draft = null;
+    if (editCtx) {
+      state.editTargets.set(key, {
+        key,
+        cardId: editCtx.cardId,
+        cardTitle: editCtx.cardTitle,
+        tabId: editCtx.tabId,
+        tabLabel: editCtx.tabLabel,
+        sectionId: '_header',
+        sectionLabel: '总背景',
+        targetType: 'lead',
+        targetLabel: '总背景',
+        before: { lead: beforeText, lead_html: rawLead || '' },
+      });
+      if (state.editMode) draft = getDraftForKey(key);
+    }
+    if (state.editMode && key && state.activeEditKey === key) {
+      return `<div class="card-lead is-editing" data-edit-key="${esc(key)}">${renderInlineEditor(key)}</div>`;
+    }
+    const dispHtml = draft?.fields?.lead
+      ? plainDraftToHtml(draft.fields.lead.after)
+      : (rawLead && /<[a-z]/i.test(rawLead) ? rawLead : plainDraftToHtml(beforeText));
+    const badge = (state.editMode && draft) ? '<span class="draft-badge">草稿</span>' : '';
+    const editBtn = (state.editMode && key)
+      ? `<button type="button" class="inline-edit-trigger" data-start-edit="${esc(key)}">${draft ? '续改' : '改'}</button>`
+      : '';
+    const noteHtml = (state.editMode && draft?.note)
+      ? `<div class="draft-note-line">批注：${esc(draft.note)}</div>`
+      : '';
+    if (!state.editMode) {
+      return `<div class="card-lead">${dispHtml}</div>`;
+    }
+    return `<div class="card-lead is-edit-row${draft ? ' has-draft' : ''}" data-edit-key="${esc(key)}">
+      <div class="card-lead-body">${dispHtml}${badge}${noteHtml}</div>
+      ${editBtn}
+    </div>`;
+  }
+
+  function faqExtras(hints, scopeId, isChild, links) {
+    const buttons = Object.entries(hints).filter(([, h]) => h.body_html).map(([key, hint]) => {
+      const label = key.replace(/([一-龥])([a-zA-Z0-9])/g, '$1 $2').replace(/([a-zA-Z0-9])([一-龥])/g, '$1 $2');
+      return `<button type="button" class="hint-trigger faq-example" data-hint-scope="${esc(scopeId)}"
+        data-hint-key="${esc(key)}" aria-expanded="false" aria-label="${esc(hint.title || key)}">${esc(label)}</button>`;
+    }).join('');
+    if (!buttons && !links) return '';
+    return `<div class="faq-extras">${buttons ? `<span>${isChild ? '项目案例' : '相关追问'}</span>${buttons}` : ''}${links}</div>`;
+  }
+
+  function renderLeaf(item, stacked = false, num = '', editCtx = null, answerSource = null) {
+    const refNode = answerSource || refIndex.byEdit.get(editCtx?.key) || refIndex.byItem.get(item);
+    if (!state.editMode && (refNode?.answerSource || (editCtx && item.review_part))) {
+      item = refNode?.readingItem || item;
+    }
+    const organic = renderOrganicLinks(item);
+    const gallery = renderGallery(item);
+    const jumps = renderLeafJumps(item, editCtx?.cardId === 'faq');
+    const isOpenMode = item.mode === 'open';
+
+    let key = '';
+    let draft = null;
+    const beforeHints = {};
+    for (const [hk, hv] of Object.entries(item.hints || {})) {
+      if (hv && typeof hv === 'object') {
+        beforeHints[hk] = {
+          title: hv.title || hk,
+          body_text: htmlToPlainDraft(hv.body_html || ''),
+          body_html: hv.body_html || '',
+        };
+      }
+    }
+    if (editCtx) {
+      key = editCtx.key;
+      const beforeBodyText = htmlToPlainDraft(item.body_html || '');
+      state.editTargets.set(key, {
+        key,
+        cardId: editCtx.cardId,
+        cardTitle: editCtx.cardTitle,
+        tabId: editCtx.tabId,
+        tabLabel: editCtx.tabLabel,
+        sectionId: editCtx.sectionId,
+        sectionLabel: editCtx.sectionLabel,
+        targetType: editCtx.targetType || 'item',
+        targetLabel: num || item.num || item.title || '',
+        isOpenMode,
+        before: {
+          title: item.title || '',
+          cue: item.cue || '',
+          body_text: beforeBodyText,
+          body_html: item.body_html || '',
+          hints: beforeHints,
+        },
+      });
+      if (state.editMode) draft = getDraftForKey(key);
+    }
+
+    const faqIdAttr = item.id ? ` data-faq-id="${esc(item.id)}"` : '';
+    if (state.editMode && key && state.activeEditKey === key) {
+      return `<div class="leaf${stacked ? ' is-stacked' : ''}${isOpenMode ? ' is-open-static' : ''} is-editing"${faqIdAttr} data-edit-key="${esc(key)}">${renderInlineEditor(key)}</div>`;
+    }
+
+    const dispTitle = draft?.fields?.title?.after ?? (item.title || '');
+    const dispCue = !state.editMode && refNode?.introSource ? refNode.cue : draft?.fields?.cue?.after ?? (item.cue || '');
+    const rawBodyHtml = draft?.fields?.body_text
+      ? plainDraftToHtml(draft.fields.body_text.after)
+      : (item.body_html || '');
+
+    const effectiveHints = {};
+    for (const [hk, hv] of Object.entries(item.hints || {})) {
+      if (hv && typeof hv === 'object') {
+        const hintNode = refIndex.byItem.get(hv);
+        effectiveHints[hk] = { title: hv.title || hk,
+          body_html: applyReferenceSlots(hv.body_html || '', hintNode) + extraRefs(hintNode?.id) + backButton(hintNode) };
+      }
+    }
+    if (state.editMode && draft?.fields) {
+      for (const [fk, fv] of Object.entries(draft.fields)) {
+        const hm = fk.match(/^hint::(.+?)::(title|body_text)$/);
+        if (!hm) continue;
+        const hk = hm[1];
+        const cur = effectiveHints[hk] || { title: hk, body_html: '' };
+        if (hm[2] === 'title') cur.title = fv.after || hk;
+        else cur.body_html = plainDraftToHtml(fv.after || '');
+        effectiveHints[hk] = cur;
+      }
+    }
+    const scopeId = key || `leaf-${++state.hintSeq}`;
+    if (Object.keys(effectiveHints).length) {
+      state.hintRegistry.set(scopeId, effectiveHints);
+    }
+    const isFaqChild = editCtx?.targetType === 'faq_child';
+    const isFaq = isFaqChild || editCtx?.targetType === 'faq_item';
+    const extra = isFaq ? faqExtras(effectiveHints, scopeId, isFaqChild, organic) : '';
+    const dispBodyHtml = decorateBodyHints(applyReferenceSlots(rawBodyHtml, refNode), effectiveHints, scopeId, isFaq)
+      + extraRefs(refNode?.id);
+    const scopeAttr = (Object.keys(effectiveHints).length ? ` data-hint-scope="${esc(scopeId)}"` : '')
+      + (editCtx ? '' : reviewSourceAttr(item));
+    const draftBadge = (state.editMode && draft) ? '<span class="draft-badge">草稿</span>' : '';
+    const editBtn = (state.editMode && key)
+      ? `<button type="button" class="inline-edit-trigger" data-start-edit="${esc(key)}">${draft ? '续改' : '改'}</button>`
+      : '';
+    const noteHtml = (state.editMode && draft?.note)
+      ? `<div class="draft-note-line">批注：${esc(draft.note)}</div>`
+      : '';
+
+    if (isFaq) {
+      let dispNum = String(num ?? '');
+      let cleanTitle = String(dispTitle || '');
+      const leadNumMatch = cleanTitle.match(/^(\d+)[.、．]\s*(.+)$/);
+      if (isFaqChild && leadNumMatch) {
+        const parsedLead = Number(leadNumMatch[1]);
+        const parsedNum = dispNum !== '' ? Number(dispNum) : NaN;
+        if (!dispNum || (!Number.isNaN(parsedNum) && parsedNum === parsedLead)) {
+          dispNum = leadNumMatch[1];
+          cleanTitle = leadNumMatch[2];
+        }
+      }
+      const intro = isFaqChild ? formatFaqIntroHtml(dispCue) : esc(dispCue);
+      const question = esc(cleanTitle).replace(/（[^（）]*）$/, '<span class="faq-qualifier">$&</span>');
+      return `<div class="leaf is-stacked${isFaqChild ? ' is-faq-child' : ''}${draft ? ' has-draft' : ''}"${faqIdAttr} data-edit-key="${esc(key)}"${scopeAttr}>
+        <div class="leaf-row">
+          <div class="faq-question">
+            <span class="pillar-num">${esc(dispNum)}</span>
+            <div class="leaf-main">
+              <h3 class="leaf-name">${question}${draftBadge}</h3>
+              ${intro ? `<span class="leaf-cue">${intro}</span>` : ''}
+            </div>
+            <button type="button" class="faq-read" data-answer-key="${esc(key)}" aria-label="查看答法：${esc(cleanTitle)}" hidden>${ICO_TRI}</button>
+          </div>
+          ${editBtn}
+        </div>
+        ${noteHtml}
+        <div class="leaf-body" hidden>${dispBodyHtml}${gallery}</div>
+        ${extra}
+        ${jumps ? `<div class="faq-related">关联项目 ${jumps}</div>` : ''}
+      </div>`;
+    }
+
+    if (isOpenMode) {
+      return `<div class="leaf is-open-static${stacked ? ' is-stacked' : ''}${jumps ? ' has-side-jumps' : ''}${draft ? ' has-draft' : ''}"${key ? ` data-edit-key="${esc(key)}"` : ''}${scopeAttr}>
+        <div class="leaf-open-head">
+          ${jumps}
+          ${stacked && num ? `<span class="pillar-num">${esc(num)}</span>` : '<span class="leaf-open-dot" aria-hidden="true"></span>'}
+          <span class="leaf-open-title">${esc(dispTitle)}${draftBadge}</span>
+          ${editBtn}
+        </div>
+        ${noteHtml}
+        <div class="leaf-open-body">${dispBodyHtml}${gallery}${organic}</div>
+      </div>`;
+    }
+
+    if (stacked) {
+      return `<div class="leaf is-stacked${jumps ? ' has-side-jumps' : ''}${draft ? ' has-draft' : ''}"${faqIdAttr}${key ? ` data-edit-key="${esc(key)}"` : ''}${scopeAttr}>
+        <div class="leaf-row">
+          ${jumps}
+          <button type="button" class="leaf-btn" aria-expanded="false">
+            <span class="pillar-num">${esc(num)}</span>
+            <span class="leaf-tri">${ICO_TRI}</span>
+            <span class="leaf-main">
+              <span class="leaf-name">${esc(dispTitle)}${draftBadge}</span>
+              <span class="leaf-cue">${refNode?.answerSource || item.review_tab ? formatFaqIntroHtml(dispCue) : esc(dispCue)}</span>
+            </span>
+          </button>
+          ${editBtn}
+        </div>
+        ${noteHtml}
+        <div class="leaf-body" hidden>${dispBodyHtml}${gallery}${organic}</div>
+      </div>`;
+    }
+    return `<div class="leaf${jumps ? ' has-side-jumps' : ''}${draft ? ' has-draft' : ''}"${faqIdAttr}${key ? ` data-edit-key="${esc(key)}"` : ''}${scopeAttr}>
+      <div class="leaf-row">
+        ${jumps}
+        <button type="button" class="leaf-btn" aria-expanded="false">
+          <span class="leaf-tri">${ICO_TRI}</span>
+          <span class="leaf-name">${esc(dispTitle)}${draftBadge}</span>
+          <span class="leaf-cue">${esc(dispCue)}</span>
+        </button>
+        ${editBtn}
+      </div>
+      ${noteHtml}
+      <div class="leaf-body" hidden>${dispBodyHtml}${gallery}${organic}</div>
+    </div>`;
+  }
+
+  function renderOverview(text, editCtx = null) {
+    if (!text && !(state.editMode && editCtx && getDraftForKey(editCtx.key))) return '';
+    let key = '';
+    let draft = null;
+    if (editCtx) {
+      key = editCtx.key;
+      state.editTargets.set(key, {
+        key,
+        cardId: editCtx.cardId,
+        cardTitle: editCtx.cardTitle,
+        tabId: editCtx.tabId,
+        tabLabel: editCtx.tabLabel,
+        sectionId: editCtx.sectionId,
+        sectionLabel: editCtx.sectionLabel,
+        targetType: 'overview',
+        targetLabel: '总览',
+        before: { overview: String(text || '') },
+      });
+      if (state.editMode) draft = getDraftForKey(key);
+    }
+    if (state.editMode && key && state.activeEditKey === key) {
+      return `<div class="overview is-editing" data-edit-key="${esc(key)}">${renderInlineEditor(key)}</div>`;
+    }
+    const disp = draft?.fields?.overview?.after ?? text;
+    const lines = String(disp || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    const badge = (state.editMode && draft) ? '<span class="draft-badge">草稿</span>' : '';
+    const editBtn = (state.editMode && key)
+      ? `<button type="button" class="inline-edit-trigger" data-start-edit="${esc(key)}">${draft ? '续改' : '改'}</button>`
+      : '';
+    const noteHtml = (state.editMode && draft?.note)
+      ? `<div class="draft-note-line">批注：${esc(draft.note)}</div>`
+      : '';
+    if (!state.editMode) {
+      return `<div class="overview">${lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
+    }
+    return `<div class="overview is-edit-row${draft ? ' has-draft' : ''}" data-edit-key="${esc(key)}">
+      <div class="overview-content">${lines.map((l, i) => `<p>${esc(l)}${i === 0 ? badge : ''}</p>`).join('')}${noteHtml}</div>
+      ${editBtn}
+    </div>`;
+  }
+
+  function renderPillars(pillars, ctx = null, afterRow = null) {
+    return pillars.map((p, idx) => {
+      const num = p.num || String(idx + 1).padStart(2, '0');
+      const followups = afterRow ? afterRow(p) : '';
+      if (p.children && p.children.length) {
+        let pKey = '';
+        let pDraft = null;
+        if (ctx) {
+          pKey = `${ctx.cardId}::${ctx.tabId}::${ctx.sectionId}::pillar:${idx}`;
+          state.editTargets.set(pKey, {
+            key: pKey,
+            cardId: ctx.cardId,
+            cardTitle: ctx.cardTitle,
+            tabId: ctx.tabId,
+            tabLabel: ctx.tabLabel,
+            sectionId: ctx.sectionId,
+            sectionLabel: ctx.sectionLabel,
+            targetType: 'pillar',
+            targetLabel: `主干 ${num}`,
+            before: { title: p.title || '', goal: p.goal || '' },
+          });
+          if (state.editMode) pDraft = getDraftForKey(pKey);
+        }
+        const headHtml = (state.editMode && pKey && state.activeEditKey === pKey)
+          ? renderInlineEditor(pKey)
+          : (() => {
+              const dispTitle = pDraft?.fields?.title?.after ?? (p.title || '');
+              const dispGoal = pDraft?.fields?.goal?.after ?? (p.goal || '');
+              const badge = (state.editMode && pDraft) ? '<span class="draft-badge">草稿</span>' : '';
+              const editBtn = (state.editMode && pKey)
+                ? `<button type="button" class="inline-edit-trigger" data-start-edit="${esc(pKey)}">${pDraft ? '续改' : '改'}</button>`
+                : '';
+              const noteHtml = (state.editMode && pDraft?.note)
+                ? `<div class="draft-note-line is-pillar">批注：${esc(pDraft.note)}</div>`
+                : '';
+              return `<div class="pillar-head${pDraft ? ' has-draft' : ''}">
+                <span class="pillar-num">${esc(num)}</span>
+                <span class="pillar-title">${esc(dispTitle)}${badge}</span>
+                ${editBtn}
+              </div>
+              ${dispGoal ? `<p class="pillar-goal">${esc(dispGoal)}</p>` : ''}
+              ${noteHtml}`;
+            })();
+        const childrenHtml = p.children.map((ch, cIdx) => {
+          const chCtx = ctx ? {
+            ...ctx,
+            key: `${ctx.cardId}::${ctx.tabId}::${ctx.sectionId}::pillar:${idx}:child:${cIdx}`,
+            targetType: 'child',
+          } : null;
+          return renderLeaf(ch, false, ch.num || String(cIdx + 1).padStart(2, '0'), chCtx);
+        }).join('');
+        return `<div class="pillar" data-edit-key="${esc(pKey)}"${ctx ? '' : reviewSourceAttr(p)}>${headHtml}<div class="children">${childrenHtml}</div>${extraRefs(refIndex.byItem.get(p)?.id)}</div>`+followups;
+      }
+      const pLeafCtx = ctx ? {
+        ...ctx,
+        key: `${ctx.cardId}::${ctx.tabId}::${ctx.sectionId}::pillar:${idx}`,
+        targetType: 'pillar_leaf',
+      } : null;
+      return renderLeaf(p, true, num, pLeafCtx)+followups;
+    }).join('');
+  }
+
+  // Ultra-quiet 1-line pure-text real business flow (zero boxes, zero borders!)
+  function renderFlowBar(activeTabId, flowData) {
+    const tf = flowData || state.data.trial_flow;
+    if (!tf || !tf.nodes) return '';
+    const chainHtml = tf.nodes.map((node, idx) => {
+      const owners = node.owners || [];
+      const trailSep = idx < tf.nodes.length - 1 ? '<span class="tfl-sep" aria-hidden="true">→</span>' : '';
+      const isStageActive = owners.some(o => o.card_id === activeTabId);
+      if (!owners.length) {
+        return `<span class="tfl-stage is-passive">${esc(node.label)}${trailSep}</span>`;
+      }
+      const numsHtml = owners.map((o, oIdx) => {
+        const cur = o.card_id === activeTabId;
+        const slash = oIdx > 0 ? '<span class="tfl-slash">/</span>' : '';
+        return `${slash}<button type="button" class="tfl-num${cur ? ' is-current' : ''}" data-jump-card="${esc(o.card_id)}" title="切换到 ${esc(o.code)} ${esc(o.name)}">${esc(o.code)}</button>`;
+      }).join('');
+      return `<span class="tfl-stage${isStageActive ? ' is-active' : ''}">${esc(node.label)}<span class="tfl-nums">(${numsHtml})${trailSep}</span></span>`;
+    }).join('');
+
+    return `<nav class="trial-flow-line" aria-label="${esc(tf.aria_label || '业务流程导览')}">
+      <span class="tfl-lbl">${esc(tf.label || '业务流程')}</span>
+      <span class="tfl-chain">${chainHtml}</span>
+    </nav>`;
+  }
+
+  function renderSectionsList(sections, tabCtx = null, afterSection = null) {
+    return (sections || []).map((sec, sIdx) => {
+      const secId = sec.id || `sec${sIdx}`;
+      const secCtx = tabCtx ? {
+        ...tabCtx,
+        sectionId: secId,
+        sectionLabel: sec.label || '',
+      } : null;
+      let body = '';
+      if (sec.overview || (state.editMode && secCtx && getDraftForKey(`${secCtx.cardId}::${secCtx.tabId}::${secId}::overview`))) {
+        body += renderOverview(sec.overview || '', secCtx ? { ...secCtx, key: `${secCtx.cardId}::${secCtx.tabId}::${secId}::overview` } : null);
+      }
+      if (sec.prose_html) body += `<div class="sec-prose">${sec.prose_html}</div>`;
+      const hasCollapsibleLeaves = Boolean(
+        (sec.pillars || []).some(p => (p.children && p.children.length ? p.children.some(ch => ch.mode !== 'open') : p.mode !== 'open'))
+        || (sec.items || []).some(it => it.mode !== 'open')
+      );
+      if (sec.pillars && sec.pillars.length) {
+        body += renderPillars(sec.pillars, secCtx, afterSection ? row=>afterSection(secId,row) : null);
+      } else if (sec.items && sec.items.length) {
+        const useStacked = sec.items.some(it => (it.title || '').length > 13) || sec.kind === 'tradeoffs' || sec.kind === 'outcomes';
+        body += sec.items.map((it, i) => {
+          const num = it.num || (sec.kind === 'tradeoffs' ? `T${i + 1}` : String(i + 1).padStart(2, '0'));
+          const itCtx = secCtx ? {
+            ...secCtx,
+            key: `${secCtx.cardId}::${secCtx.tabId}::${secId}::item:${i}`,
+            targetType: 'item',
+          } : null;
+          return renderLeaf(it, useStacked, num, itCtx)+(afterSection ? afterSection(secId,it) : '');
+        }).join('');
+      }
+      const secVisLinks = (sec.visuals || [])
+        .filter(Boolean)
+        .map(v => `<button type="button" class="detail-link" data-open-visual="${esc(v.id)}">${esc(v.kind)}：${esc(v.title)} ↗</button>`)
+        .join('');
+      if (secVisLinks) body += `<div class="organic-details" style="margin-top:10px;">${secVisLinks}</div>`;
+
+      const isPendingRewrite = Boolean(sec.pending_rewrite);
+      const pendingOpen = Boolean(state.editMode);
+      return `<section class="sec-block${sIdx === 0 ? ' is-first' : ''}${isPendingRewrite ? ' is-pending-rewrite' : ''}" data-sec-anchor="sec-${sIdx}" data-sec-label="${esc(sec.label || '')}">
+        <div class="sec-row">
+          <span class="sec-head-left">
+            <span class="sec-lbl">${esc(sec.label)}</span>
+            ${isPendingRewrite ? '<span class="sec-pending-badge" title="按块推进中：本板块暂留旧版底稿，待前置板块确认后本轮重构">待本轮重构 · 旧稿留底</span>' : ''}
+          </span>
+          <span class="sec-head-right">
+            ${isPendingRewrite ? `<button type="button" class="sec-act is-pending-toggle" data-toggle-pending-sec aria-expanded="${String(pendingOpen)}">${pendingOpen ? '收起旧稿' : '查看旧稿'}</button>` : ''}
+            ${hasCollapsibleLeaves ? `<button type="button" class="sec-act" data-expand-sec${isPendingRewrite && !pendingOpen ? ' hidden' : ''}>全部展开</button>` : ''}
+          </span>
+        </div>
+        ${isPendingRewrite ? `<div class="sec-pending-body"${pendingOpen ? '' : ' hidden'}>${body}</div>` : body}
+      </section>${afterSection ? afterSection(secId) : ''}`;
+    }).join('');
+  }
+
+  function renderMetaInfoPanel(period, rolePoints, panelId) {
+    const rows = [];
+    if (period) {
+      rows.push(`<div class="role-row"><span class="role-lbl">时间阶段</span><span class="role-txt">${esc(period)}</span></div>`);
+    }
+    for (const r of (rolePoints || [])) {
+      rows.push(`<div class="role-row"><span class="role-lbl">${esc(r.label)}</span><span class="role-txt">${r.text}</span></div>`);
+    }
+    if (!rows.length) return '';
+    return `<div class="meta-info-panel" id="${esc(panelId)}" hidden>${rows.join('')}</div>`;
+  }
+
+  function renderSubtabIntro(tab, collapseMeta = false) {
+    if (!tab.title && !(tab.role_points && tab.role_points.length)) return '';
+    const tabDocs = tab.attached_docs || [];
+    const docBtn = tabDocs.length
+      ? `<button type="button" class="meta-action-btn is-accent" data-open-doc="${esc(tabDocs[0].id)}">${ICO_DOC}<span>本模块底稿${tabDocs.length > 1 ? ` (${tabDocs.length})` : ''}</span></button>`
+      : '';
+    if (collapseMeta) {
+      const hasMeta = Boolean(tab.period || (tab.role_points && tab.role_points.length));
+      const infoBtn = hasMeta
+        ? `<button type="button" class="info-toggle-btn" data-toggle-meta="subtab-meta-panel" aria-expanded="false" aria-controls="subtab-meta-panel" aria-label="查看时间阶段与角色定位" title="查看时间阶段与角色定位">${ICO_INFO}</button>`
+        : '';
+      return `<div class="subtab-intro is-compact">
+        <div class="subtab-head">
+          <div class="subtab-head-main">
+            ${tab.title ? `<h2 class="subtab-title">${esc(tab.title)}${infoBtn}</h2>` : ''}
+          </div>
+          ${docBtn}
+        </div>
+        ${hasMeta ? renderMetaInfoPanel(tab.period, tab.role_points, 'subtab-meta-panel') : ''}
+      </div>`;
+    }
+    const roleRows = (tab.role_points || []).map(r => `
+      <div class="role-row">
+        <span class="role-lbl">${esc(r.label)}</span>
+        <span class="role-txt">${r.text}</span>
+      </div>
+    `).join('');
+    return `<div class="subtab-intro">
+      <div class="subtab-head">
+        <div class="subtab-head-main">
+          ${tab.title ? `<h2 class="subtab-title">${esc(tab.title)}</h2>` : ''}
+          ${tab.period ? `<span class="subtab-period">${esc(tab.period)}</span>` : ''}
+        </div>
+        ${docBtn}
+      </div>
+      ${roleRows ? `<div class="role-list is-subtab">${roleRows}</div>` : ''}
+    </div>`;
+  }
+
+  function buildStickyActionButtons(card) {
+    const totalDrafts = draftCountTotal();
+    const editBtnLabel = state.editMode
+      ? '退出改稿'
+      : (totalDrafts ? `改稿 · ${totalDrafts}` : '改稿');
+    const docs = card.attached_docs || [];
+    const faqCnt = card.faq_count || 0;
+    const hasReturnCard = Boolean(state.returnCardCtx && state.returnCardCtx.cardId !== card.card_id);
+    const backFaqBtn = state.cameFromFaq
+      ? `<button type="button" class="snb-act-btn" data-action="back-faq" title="返回常见问题原浏览位置">← 返回常见问题</button>`
+      : '';
+    const backCardBtn = hasReturnCard
+      ? `<button type="button" class="snb-act-btn" data-action="back-card" title="回到 ${esc(state.returnCardCtx.label)} 原展开位置">← 返回${state.returnCardCtx.shortCode ? ' ' + esc(state.returnCardCtx.shortCode) : '原卡'}</button>`
+      : '';
+    const diffBtn = (state.editMode && totalDrafts)
+      ? `<button type="button" class="snb-act-btn is-diff" data-action="open-diff">差异 (${totalDrafts})</button>`
+      : '';
+    const faqBtn = faqCnt > 0
+      ? `<button type="button" class="snb-act-btn is-doc" data-open-card-faq="${esc(card.card_id)}">${ICO_FAQ}<span>关联资料 (${faqCnt})</span></button>`
+      : '';
+    const docBtn = docs.length
+      ? `<button type="button" class="snb-act-btn is-doc" data-open-doc="${esc(docs[0].id)}">${ICO_DOC}<span>底稿 (${docs.length})</span></button>`
+      : '';
+    return `
+      ${backFaqBtn}
+      ${backCardBtn}
+      <button type="button" class="snb-act-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" data-action="toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${editBtnLabel}</span></button>
+      ${diffBtn}
+      ${faqBtn}
+      ${docBtn}
+    `;
+  }
+
+  function renderJumpButtonsHtml(secItems) {
+    if (!secItems || secItems.length < 2) return '';
+    return secItems.map((it, idx) => `
+      <button type="button" class="sec-jump-btn${idx === 0 ? ' is-active' : ''}" data-jump-sec="${esc(it.anchor)}" title="跳到「${esc(it.fullLabel)}」" aria-current="${idx === 0 ? 'location' : 'false'}">${esc(it.shortLabel)}</button>
+    `).join('');
+  }
+
+  function collectTabbedSections(tab) {
+    if (tab.sections && tab.sections.length) {
+      return tab.sections.map((s, idx) => ({
+        anchor: `sec-${idx}`,
+        fullLabel: s.label || '',
+        shortLabel: shortSecLabel(s.label || ''),
+      }));
+    }
+    const items = [];
+    let idx = 0;
+    if (tab.pillars && tab.pillars.length) {
+      items.push({ anchor: `sec-${idx++}`, fullLabel: '主要工作', shortLabel: '主要工作' });
+    }
+    if (tab.tradeoffs && tab.tradeoffs.length) {
+      items.push({ anchor: `sec-${idx++}`, fullLabel: '方案取舍与迭代', shortLabel: '取舍' });
+    }
+    if (tab.outcomes && tab.outcomes.length) {
+      items.push({ anchor: `sec-${idx++}`, fullLabel: '成果与业务落地', shortLabel: '成果' });
+    }
+    return items;
+  }
+
+  function renderTabbedBody(card, collapseMeta = false, draftBannerHtml = '') {
+    const tabId = state.activeTabByCard[card.card_id] || card.tabs[0].id;
+    const tab = card.tabs.find(t => t.id === tabId) || card.tabs[0];
+    const secItems = collectTabbedSections(tab);
+    const jumpSubRow = secItems.length >= 2
+      ? `<nav class="sec-jump-subrow" aria-label="本页章节速跳">${renderJumpButtonsHtml(secItems)}</nav>`
+      : '';
+    let html = `<div class="tabs-wrap" id="card-tabs-wrap">
+      <div class="tabs-head-row">
+        <div class="tabs" role="tablist">
+          ${card.tabs.map(t => `
+            <button type="button" class="tab-btn" role="tab" data-tab="${esc(t.id)}" aria-selected="${t.id === tab.id}">
+              <span class="tab-lbl-desk">${esc(t.short)}</span>
+              <span class="tab-lbl-mob">${esc(t.short_mob || t.short)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="tabs-sticky-acts">${buildStickyActionButtons(card)}</div>
+      </div>
+      ${jumpSubRow}
+    </div>
+    ${draftBannerHtml}`;
+
+    if (tab.show_trial_flow) {
+      html += renderFlowBar(tab.id, state.data.trial_flow);
+    }
+
+    const tabCtx = {
+      cardId: card.card_id,
+      cardTitle: card.title || '',
+      tabId: tab.id || 'tab',
+      tabLabel: tab.short || tab.title || '',
+    };
+
+    if (tab.sections && tab.sections.length) {
+      html += renderSubtabIntro(tab, collapseMeta);
+      html += renderLead(tab.lead || '', { ...tabCtx, key: `${card.card_id}::${tab.id}::_header::lead` });
+      html += renderSectionsList(tab.sections, tabCtx);
+      return html;
+    }
+
+    html += renderLead(tab.lead || '', { ...tabCtx, key: `${card.card_id}::${tab.id}::_header::lead` });
+
+    if (tab.overview || (state.editMode && getDraftForKey(`${card.card_id}::${tab.id}::_tab::overview`))) {
+      html += renderOverview(tab.overview || '', {
+        ...tabCtx,
+        sectionId: '_tab',
+        sectionLabel: tabCtx.tabLabel || '总览',
+        key: `${card.card_id}::${tab.id}::_tab::overview`,
+      });
+    }
+
+    let legacySecIdx = 0;
+    if (tab.pillars && tab.pillars.length) {
+      const hasColP = tab.pillars.some(p => (p.children && p.children.length ? p.children.some(ch => ch.mode !== 'open') : p.mode !== 'open'));
+      html += `<section class="sec-block is-first" data-sec-anchor="sec-${legacySecIdx++}" data-sec-label="主要工作">
+        <div class="sec-row">
+          <span class="sec-lbl">主要工作</span>
+          ${hasColP ? '<button type="button" class="sec-act" data-expand-sec>全部展开</button>' : ''}
+        </div>
+        ${renderPillars(tab.pillars, { ...tabCtx, sectionId: 'work', sectionLabel: '主要工作' })}
+      </section>`;
+    }
+
+    if (tab.tradeoffs && tab.tradeoffs.length) {
+      const hasColT = tab.tradeoffs.some(tr => tr.mode !== 'open');
+      html += `<section class="sec-block" data-sec-anchor="sec-${legacySecIdx++}" data-sec-label="方案取舍与迭代">
+        <div class="sec-row">
+          <span class="sec-lbl">方案取舍与迭代</span>
+          ${hasColT ? '<button type="button" class="sec-act" data-expand-sec>全部展开</button>' : ''}
+        </div>
+        ${tab.tradeoffs.map((tr, i) => renderLeaf(tr, true, tr.num || `T${i + 1}`, {
+          ...tabCtx,
+          sectionId: 'tradeoffs',
+          sectionLabel: '方案取舍与迭代',
+          key: `${card.card_id}::${tab.id}::tradeoffs::item:${i}`,
+          targetType: 'item',
+        })).join('')}
+      </section>`;
+    }
+
+    if (tab.outcomes && tab.outcomes.length) {
+      const hasColO = tab.outcomes.some(oc => oc.mode !== 'open');
+      html += `<section class="sec-block is-first" data-sec-anchor="sec-${legacySecIdx++}" data-sec-label="成果与业务落地">
+        <div class="sec-row">
+          <span class="sec-lbl">成果与业务落地</span>
+          ${hasColO ? '<button type="button" class="sec-act" data-expand-sec>全部展开</button>' : ''}
+        </div>
+        ${tab.outcomes.map((oc, i) => renderLeaf(oc, true, oc.num || String(i + 1).padStart(2, '0'), {
+          ...tabCtx,
+          sectionId: 'outcomes',
+          sectionLabel: '成果与业务落地',
+          key: `${card.card_id}::${tab.id}::outcomes::item:${i}`,
+          targetType: 'item',
+        })).join('')}
+        ${tab.overview_detail ? `<div class="organic-details" style="margin-top:16px;padding-left:42px;">
+          <button type="button" class="detail-link" data-open-detail="${esc(tab.overview_detail.id)}">查看完整清单：${esc(tab.overview_detail.title)} ↗</button>
+        </div>` : ''}
+      </section>`;
+    }
+    return html;
+  }
+
+  function renderSectionsBody(card, draftBannerHtml = '') {
+    const secItems = (card.sections || []).map((s, idx) => ({
+      anchor: `sec-${idx}`,
+      fullLabel: s.label || '',
+      shortLabel: shortSecLabel(s.label || ''),
+    }));
+    const hasJumps = secItems.length >= 2;
+    const stickyBarHtml = `
+      <div class="sticky-nav-bar${hasJumps ? '' : ' is-empty-top'}" id="card-sticky-nav">
+        <button type="button" class="snb-brand" data-scroll-top title="回到顶部：${esc(card.title || '')}">${esc(compactCardName(card))}</button>
+        ${hasJumps ? `<nav class="snb-jumps" aria-label="本页章节速跳">${renderJumpButtonsHtml(secItems)}</nav>` : '<div class="snb-spacer"></div>'}
+        <div class="snb-acts">${buildStickyActionButtons(card)}</div>
+      </div>
+    `;
+    return stickyBarHtml + draftBannerHtml + renderSectionsList(card.sections || [], {
+      cardId: card.card_id,
+      cardTitle: card.title || '',
+      tabId: 'root',
+      tabLabel: '',
+    });
+  }
+
+  function faqAnswerByKey(key) {
+    return appEl.querySelector(`.leaf[data-edit-key="${CSS.escape(key)}"]`);
+  }
+
+  function setAnswerOpen(leaf, open) {
+    const body = leaf.querySelector('.leaf-body');
+    const btn = leaf.querySelector('.leaf-btn');
+    if (!body || !btn) return;
+    leaf.classList.toggle('is-open', open);
+    body.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  }
+
+  // A stable question key drives the panel, the jump bar and both directories.
+  // Only the explicit outline shows multiple headings. Hidden panels stay searchable.
+  function showFaqAnswer(key, outline = false) {
+    const bar = appEl.querySelector('.faq-jumps');
+    if (!bar) return;
+    const buttons = [...bar.querySelectorAll('[data-answer-key]')];
+    const current = buttons.find(btn => btn.dataset.answerKey === key) || buttons[0];
+    const selected = faqAnswerByKey(current.dataset.answerKey);
+    if (!selected) return;
+    closeHintOverlay(false);
+    const activeKey = current.dataset.answerKey;
+    const expanded = state.faqReader?.key === activeKey ? state.faqReader.expanded : null;
+    state.faqReader = { key: activeKey, outline, expanded };
+
+    for (const btn of buttons) {
+      const leaf = faqAnswerByKey(btn.dataset.answerKey);
+      if (!leaf) continue;
+      const active = leaf === selected;
+      const reading = active && !outline;
+      leaf.hidden = !active && !outline;
+      leaf.classList.toggle('is-open', reading);
+      const body = leaf.querySelector('.leaf-body');
+      const read = leaf.querySelector('.faq-read');
+      if (body) body.hidden = !reading;
+      if (read) read.hidden = !outline;
+      // Project-specific follow-ups live on the corresponding module, not
+      // alongside general competency questions in the quick navigation.
+      if (btn.hasAttribute('data-project-followup')) btn.hidden = !active || outline;
+      btn.setAttribute('aria-current', active ? 'location' : 'false');
+    }
+    appEl.querySelectorAll('.faq-sec, .faq-topic').forEach(group => {
+      group.hidden = !outline && !group.contains(selected);
+    });
+    const toggle = appEl.querySelector('[data-faq-toggle]');
+    toggle.textContent = outline ? '返回单题' : '全部提纲';
+    if (!isMob() && bar.closest('.side-indexed')) {
+      appEl.querySelectorAll('header > .faq-topic-goal,header > .faq-related').forEach(el=>el.hidden=!outline);
+    }
+    const overview = appEl.querySelector('header > .faq-topic-heading');
+    const isPrepGroup = String(state.activeFaqGroup || '').startsWith('prep-');
+    if (overview) {
+      overview.hidden = !outline && !state.editMode && (!isPrepGroup || !isMob());
+      const h2Row = overview.querySelector('.title-row');
+      if (h2Row) h2Row.hidden = isPrepGroup && !outline && !state.editMode;
+    }
+    if (!outline) prepareFaqPoints(selected, expanded);
+    mergeRelatedProjects(selected,outline);
+    markFaqQuestion(current);
+    markInterviewItem(activeKey);
+    revealFaqButton(current);
+    if (!isMob() && appEl.querySelector('.reading-steps')) {
+      appEl.querySelector('.reading-steps').remove();
+      addReadingSteps();
+    }
+    updateRefButton();
+  }
+
+  function jumpToFaqAnswer(leaf) {
+    rememberReading();
+    if (!leaf?.isConnected) return;
+    const fromOutline = state.faqReader?.outline;
+    showFaqAnswer(leaf.dataset.editKey);
+    if (appEl.querySelector('header[data-interview-title]') || state.activeFaqGroup !== 'all') syncHash(!fromOutline);
+    // A click near the top leaves the tabs in place. From deep in an answer,
+    // scroll only as far back as the beginning of the newly selected panel.
+    const top = leaf.getBoundingClientRect().top - mainWrap.getBoundingClientRect().top;
+    mainWrap.scrollTop += Math.min(0, top - getStickyOffset());
+    updateScrolledHeader();
+    if (fromOutline) appEl.querySelector('.faq-jumps [aria-current="location"]')?.focus({ preventScroll: true });
+  }
+
+  function markFaqQuestion(current) {
+    const id = current && faqAnswerByKey(current.dataset.answerKey)?.dataset.faqId;
+    appShell.querySelectorAll('[data-faq-question]').forEach(btn => {
+      btn.setAttribute('aria-current', btn.dataset.faqQuestion === id ? 'location' : 'false');
+    });
+  }
+
+  function revealFaqButton(current) {
+    if (!current) return;
+    const bar = current.parentElement;
+    const x = current.offsetLeft;
+    if (x < bar.scrollLeft || x + current.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollLeft = x - (bar.clientWidth - current.offsetWidth) / 2;
+    }
+  }
+
+  function faqJumpButton(item, key, groupId = '', projectFollowup = false) {
+    return `<button type="button" data-answer-key="${esc(key)}" title="${esc(item.title)}"
+      ${projectFollowup ? 'data-project-followup' : ''}
+      ${groupId ? `data-topic-group="${esc(groupId)}"` : ''}>${esc(faqNavLabel(item))}</button>`;
+  }
+
+  function bindFaqReader(singleArticle) {
+    appEl.querySelectorAll('[data-answer-key], [data-topic-group]').forEach(btn => {
+      btn.onclick = () => {
+        const { topicGroup } = btn.dataset;
+        const answerKey = btn.classList.contains('faq-open-topic') ? state.faqReader?.key : btn.dataset.answerKey;
+        if (topicGroup) selectFaq({ groupId: topicGroup, answerKey, preserveReturnCard: true });
+        else jumpToFaqAnswer(faqAnswerByKey(answerKey));
+      };
+    });
+    if (singleArticle) {
+      // Keep the question key for search, edits and old links, but read it under the chapter title.
+      const leaf = appEl.querySelector('.faq-topic-children > .leaf');
+      const key = leaf.dataset.editKey;
+      const expanded = state.faqReader?.key === key ? state.faqReader.expanded : null;
+      state.faqReader = { key, outline: false, expanded };
+      leaf.classList.add('is-open');
+      leaf.querySelector('.leaf-name').hidden = true;
+      leaf.querySelector('.leaf-body').hidden = false;
+      prepareFaqPoints(leaf, expanded);
+      markInterviewItem(key);
+      return;
+    }
+    const toggle = appEl.querySelector('[data-faq-toggle]');
+    if (!toggle) return;
+    const buttons = [...appEl.querySelectorAll('.faq-jumps [data-answer-key]')];
+    buttons.forEach((button, i) => {
+      const leaf = faqAnswerByKey(button.dataset.answerKey);
+      if (!leaf) return;
+      leaf.id = `faq-answer-${i}`;
+      button.setAttribute('aria-controls', leaf.id);
+    });
+    toggle.onclick = () => {
+      const { key, outline } = state.faqReader;
+      if (outline) return jumpToFaqAnswer(faqAnswerByKey(key));
+      showFaqAnswer(key, true);
+      mainWrap.scrollTop = 0;
+      updateScrolledHeader();
+    };
+    showFaqAnswer(state.faqReader?.key, state.faqReader?.outline);
+  }
+
+  function syncSectionToggleLabel(sec) {
+    if (!sec) return;
+    const btn = sec.querySelector('[data-expand-sec]');
+    if (!btn) return;
+    const leaves = sectionLeaves(sec);
+    btn.textContent = leaves.length && leaves.every(l => l.classList.contains('is-open')) ? '全部收起' : '全部展开';
+  }
+
+  function sectionLeaves(sec) {
+    return [...sec.querySelectorAll('.leaf:not(.is-open-static)')].filter(el=>!el.closest('.section-questions'));
+  }
+
+  function renderSourceDocs(docs = []) {
+    return docs.length ? `
+      ${isMob()?'<section class="card-drafts-strip"><div class="card-drafts-lbl">深入钻取 · 关联工作底稿</div>':
+        '<details class="card-drafts-strip source-docs"><summary>关联底稿（'+docs.length+'）</summary>'}
+        <div class="card-drafts-list">
+          ${docs.map(d => `<button type="button" class="detail-link" data-open-doc="${esc(d.id)}">底稿：${esc(d.title)} ↗</button>`).join('')}
+        </div>
+      ${isMob()?'</section>':'</details>'}
+    ` : '';
+  }
+
+  function renderCardView(card) {
+    closeHintOverlay(false);
+    state.editTargets.clear();
+    state.hintRegistry.clear();
+    state.hintSeq = 0;
+    appEl.dataset.cardId = card.card_id || '';
+    appEl.classList.toggle('is-edit-mode', state.editMode);
+    mobHeadKicker.textContent = card.kicker || '工作总表';
+    mobHeadTitle.textContent = card.title || '';
+
+    const totalDrafts = draftCountTotal();
+    const cardDrafts = draftCountForCard(card.card_id);
+    const editBtnLabel = state.editMode
+      ? '退出改稿'
+      : (totalDrafts ? `改稿 · ${totalDrafts}` : '改稿');
+    const editToggleBtn = `<button type="button" class="meta-action-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" id="btn-toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${editBtnLabel}</span></button>`;
+    const draftBannerHtml = state.editMode ? `
+      <div class="draft-banner" role="status">
+        <span class="draft-banner-txt">改稿模式 · 点任意条目右侧「改」原位调整，仅暂存本地草稿箱、不改正式库${cardDrafts ? `（本卡已暂存 ${cardDrafts} 处）` : ''}</span>
+        <div class="draft-banner-acts">
+          <button type="button" class="draft-banner-btn" id="btn-open-drafts-diff">查看差异${totalDrafts ? ` (${totalDrafts})` : ''}</button>
+        </div>
+      </div>
+    ` : '';
+
+    const idx = state.flatCardIds.indexOf(card.card_id);
+    const prevCard = idx > 0 ? state.cardMap.get(state.flatCardIds[idx - 1]) : null;
+    const nextCard = idx < state.flatCardIds.length - 1 ? state.cardMap.get(state.flatCardIds[idx + 1]) : null;
+
+    const docs = card.attached_docs || [];
+    const faqCnt = card.faq_count || 0;
+    const topFaqBtn = faqCnt > 0
+      ? `<button type="button" class="meta-action-btn is-accent" data-open-card-faq="${esc(card.card_id)}">${ICO_FAQ}<span>关联资料 (${faqCnt})</span></button>`
+      : '';
+    const topDraftBtn = docs.length
+      ? `<button type="button" class="meta-action-btn is-accent" data-open-doc="${esc(docs[0].id)}">${ICO_DOC}<span>关联底稿${docs.length > 1 ? ` (${docs.length})` : ''}</span></button>`
+      : '';
+
+    const roleRows = (card.role_points || []).map(r => `
+      <div class="role-row">
+        <span class="role-lbl">${esc(r.label)}</span>
+        <span class="role-txt">${r.text}</span>
+      </div>
+    `).join('');
+
+    const draftsFooter = renderSourceDocs(docs);
+
+    const pagerHtml = `
+      <nav class="card-pager" aria-label="相邻业务卡切换">
+        <button type="button" class="pager-btn" ${prevCard ? `data-jump-card="${esc(prevCard.card_id)}"` : 'disabled'}>
+          <span aria-hidden="true">←</span>
+          <span class="pager-txt">${prevCard ? esc(prevCard.title) : '已是第一张'}</span>
+        </button>
+        <button type="button" class="pager-btn" ${nextCard ? `data-jump-card="${esc(nextCard.card_id)}"` : 'disabled'}>
+          <span class="pager-txt">${nextCard ? esc(nextCard.title) : '已是最后一张'}</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </nav>
+    `;
+
+    const activeTabId = card.layout === 'tabbed'
+      ? (state.activeTabByCard[card.card_id] || card.tabs?.[0]?.id || '')
+      : '';
+    const headerFlowHtml = card.flow_bar
+      ? renderFlowBar(activeTabId, card.flow_bar)
+      : (card.show_trial_flow ? renderFlowBar(activeTabId, state.data.trial_flow) : '');
+    const collapseMeta = true;
+    const hasCardMeta = Boolean(card.period || (card.role_points && card.role_points.length));
+    const cardInfoBtn = (collapseMeta && hasCardMeta)
+      ? `<button type="button" class="info-toggle-btn is-h1" data-toggle-meta="card-meta-panel" aria-expanded="false" aria-controls="card-meta-panel" aria-label="查看时间阶段与板块定位" title="查看时间阶段与板块定位">${ICO_INFO}</button>`
+      : '';
+
+    const hasReturnCard = Boolean(state.returnCardCtx && state.returnCardCtx.cardId !== card.card_id);
+    appEl.innerHTML = `
+      <header>
+        <div class="top-meta">
+          <div class="top-meta-left">
+            <span class="kicker">${esc(card.kicker || '')}</span>
+            ${state.cameFromResume ? '<button type="button" class="back-resume-btn" id="btn-back-resume">← 返回简历</button>' : ''}
+            ${state.cameFromFaq ? '<button type="button" class="back-resume-btn" data-action="back-faq">← 返回常见问题</button>' : ''}
+            ${hasReturnCard ? `<button type="button" class="back-resume-btn" data-action="back-card">← 返回 ${esc(state.returnCardCtx.label)}</button>` : ''}
+          </div>
+          <div class="top-actions">
+            ${editToggleBtn}
+            ${topFaqBtn}
+            ${topDraftBtn}
+            <button type="button" class="meta-action-btn btn-sim-open" id="btn-sim-open">${ICO_PHONE}<span>手机预览</span></button>
+          </div>
+        </div>
+        <div class="title-row">
+          <h1>${esc(card.title)}${cardInfoBtn}</h1>
+          ${(!collapseMeta && card.period) ? `<span class="period">${esc(card.period)}</span>` : ''}
+        </div>
+        ${collapseMeta && hasCardMeta ? renderMetaInfoPanel(card.period, card.role_points, 'card-meta-panel') : ''}
+        ${renderLead(card.lead || '', { cardId: card.card_id, cardTitle: card.title || '', tabId: 'root', tabLabel: '', key: `${card.card_id}::root::_header::lead` })}
+        ${headerFlowHtml}
+        ${(!collapseMeta && roleRows) ? `<div class="role-list">${roleRows}</div>` : ''}
+      </header>
+      ${card.layout === 'tabbed' ? renderTabbedBody(card, collapseMeta, draftBannerHtml) : renderSectionsBody(card, draftBannerHtml)}
+      ${draftsFooter}
+      ${pagerHtml}
+    `;
+
+    // Sync compact mobile scrolled header actions (edit / diff)
+    const mobFaqBackBtn = state.cameFromFaq
+      ? `<button type="button" class="mob-head-btn" data-action="back-faq">← 返回问答</button>`
+      : '';
+    const mobBackBtn = hasReturnCard
+      ? `<button type="button" class="mob-head-btn" data-action="back-card">← 返回${state.returnCardCtx.shortCode ? ' ' + esc(state.returnCardCtx.shortCode) : ''}</button>`
+      : '';
+    const mobDiffBtn = (state.editMode && totalDrafts)
+      ? `<button type="button" class="mob-head-btn is-diff" data-action="open-diff">差异 (${totalDrafts})</button>`
+      : '';
+    mobHeadActs.innerHTML = `
+      ${mobFaqBackBtn}
+      ${mobBackBtn}
+      ${mobDiffBtn}
+      <button type="button" class="mob-head-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" data-action="toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${state.editMode ? '退出' : (totalDrafts ? `改稿·${totalDrafts}` : '改稿')}</span></button>
+    `;
+    mobHeadActs.querySelectorAll('[data-action="back-faq"]').forEach(btn => {
+      btn.onclick = () => restoreFaqFromCard();
+    });
+    mobHeadActs.querySelectorAll('[data-action="back-card"]').forEach(btn => {
+      btn.onclick = () => restoreReturnCard();
+    });
+    mobHeadActs.querySelectorAll('[data-action="toggle-edit"]').forEach(btn => {
+      btn.onclick = () => toggleEditMode(card);
+    });
+    mobHeadActs.querySelectorAll('[data-action="open-diff"]').forEach(btn => {
+      btn.onclick = () => openDraftDiffDrawer();
+    });
+
+    bindCardInteractions(card);
+    mountReferences();
+    updateScrollSpy();
+  }
+
+  function markInterviewItem(key) {
+    appShell.querySelectorAll('[data-interview-prefix]').forEach(btn => {
+      const active = key === btn.dataset.interviewPrefix || key.startsWith(btn.dataset.interviewPrefix + ':c:');
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+  }
+
+  function openInterviewItem(groupId, itemId, tabId = '') {
+    if (currentProject()?.id!==itemId) book.detour=null;
+    const group = state.data.faq.groups.find(g => g.id === groupId);
+    const item = group?.items.find(it => it.id === itemId);
+    if (!item) return;
+    const reader = { projectId: item.id, tabId };
+    if ((!item.review_card || state.editMode) && item.children?.length) {
+      reader.key = faqItemKey(group, item) + ':c:' + item.children[0].id;
+    }
+    selectFaq({ groupId, reader, preserveReturnCard: true });
+  }
+
+  // Reuse the published answer, including its live references and bound hint
+  // triggers. Only opt-in questions with matching section numbers get this view.
+  function prepareReviewPoints(leaf, question, body, sections) {
+    const plan = question.review_points;
+    const items = plan?.items;
+    if (!plan?.intro || !Array.isArray(items) || items.length < 2 || items.length !== sections.length) return false;
+    const blocks = items.map((item, index) => {
+      const section = sections[index];
+      if (!item.title || item.num !== section.parts[1]) return null;
+      const ref = question.references?.[item.cue_ref];
+      const source = typeof ref === 'string' ? ref : ref?.source;
+      const cue = refIndex.nodes.get(source)?.cue || item.cue;
+      return cue ? { item, cue, source, heading: section.heading, nodes: [] } : null;
+    });
+    if (blocks.some(b => !b)) return false;
+    const preamble = blocks.find(b => b.item.num === plan.preamble_in) || blocks[0];
+    const extras = [];
+    let current = preamble;
+    for (const node of [...body.childNodes]) {
+      const start = blocks.find(b => b.heading === node);
+      if (start) { current = start; continue; }
+      const id = node.dataset?.refSource;
+      const dest = id ? blocks.find(b => b.source === id) : current;
+      (dest ? dest.nodes : extras).push(node);
+    }
+
+    const inline = leaf.closest('[data-review-followups]');
+    leaf.classList.add('has-review-points');
+    if (inline && !leaf.closest('.section-questions')) {
+      const heading = document.createElement('h3');
+      heading.className = 'review-question-title';
+      heading.tabIndex = -1;
+      heading.textContent = question.title;
+      leaf.querySelector(':scope > .leaf-row').replaceChildren(heading);
+      leaf.classList.add('is-open');
+      body.hidden = false;
+    }
+    const intro = document.createElement('div');
+    intro.className = 'review-question-intro';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'sec-act';
+    intro.append(introContent(refIndex.byItem.get(question), plan.intro), toggle);
+    const points = blocks.map(({item, cue, nodes}) => {
+      const point = document.createElement('details');
+      point.className = 'faq-point review-point';
+      point.dataset.point = item.num;
+      const summary = document.createElement('summary');
+      summary.innerHTML = '<span class="review-number">' + esc(item.num) + '</span>' + ICO_TRI +
+        '<span class="faq-point-title"><strong>' + esc(item.title) + '</strong></span>' +
+        '<span class="faq-excerpt">' + esc(cue) + '</span>';
+      const content = document.createElement('div');
+      content.className = 'faq-point-copy';
+      content.append(...nodes);
+      point.append(summary, content);
+      return point;
+    });
+    const updateToggle = () => {
+      toggle.textContent = points.every(p => p.open) ? '全部收起' : '全部展开';
+    };
+    for (const point of points) {
+      point.ontoggle = () => {
+        if (!point.open && point.contains(state.hintActiveTrigger)) closeHintOverlay(false);
+        updateToggle();
+      };
+    }
+    toggle.onclick = () => {
+      closeHintOverlay(false);
+      const open = !points.every(p => p.open);
+      points.forEach(p => { p.open = open; });
+      updateToggle();
+    };
+    updateToggle();
+    body.replaceChildren(intro, ...points, ...extras);
+    return true;
+  }
+
+  // Make the numbered paragraphs inside a question reachable even when it
+  // is folded. These are local jumps, not additional interview questions.
+  function bindProjectFollowups(chapter) {
+    if ((!chapter?.review_card && !chapter?.interview_answers) || state.editMode) return;
+    for (const question of chapter.children || []) {
+      if (!question.review_tab && !question.review_points) continue;
+      if (question.review_source_only && question.body_html?.includes('data-review-related')) {
+        const source = originalAnswerSources(question)[0];
+        if (source) {
+          const row = appEl.querySelector('[data-review-source="'+CSS.escape(source.id)+'"]');
+          appendReviewRelated(row?.querySelector(':scope > .leaf-body, :scope > .leaf-open-body'), question);
+        }
+        continue;
+      }
+      const leaf = appEl.querySelector('.leaf[data-faq-id="' + CSS.escape(question.id) + '"]');
+      const more = appEl.querySelector('.section-questions .leaf[data-faq-id="' + CSS.escape(question.id+'-more') + '"]');
+      if (more) bindReviewReferences(more);
+      if (!leaf) continue;
+      bindReviewReferences(leaf);
+      const jumps=leaf.querySelector(':scope > .leaf-row .leaf-side-jumps');
+      if (!isMob() && jumps) {
+        const related=document.createElement('div');
+        related.className='faq-related';
+        related.append('相关依据',jumps);
+        leaf.querySelector(':scope > .leaf-body').append(related);
+        leaf.classList.remove('has-side-jumps');
+      }
+      const node=refIndex.byItem.get(question);
+      const original=node?.answerSource?.item;
+      if (node?.readingItem && (!original?.review_points || question.review_excerpt)) continue;
+      const body = leaf.querySelector(':scope > .leaf-body');
+      const sections = [...body.querySelectorAll(':scope > p > strong:only-child')]
+        .filter(el => el.parentElement.textContent.trim() === el.textContent.trim())
+        .map(el => ({ heading: el.parentElement, parts: el.textContent.trim().match(/^(\d{2})\s+(.+)$/) }))
+        .filter(section => section.parts);
+      if (prepareReviewPoints(leaf, original || question, body, sections)) continue;
+      const labels = ((original || question).cue || '').split('→').map(x => x.trim().replace(/。$/, ''));
+      if (sections.length < 2 || sections.length !== labels.length) continue;
+      const nav = document.createElement('nav');
+      nav.className = 'review-steps';
+      nav.setAttribute('aria-label', question.short + '回答提纲');
+      sections.forEach(({heading, parts}, i) => {
+        const step = document.createElement('button');
+        step.type = 'button';
+        step.title = parts[2];
+        step.innerHTML = '<b>' + parts[1] + '</b> ' + esc(labels[i]);
+        step.onclick = () => {
+          closeHintOverlay(false);
+          setAnswerOpen(leaf, true);
+          heading.tabIndex = -1;
+          pointToReadingTarget(heading);
+        };
+        nav.append(step);
+      });
+      leaf.classList.add('has-review-steps');
+      body.before(nav);
+    }
+  }
+
+  // Project navigation selects sources, never individual rows within them.
+  // Keep the original arrays/objects so hints, citations and attached materials
+  // use the same published content in both readers.
+  function sourceSections(source) {
+    return source.sections?.length ? source.sections : [
+      {id:'work',label:'主要工作',pillars:source.pillars},
+      {id:'tradeoffs',kind:'tradeoffs',label:'方案取舍与迭代',items:source.tradeoffs},
+      {id:'outcomes',kind:'outcomes',label:'成果与业务落地',items:source.outcomes}
+    ].filter(s => s.items?.length || s.pillars?.length);
+  }
+
+  function reviewPages(item, cards) {
+    if (!item?.review_card) return [];
+    const main = cards.find(c => c.card_id === item.review_card);
+    if (!main) return [];
+    const layout=studyLinks.projects?.[item.id];
+    if (layout) return layout.map(p=>{
+      const card=state.cardMap.get(p.card);
+      const source=p.tab?card.tabs.find(t=>t.id===p.tab):card;
+      return {id:p.id, short:p.short, sections:sourceSections(source), cardId:p.card, sourceTab:p.tab,
+        sourcePage:p.source, family:p.family, alternate:p.alternate, card, source};
+    });
+    const defaults = main.tabs?.map(t => ({id:t.id, tab:t.id, short:t.short || t.title}));
+    const custom = Boolean(item.review_pages?.length);
+    const plan = custom ? item.review_pages : defaults?.length ? defaults : [{id:'',short:'项目总览'}];
+    return plan.flatMap(slot => {
+      const card = slot.card ? cards.find(c => c.card_id === slot.card) : main;
+      if (!card) return [];
+      const nested = custom && slot.tab && card.tabs?.length > 1;
+      const sources = !slot.tab ? [card] : nested ? card.tabs : (card.tabs || []).filter(t => t.id === slot.tab);
+      return sources.flatMap(source => {
+        const sections = sourceSections(source);
+        if (!sections.length) return [];
+        const tid = card===source ? '' : source.id;
+        const alternate = nested && slot.tab!==tid;
+        return [{id:alternate ? slot.id+'--'+tid : slot.id, short:slot.short, sections,
+          cardId:card.card_id, sourceTab:tid, sourcePage:'card/'+card.card_id+'/'+(tid || 'root'),
+          family:nested ? slot.id : '', alternate, card, source}];
+      });
+    });
+  }
+
+  function reviewSourceIntro(tab,tabs) {
+    const {card,source} = tab;
+    const meta = renderMetaInfoPanel(card.period,card.role_points,'review-card-info');
+    const button = meta ? '<button class="info-toggle-btn" type="button" data-toggle-meta="review-card-info" aria-controls="review-card-info" aria-expanded="false" aria-label="查看时间阶段与角色定位">'+ICO_INFO+(isMob()?'':'<span>时间与职责</span>')+'</button>' : '';
+    const heading = '<div class="review-source-title"><h2>'+esc(card.title)+button+'</h2></div>';
+    let html = heading + meta + renderLead(card.lead || '');
+    if (card.flow_bar || card.show_trial_flow) html+=renderFlowBar(tab.sourceTab,card.flow_bar || state.data.trial_flow);
+    if (tab.family) {
+      const buttons = tabs.filter(t=>t.family===tab.family).map(t=>
+        '<button type="button" data-review-subtab="'+esc(t.id)+'" aria-current="'+(t===tab?'location':'false')+'">'+
+        esc(t.source.short || t.source.title)+'</button>');
+      html+='<nav class="review-subtabs" aria-label="原卡页签">'+buttons.join('')+'</nav>';
+    }
+    if (source!==card) {
+      if (source.show_trial_flow) html+=renderFlowBar(source.id,state.data.trial_flow);
+      if (source.sections?.length) html+=renderSubtabIntro(source,true);
+      html+=renderLead(source.lead || '');
+      if (!source.sections?.length && source.overview) html+=renderOverview(source.overview);
+    }
+    return html;
+  }
+
+  // A moved follow-up remains reachable at its original parent tab.
+  function resolveQuestionTab(item, tab, ask) {
+    const parent = ask && item.children?.find(q => q.review_tab === tab && q.id+'-more' === ask);
+    return parent?.review_part?.tab || tab;
+  }
+
+  // A split question keeps one canonical answer and two contextual entries.
+  function sectionQuestions(item, tabs) {
+    const located = [];
+    for (const tab of tabs) {
+      const questions = (item.children || []).filter(q => q.review_tab === tab.id);
+      for (const q of questions) {
+        const has = section => tab.sections.some(s => s.id === section);
+        if (!has(q.review_section)) continue;
+        const main = { tab, section:q.review_section, question:q };
+        located.push(main);
+        const node = refIndex.byItem.get(q);
+        if (node?.answerSource) main.answerSource = node;
+        const more = q.review_part;
+        if (!more) continue;
+        const moreTab = more.tab ? tabs.find(t => t.id === more.tab) : tab;
+        if (!moreTab?.sections.some(s => s.id === more.section)) continue;
+        const view = node?.readingItem || q;
+        const text = document.createElement('div');
+        const part = document.createElement('div');
+        text.innerHTML = view.body_html;
+        text.querySelectorAll(':scope > [data-review-part="more"]').forEach(node => part.append(node));
+        if (!part.childElementCount || !text.childElementCount) continue;
+        main.question = { ...view, title:q.review_title || q.title, body_html:text.innerHTML };
+        if (node?.readingItem) {
+          main.question.cue = node.cue;
+          main.question.body_html += reviewProjectLinks(view.jump_tabs);
+          delete main.question.jump_tabs;
+        }
+        const answerSource = reviewPartSource(node, 'more');
+        located.push({ tab:moreTab, section:more.section, answerSource, question:{
+          id:q.id+'-more', short:more.short, title:more.title,
+          cue:answerSource ? answerSource.cue : more.cue,
+          body_html:answerSource ? answerSource.item.body_html : part.innerHTML,
+          hints:answerSource?.item.hints
+        }});
+      }
+    }
+    return tabs.flatMap(t => t.sections.flatMap(s =>
+      located.filter(p => p.tab===t && p.section===s.id).map(p => ({...p, label:s.label}))));
+  }
+
+  function renderSectionQuestions(questions) {
+    questions = questions.filter(({question}) => !question.review_source_only);
+    if (!questions.length) return '';
+    return '<aside class="section-questions" data-review-followups aria-label="'+esc(questions[0].label)+'的面试追问">'+
+      '<div class="review-label">面试追问<span>'+questions.length+' 题</span></div>'+
+      questions.map(({question,answerSource}) => renderLeaf(question,true,'',null,answerSource)).join('')+'</aside>';
+  }
+
+  // An index-only prompt has no answer of its own. Its links resolve to live
+  // source nodes, including all children of a referenced work pillar.
+  function originalAnswerSources(question) {
+    return (question.references || []).map(ref => refIndex.nodes.get(ref.source))
+      .filter(n => n?.cid && n.editKey && !n.hint && !n.item.review_source_only);
+  }
+
+  // The supplement belongs to the question, never to the shared card object.
+  function appendReviewRelated(host, question) {
+    if (!host || host.querySelector('[data-review-related]')) return;
+    const box = document.createElement('div');
+    box.innerHTML = question.body_html || '';
+    const related = box.querySelector(':scope > p[data-review-related="1"]');
+    if (related) host.append(related);
+  }
+
+  function revealOriginalAnswer(question) {
+    const found = originalAnswerSources(question).map(n =>
+      appEl.querySelector('[data-review-source="'+CSS.escape(n.id)+'"]')).filter(Boolean);
+    if (!found.length) return;
+    for (const block of found) {
+      const sec = block.closest('.sec-block');
+      if (block.closest('.sec-pending-body[hidden]')) sec.querySelector('[data-toggle-pending-sec]')?.click();
+      const rows = block.matches('.leaf') ? [block] : block.querySelectorAll('.leaf');
+      rows.forEach(el => setAnswerOpen(el,true));
+      syncSectionToggleLabel(sec);
+      block.classList.add('wb-ref-focus');
+      setTimeout(()=>block.classList.remove('wb-ref-focus'),2600);
+    }
+    pointToReadingTarget(found[0],found[0].querySelector('.leaf-btn') || found[0]);
+  }
+
+  function focusProjectQuestion(id) {
+    if (!id) return;
+    const original = refPage()?.topic?.children?.find(q => q.id===id);
+    if (original?.review_source_only) {
+      revealOriginalAnswer(original);
+      return;
+    }
+    const leaf = appEl.querySelector('.section-questions .leaf[data-faq-id="'+CSS.escape(id)+'"]');
+    if (!leaf) return;
+    closeHintOverlay(false);
+    setAnswerOpen(leaf,true);
+    if (original?.review_point) {
+      const point=leaf.querySelector('.review-point[data-point="'+CSS.escape(original.review_point)+'"]');
+      if (point) point.open=true;
+    }
+    const head = leaf.querySelector('.leaf-row');
+    const trigger=original?.review_after ? leaf.closest('.section-questions')?.previousElementSibling : null;
+    const context=trigger?.matches('.leaf,.pillar') && trigger.offsetHeight<160 ? trigger : head;
+    const label=context.previousElementSibling;
+    pointToReadingTarget(label?.matches('.sec-row') ? label : context,head.querySelector('.leaf-btn'));
+  }
+
+  function questionUrl(group, item, entry) {
+    return '#faq/group/'+encodeURIComponent(group.id)+'/item/'+encodeURIComponent(item.id)+
+      (entry.tab.id ? '/tab/'+encodeURIComponent(entry.tab.id) : '')+'?ask='+encodeURIComponent(entry.question.id);
+  }
+
+  function gotoProjectQuestion(group, item, entry) {
+    const href = questionUrl(group,item,entry);
+    closeAllOverlays();
+    if (refPage()?.topic===item && (refPage()?.reviewTab === entry.tab.id || appEl.querySelector('.section-questions .leaf[data-faq-id="'+CSS.escape(entry.question.id)+'"]'))) {
+      if (location.hash !== href) history.replaceState(null,'',href);
+      desk.displayed=location.hash;
+      focusProjectQuestion(entry.question.id);
+    } else {
+      openInterviewItem(group.id,item.id,entry.tab.id);
+      history.replaceState(null,'',href);
+      desk.displayed=location.hash;
+      focusProjectQuestion(entry.question.id);
+    }
+  }
+
+  function showProjectQuestions(group, review) {
+    closeAllOverlays();
+    showDrawerShell();
+    const direct=review.entries.filter(e=>e.question.review_source_only).length;
+    const questions=review.entries.length-direct;
+    dKicker.textContent='追问速查 · '+[questions?questions+' 道追问':'',direct?direct+' 处原卡定位':''].filter(Boolean).join(' · ');
+    dTitle.textContent=entryName(group,review.item);
+    dFoot.hidden=dMeta.hidden=dDocTabs.hidden=dToc.hidden=true;
+    const nav = document.createElement('nav');
+    nav.className='review-index';
+    nav.setAttribute('aria-label','按业务板块查找追问');
+    const issues=projectIssues(book.byGroup.get(group.id),review.item);
+    for (const note of issues.filter(n=>!n.question)) {
+      nav.insertAdjacentHTML('beforeend',discussionNote(note,true));
+    }
+    let lastTab;
+    for (const entry of review.entries) {
+      if (entry.tab!==lastTab) {
+        lastTab=entry.tab;
+        const h=document.createElement('h3');
+        h.textContent=entry.tab.short || entry.tab.title;
+        if (entry.tab.family) h.textContent+=' · '+(entry.tab.source.short || entry.tab.source.title);
+        nav.append(h);
+      }
+      const jump=document.createElement('a');
+      jump.href=questionUrl(group,review.item,entry);
+      jump.innerHTML='<span>'+esc(entry.question.review_source_only ? '原卡定位' : entry.label)+'</span><strong>'+esc(entry.question.title)+'</strong>';
+      const note=issues.find(n=>n.question===entry.question.id);
+      if (note) jump.insertAdjacentHTML('beforeend',discussionNote(note));
+      jump.onclick = e => {
+        if(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        e.preventDefault();
+        gotoProjectQuestion(group,review.item,entry);
+      };
+      nav.append(jump);
+    }
+    dBody.replaceChildren(nav);
+    dBody.scrollTop=0;
+  }
+
+  // Tabbed projects keep their original modules. A single article is the
+  // overview, followed by the questions belonging to that project only.
+  function reviewBody(tab,tabs,answers=null) {
+    const detail=tab.source.overview_detail;
+    const link=detail ? '<div class="organic-details"><button class="detail-link" type="button" data-open-detail="'+esc(detail.id)+'">查看完整清单：'+esc(detail.title)+' ↗</button></div>' : '';
+    return reviewSourceIntro(tab,tabs)+renderSectionsList(tab.sections,null,answers)+link+
+      renderSourceDocs(tab.card.attached_docs);
+  }
+
+  // A single shell for both selected projects and on-demand resume material.
+  // A tab always changes the source chapter, never the type of answer.
+  function projectReader(item,tabs,tab,session,group=null) {
+    const entries=group ? sectionQuestions(item,tabs) : [];
+    const main=tabs.filter(t=>!t.alternate);
+    const labels=main.map(t=>{
+      return '<button type="button" data-review-tab="'+esc(t.id)+'" aria-current="'+
+        (t.id===(tab.family || tab.id)?'location':'false')+'">'+esc(t.short.split('：')[0])+'</button>';
+    });
+    const chapters=main.length>1 ? '<nav class="faq-jumps" aria-label="项目章节">'+labels.join('')+'</nav>' : '';
+    const find=entries.length ? '<button type="button" class="faq-mode review-find" data-review-outline aria-haspopup="dialog">追问速查 · '+entries.length+'</button>':'';
+    const bar='<div class="sticky-nav-bar faq-reader-bar project-reader" id="card-sticky-nav" data-project-reader="'+esc(tab.id || 'root')+'">'+
+      chapters+find+'</div>';
+    const answers=(sid,row)=>{
+      const after=row && (row.ref_id || row.id || row.num || row.title);
+      if (row && !after) return '';
+      return renderSectionQuestions(entries.filter(e=>e.tab===tab && e.section===sid && e.question.review_after===after));
+    };
+    const issues=projectIssues(session,item).filter(n=>!n.tab || n.tab===tab.id);
+    const body=issues.filter(n=>!n.question).map(n=>discussionNote(n,true)).join('')+reviewBody(tab,tabs,answers);
+    return {item,group,bar,body,entries,tab,tabs,issues};
+  }
+
+  function bindProjectReader(review,selectPage) {
+    // Keep preparation notes separate from the answer and its reusable source.
+    for (const note of review.issues.filter(n=>n.question)) {
+      const q=review.entries.find(e=>e.question.id===note.question)?.question;
+      if (!q) continue;
+      const source=q.review_source_only && originalAnswerSources(q)[0];
+      const block=source ? appEl.querySelector('[data-review-source="'+CSS.escape(source.id)+'"]') :
+        appEl.querySelector('.section-questions [data-faq-id="'+CSS.escape(q.id)+'"]');
+      const head=block?.querySelector(':scope > .leaf-row, :scope > .pillar-head');
+      if (head) head.insertAdjacentHTML('afterend',discussionNote(note,q.review_source_only));
+      else block?.insertAdjacentHTML('afterbegin',discussionNote(note,true));
+    }
+    appEl.querySelectorAll('[data-review-tab],[data-review-subtab]').forEach(btn=>{
+      btn.onclick=()=>selectPage(btn.dataset.reviewSubtab || btn.dataset.reviewTab);
+    });
+    appEl.querySelectorAll('.trial-flow-line [data-jump-card]').forEach(btn=>{
+      const dest=review.tabs.find(t=>t.cardId===review.tab.cardId && t.sourceTab===btn.dataset.jumpCard);
+      if (dest) btn.onclick=()=>selectPage(dest.id);
+    });
+    const find=appEl.querySelector('[data-review-outline]');
+    if (find) find.onclick=()=>showProjectQuestions(review.group,review);
+    revealFaqButton(appEl.querySelector('[data-review-tab][aria-current="location"]'));
+    const bar=appEl.querySelector('[data-project-reader]');
+    if (bar && !bar.childElementCount) bar.hidden=true;
+  }
+
+  function projectReview(group,item) {
+    const reader=state.faqReader || {};
+    if (!item?.review_card || state.editMode || reader.key || reader.searching || reader.outline) return null;
+    const tabs=reviewPages(item,state.data.cards);
+    const tab=tabs.find(t=>t.id===reader.tabId) || tabs[0];
+    return tab && projectReader(item,tabs,tab,book.byGroup.get(group.id),group);
+  }
+
+  function ownsAnswer(q) {
+    return !q.review_source_only && q.review_answer_ref==null && !!q.body_html;
+  }
+
+  function renderFaqView() {
+    appEl.style.removeProperty('--review-jump-height');
+    closeHintOverlay(false);
+    state.editTargets.clear();
+    state.hintRegistry.clear();
+    state.hintSeq = 0;
+    appEl.dataset.cardId = 'faq';
+    appEl.classList.toggle('is-edit-mode', state.editMode);
+
+    const faqData = state.data?.faq || { groups: [], total_count: 0 };
+    const allGroups = faqData.groups || [];
+    const regularGroups = allGroups.filter(g => !isTopicFaqGroup(g));
+    const topicGroups = allGroups.filter(g => isTopicFaqGroup(g) && !book.byGroup.has(g.id));
+    const prepGroups = allGroups.filter(g => isPrepFaqGroup(g));
+    const regularTotal = regularGroups.reduce((n, g) => n + (g.items || []).length, 0);
+
+    const filterCard = state.faqFilterCardId ? state.cardMap.get(state.faqFilterCardId) : null;
+    const isAllTopicsMode = !filterCard && state.activeFaqGroup === 'all-topics';
+    const isAllPrepMode = !filterCard && state.activeFaqGroup === 'all-prep';
+    const selectedGrp = (!filterCard && !isAllTopicsMode && !isAllPrepMode && state.activeFaqGroup && state.activeFaqGroup !== 'all')
+      ? allGroups.find(g => g.id === state.activeFaqGroup)
+      : null;
+    const isTopicView = isAllTopicsMode || isAllPrepMode || isTopicFaqGroup(selectedGrp);
+
+    const pageTitle = filterCard
+      ? compactCardName(filterCard)
+      : (isAllPrepMode
+          ? '初面备战 · 专题'
+          : (isAllTopicsMode
+              ? '方法论专题'
+              : (selectedGrp
+                  ? (isTopicFaqGroup(selectedGrp) ? selectedGrp.title : `${selectedGrp.title} · 常见问题`)
+                  : '面试常见问题')));
+    const interview = hasProjectReview(selectedGrp);
+    const chapter = interview ? interviewItemFor(selectedGrp, state.faqReader || {}) : null;
+    const readingChapter = !state.editMode && chapter;
+    const singleArticle = isInterviewArticle(readingChapter);
+    const soloTopic = !interview && isTopicFaqGroup(selectedGrp) && selectedGrp.items.length === 1 && selectedGrp.items[0].children?.length
+      ? selectedGrp.items[0] : null;
+    const review = projectReview(selectedGrp, chapter);
+    const topKickerText = filterCard ? '关联问答与专题' : (review ? entryName(selectedGrp,chapter) : readingChapter?.title || pageTitle);
+    mobHeadKicker.textContent = (isAllPrepMode || interview || isPrepFaqGroup(selectedGrp))
+      ? '初面定向备战'
+      : (isTopicView ? '负责人方法论专题' : '高频追问与破题提词');
+    mobHeadTitle.textContent = readingChapter?.title || pageTitle;
+
+    const totalDrafts = draftCountTotal();
+    const faqDrafts = draftCountForCard('faq');
+    const editBtnLabel = state.editMode
+      ? '退出改稿'
+      : (totalDrafts ? `改稿 · ${totalDrafts}` : '改稿');
+    const editToggleBtn = `<button type="button" class="meta-action-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" id="btn-toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${editBtnLabel}</span></button>`;
+    const draftBannerHtml = state.editMode ? `
+      <div class="draft-banner" role="status">
+        <span class="draft-banner-txt">改稿模式 · 点任意问题右侧「改」即可原位调整题干、破题提纲或展开答法${faqDrafts ? `（常见问题已暂存 ${faqDrafts} 处）` : ''}</span>
+        <div class="draft-banner-acts">
+          <button type="button" class="draft-banner-btn" id="btn-open-drafts-diff">查看差异${totalDrafts ? ` (${totalDrafts})` : ''}</button>
+        </div>
+      </div>
+    ` : '';
+
+    // Filter groups & items according to active group or linked card
+    const visibleGroups = [];
+    const allFaqDetailIds = [];
+    const allFaqDocs = [];
+    const seenDocIds = new Set();
+    let visibleCount = 0;
+
+    const candidateGroups = filterCard
+      ? allGroups
+      : (isAllPrepMode
+          ? prepGroups
+          : (isAllTopicsMode
+              ? topicGroups
+              : (selectedGrp ? [selectedGrp] : regularGroups)));
+
+    for (const grp of candidateGroups) {
+      const items = (grp.items || []).filter(it => {
+        if (chapter) return it === chapter;
+        if (!filterCard) return true;
+        return (it.card_ids || []).includes(filterCard.card_id);
+      });
+      if (!items.length && !selectedGrp) continue;
+      for (const it of items) {
+        for (const did of (it.detail_ids || [])) {
+          if (!allFaqDetailIds.includes(did)) allFaqDetailIds.push(did);
+        }
+        for (const doc of (it.related_docs || it.attached_docs || [])) {
+          if (doc && doc.id && !seenDocIds.has(doc.id)) {
+            allFaqDocs.push(doc);
+            seenDocIds.add(doc.id);
+          }
+        }
+      }
+      visibleCount += items.length;
+      // Edit only locally authored answers, never the body of a reused answer.
+      const editable=state.editMode && !isMob() && chapter?.review_card
+        ? items.map(it=>({...it,children:(it.children || []).filter(ownsAnswer)})) : items;
+      visibleGroups.push({ ...grp, filteredItems: editable });
+    }
+
+    const answerJumps = [];
+    // Mixed card results put the related sections next to the regular questions.
+    const mixedCard = filterCard && visibleGroups.some(g => !isTopicFaqGroup(g));
+    const indexOnly = isAllTopicsMode || isAllPrepMode || (filterCard && !mixedCard);
+    const showTopicIndex = group => !state.editMode && indexOnly && isTopicFaqGroup(group);
+    for (const g of visibleGroups) {
+      for (const item of g.filteredItems) {
+        const key = faqItemKey(g, item);
+        if (!item.children?.length) answerJumps.push(faqJumpButton(item, key));
+        else if (!showTopicIndex(g)) {
+          for (const ch of item.children) {
+            answerJumps.push(faqJumpButton(ch, key + ':c:' + ch.id, '', interview && ch.review_tab && !state.editMode));
+          }
+        }
+      }
+    }
+    if (readingChapter?.review_card && !review) {
+      answerJumps.unshift('<button type="button" data-review-overview>项目总览</button>');
+    }
+    const hasReturnToCard = Boolean(state.returnCardToFaqCtx);
+
+    const stickyBarHtml = !singleArticle && answerJumps.length ? `
+      <div class="sticky-nav-bar faq-reader-bar" id="card-sticky-nav">
+        ${hasReturnToCard ? `<button type="button" class="faq-return" data-action="back-from-faq" title="返回 ${esc(state.returnCardToFaqCtx.label)}">← 返回原卡</button>` : ''}
+        <nav class="faq-jumps" aria-label="直达答法">${answerJumps.join('')}</nav>
+        <button type="button" class="faq-mode" data-faq-toggle>全部提纲</button>
+        ${state.editMode && totalDrafts ? `<button type="button" class="faq-quick-edit" data-action="open-diff">差异 (${totalDrafts})</button>` : ''}
+        <button type="button" class="faq-quick-edit" data-action="toggle-edit" aria-label="当前页${editBtnLabel}" title="${editBtnLabel}" aria-pressed="${state.editMode}">${ICO_EDIT}</button>
+        <button type="button" class="faq-top" data-scroll-top aria-label="回到顶部" title="回到顶部">${ICO_TRI}</button>
+      </div>` : '';
+
+    const filterBarHtml = filterCard && visibleCount ? `
+      <div class="faq-filter-bar">
+        <span class="faq-filter-txt">${mixedCard ? `共 ${answerJumps.length} 道题` : `共 ${visibleCount} 项`}</span>
+        <button type="button" class="faq-filter-clear" data-clear-faq-filter>查看全部常见问题（${regularTotal}）</button>
+      </div>
+    ` : '';
+
+    let soloHeading = '';
+    let soloLinks = '';
+    let bodyHtml = '';
+    if (readingChapter && !singleArticle && !review) {
+      const links = !readingChapter.interview_answers && renderLeafJumps(readingChapter, true);
+      const goal = readingChapter.goal || readingChapter.cue;
+      soloHeading = (goal ? `<p class="faq-topic-goal">${formatFaqIntroHtml(goal)}</p>` : '')
+        + (links ? `<div class="faq-related">关联项目 ${links}</div>` : '');
+    }
+    if (review) {
+      bodyHtml = review.body;
+    } else if (visibleCount === 0) {
+      const emptyScopeName = filterCard
+        ? `「${compactCardName(filterCard)}」`
+        : (selectedGrp ? `「${selectedGrp.title}」分类下` : '当前题库');
+      bodyHtml = `
+        <div class="faq-empty-box">
+          <h2 class="faq-empty-title">${esc(emptyScopeName)}还没有收录常见问题</h2>
+          <button type="button" class="faq-filter-clear" data-clear-faq-filter>查看全部常见问题</button>
+        </div>
+      `;
+    } else {
+      let secIdx = 0;
+      bodyHtml = visibleGroups.filter(g => g.filteredItems.length > 0).map(grp => {
+        const curSecIdx = secIdx++;
+        const itemsHtml = grp.filteredItems.map((it, i) => {
+          const num = it.num || `Q${i + 1}`;
+          if (it.children && it.children.length) {
+            const pKey = faqItemKey(grp, it);
+            if (showTopicIndex(grp)) {
+              return `<article class="faq-index-topic">
+                <button type="button" class="faq-index-title" data-topic-group="${esc(grp.id)}" ${grp.items.length > 1 ? `data-answer-key="${esc(pKey + ':c:' + it.children[0].id)}"` : ''}>${esc(it.title)} ${ICO_TRI}</button>
+                <p>${formatFaqIntroHtml(it.goal || it.cue)}</p>
+                <div class="faq-index-links">${it.children.map(ch => faqJumpButton(ch, pKey + ':c:' + ch.id, grp.id)).join('')}</div>
+              </article>`;
+            }
+            state.editTargets.set(pKey, {
+              key: pKey,
+              cardId: 'faq',
+              cardTitle: '常见问题',
+              tabId: grp.id,
+              tabLabel: grp.short || grp.title,
+              sectionId: 'faq',
+              sectionLabel: grp.short || grp.title,
+              targetType: 'pillar',
+              isFaqTopic: true,
+              targetLabel: `专题 ${num}`,
+              before: { title: it.title || '', goal: it.goal || it.cue || '' },
+            });
+            const pDraft = state.editMode ? getDraftForKey(pKey) : null;
+            const topicJumps = renderLeafJumps(it, true);
+            const topicOrganic = renderOrganicLinks(it);
+            const isEditingTopicHead = Boolean(state.editMode && state.activeEditKey === pKey);
+            const childrenHtml = it.children.map((ch, cIdx) => {
+              const chId = ch.id || `c${cIdx + 1}`;
+              const rawNum = ch.num !== undefined && ch.num !== null && String(ch.num).trim() !== ''
+                ? String(ch.num).trim()
+                : String(cIdx);
+              const entry = singleArticle
+                ? { ...ch, jump_tabs: [...(it.jump_tabs || []), ...(ch.jump_tabs || [])] }
+                : ch;
+              return renderLeaf(entry, true, rawNum, {
+                cardId: 'faq',
+                cardTitle: '常见问题',
+                tabId: grp.id,
+                tabLabel: grp.short || grp.title,
+                sectionId: 'faq',
+                sectionLabel: `${grp.short || grp.title} · ${num}`,
+                key: `${pKey}:c:${chId}`,
+                targetType: 'faq_child',
+              });
+            }).join('');
+
+            const headHtml = isEditingTopicHead
+              ? `<div class="faq-topic-editing">${renderInlineEditor(pKey)}</div>`
+              : (() => {
+                  const dispTitle = pDraft?.fields?.title?.after ?? (it.title || '');
+                  const dispGoal = pDraft?.fields?.goal?.after ?? (it.goal || it.cue || '');
+                  const badge = (state.editMode && pDraft) ? '<span class="draft-badge">草稿</span>' : '';
+                  const editBtn = state.editMode
+                    ? `<button type="button" class="inline-edit-trigger" data-start-edit="${esc(pKey)}">${pDraft ? '续改' : '改'}</button>`
+                    : '';
+                  const noteHtml = (state.editMode && pDraft?.note)
+                    ? `<div class="draft-note-line">批注：${esc(pDraft.note)}</div>`
+                    : '';
+                  const links = topicJumps ? `<div class="faq-related">关联项目 ${topicJumps}</div>` : '';
+                  if (it === soloTopic) soloLinks = links;
+                  return `<div class="faq-topic-heading">
+                    <div class="title-row"><h2>${esc(dispTitle)}${badge}</h2>${editBtn}</div>
+                    ${dispGoal ? `<p class="faq-topic-goal">${formatFaqIntroHtml(dispGoal)}</p>` : ''}
+                    ${it === soloTopic ? '' : links}
+                    ${noteHtml}
+                  </div>`;
+                })();
+
+            if (it === soloTopic) soloHeading = headHtml;
+            const compact = mixedCard && isTopicFaqGroup(grp) && !state.editMode;
+            return `<div class="faq-topic${pDraft ? ' has-draft' : ''}" data-faq-id="${esc(it.id)}" data-edit-key="${esc(pKey)}">
+              ${it === soloTopic || it === readingChapter || compact ? '' : headHtml}
+              ${topicOrganic}
+              <div class="faq-topic-children">${childrenHtml}</div>
+            </div>`;
+          }
+          return renderLeaf(it, true, num, {
+            cardId: 'faq',
+            cardTitle: '常见问题',
+            tabId: grp.id,
+            tabLabel: grp.short || grp.title,
+            sectionId: 'faq',
+            sectionLabel: grp.short || grp.title,
+            key: faqItemKey(grp, it),
+            targetType: 'faq_item',
+          });
+        }).join('');
+        return `<section class="sec-block faq-sec${curSecIdx === 0 ? ' is-first' : ''}" data-sec-anchor="sec-${curSecIdx}" data-sec-label="${esc(grp.title)}">
+          ${selectedGrp ? '' : `<h2 class="faq-group-title">${esc(grp.short || grp.title)}
+            ${mixedCard && isTopicFaqGroup(grp) && !state.editMode
+              ? `<button type="button" class="faq-open-topic" data-topic-group="${esc(grp.id)}">查看完整专题 ↗</button>` : ''}
+          </h2>`}
+          ${itemsHtml}
+        </section>`;
+      }).join('');
+    }
+
+    appEl.innerHTML = `
+      <header${interview && !state.editMode ? ` data-interview-title="${esc(pageTitle)}"` : ''}>
+        <div class="top-meta">
+          <div class="top-meta-left">
+            <h1 class="faq-context">${esc(topKickerText)}</h1>
+            ${hasReturnToCard ? `<button type="button" class="back-resume-btn" data-action="back-from-faq">← 返回 ${esc(state.returnCardToFaqCtx.label)}</button>` : ''}
+          </div>
+          <div class="top-actions">
+            ${review && (isMob() || !chapter.children?.some(ownsAnswer)) ? '' : editToggleBtn}
+            <button type="button" class="meta-action-btn btn-sim-open" id="btn-sim-open">${ICO_PHONE}<span>手机预览</span></button>
+          </div>
+        </div>
+        ${filterCard ? `<div class="title-row"><h2>${esc(pageTitle)}</h2></div>` : ''}
+        ${soloHeading}
+        ${!selectedGrp && !filterCard ? `<button type="button" class="faq-mobile-switch" data-topic-group="${isAllTopicsMode ? 'all' : 'all-topics'}">${isAllTopicsMode ? '常见问题' : '方法论专题'} ${ICO_TRI}</button>` : ''}
+      </header>
+      ${filterBarHtml}
+      ${review ? review.bar : stickyBarHtml}
+      ${draftBannerHtml}
+      ${bodyHtml}
+      ${soloLinks}
+    `;
+
+    // Sync mobile scrolled header actions
+    const mobBackBtn = hasReturnToCard
+      ? `<button type="button" class="mob-head-btn" data-action="back-from-faq">← 返回${state.returnCardToFaqCtx.shortCode ? ' ' + esc(state.returnCardToFaqCtx.shortCode) : ''}</button>`
+      : '';
+    const mobDiffBtn = (state.editMode && totalDrafts)
+      ? `<button type="button" class="mob-head-btn is-diff" data-action="open-diff">差异 (${totalDrafts})</button>`
+      : '';
+    mobHeadActs.innerHTML = `
+      ${mobBackBtn}
+      ${mobDiffBtn}
+      <button type="button" class="mob-head-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" data-action="toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${state.editMode ? '退出' : (totalDrafts ? `改稿·${totalDrafts}` : '改稿')}</span></button>
+    `;
+
+    const faqPseudoCard = {
+      card_id: 'faq',
+      isFaqView: true,
+      detail_ids: review?.tab.card.detail_ids || allFaqDetailIds,
+      attached_docs: review?.tab.card.attached_docs || allFaqDocs,
+    };
+    mobHeadActs.querySelectorAll('[data-action="back-from-faq"]').forEach(btn => {
+      btn.onclick = () => restoreCardFromFaq();
+    });
+    mobHeadActs.querySelectorAll('[data-action="toggle-edit"]').forEach(btn => {
+      btn.onclick = () => toggleEditMode(faqPseudoCard);
+    });
+    mobHeadActs.querySelectorAll('[data-action="open-diff"]').forEach(btn => {
+      btn.onclick = () => openDraftDiffDrawer();
+    });
+
+    appEl.querySelectorAll('[data-action="back-from-faq"]').forEach(btn => {
+      btn.onclick = () => restoreCardFromFaq();
+    });
+    appEl.querySelectorAll('[data-clear-faq-filter]').forEach(btn => {
+      btn.onclick = () => selectFaq({ groupId: 'all', preserveReturnCard: Boolean(state.returnCardToFaqCtx) });
+    });
+
+    projectControls(review);
+    bindCardInteractions(faqPseudoCard);
+    bindFaqReader(singleArticle);
+    mountReferences();
+    bindProjectFollowups(readingChapter);
+    // In live interview mode navigation belongs to the question, not its progress log.
+    if (readingChapter?.interview_answers || readingChapter?.review_home) {
+      appEl.querySelectorAll('.leaf > .faq-related, .leaf > .faq-extras:not(:has(.organic-details))').forEach(el=>el.hidden=true);
+    }
+    if (readingChapter?.review_home) {
+      const home=appEl.querySelector('.leaf-body');
+      home?.classList.add('interview-home');
+      mountStudyHome(home,selectedGrp);
+    }
+    if (isMob() && readingChapter && !readingChapter.review_home && selectedGrp.items.some(it=>it.review_home)) {
+      const tools = appEl.querySelector('header .top-actions');
+      const home = document.createElement('button');
+      home.type='button';
+      home.className='meta-action-btn interview-home-link';
+      home.textContent='回到总览';
+      home.onclick=()=>isMob()?selectFaq({groupId:selectedGrp.id}):visit(studyUrl(book.current),false);
+      tools.prepend(home);
+    }
+    if (review) {
+      markInterviewItem(faqItemKey(selectedGrp, review.item));
+      bindProjectReader(review,key=>openInterviewItem(selectedGrp.id,review.item.id,key));
+    }
+    const overview = appEl.querySelector('[data-review-overview]');
+    if (overview) {
+      const tabs = reviewPages(chapter,state.data.cards);
+      const entry = sectionQuestions(chapter,tabs).find(e => e.question.id === refIndex.byEdit.get(state.faqReader?.key)?.item.id);
+      if (entry) {
+        overview.title='回到项目 · '+entry.tab.short;
+        overview.textContent = '回到项目 · ' + (isMob()?entry.tab.short:entry.tab.short.split('：')[0]);
+        overview.onclick = () => gotoProjectQuestion(selectedGrp,chapter,entry);
+      } else overview.onclick = () => openInterviewItem(selectedGrp.id, chapter.id);
+    }
+  }
+
+  function renderResumeView() {
+    delete appEl.dataset.cardId;
+    const doc = selectedResume(desk.resumeId);
+    if(!doc && !isMob())return viewMarkup('<h1>还没有简历</h1><p>把想用的版本交给 Agent。暂时没有简历也能先整理经历。</p>','resume');
+    if (doc && !isMob()) return renderResumeStudy(doc);
+    mobHeadKicker.textContent = '三层钻取 · 顶层简历视角';
+    mobHeadTitle.textContent = '简历';
+    mobHeadActs.innerHTML = '';
+
+    appEl.innerHTML = `
+      <header style="margin-bottom:14px;">
+        <div class="top-meta">
+          <span class="kicker">简历层→ 点击任一项目直达对应工作总表</span>
+          <div class="top-actions">
+            <button type="button" class="meta-action-btn btn-sim-open" id="btn-sim-open">${ICO_PHONE}<span>手机预览</span></button>
+          </div>
+        </div>
+      </header>
+      <article class="resume-view">${state.data.resume.html}</article>
+    `;
+
+    bindHintTriggers();
+
+    const simBtn = document.getElementById('btn-sim-open');
+    if (simBtn) simBtn.onclick = () => {
+      closeHintOverlay(false);
+      document.body.classList.add('is-mobile-sim');
+    };
+
+    appEl.querySelectorAll('[data-jump-card]').forEach(btn => {
+      btn.onclick = () => selectCard(btn.dataset.jumpCard, { fromResume: true });
+    });
+  }
+
+  function rerenderCardPreservingView(card, focusKey = '') {
+    const prevScroll = mainWrap.scrollTop;
+    const closingEditor = state.view === 'faq' && !state.activeEditKey
+      ? appEl.querySelector('.faq-sec .leaf.is-editing') : null;
+    const openKeys = new Set(
+      [...appEl.querySelectorAll('.leaf.is-open[data-edit-key]')].map(el => el.dataset.editKey)
+    );
+    const openPendingSecs = new Set(
+      [...appEl.querySelectorAll('.sec-block.is-pending-rewrite')]
+        .filter(sec => {
+          const pb = sec.querySelector('.sec-pending-body');
+          return pb && !pb.hidden;
+        })
+        .map(sec => sec.dataset.secAnchor)
+    );
+    if (state.view === 'faq' || card?.isFaqView) {
+      renderFaqView();
+    } else {
+      renderCardView(card || state.cardMap.get(state.activeCardId));
+    }
+    decorateDesktop();
+    if (openPendingSecs.size) {
+      appEl.querySelectorAll('.sec-block.is-pending-rewrite').forEach(sec => {
+        if (openPendingSecs.has(sec.dataset.secAnchor)) {
+          const pb = sec.querySelector('.sec-pending-body');
+          const pBtn = sec.querySelector('[data-toggle-pending-sec]');
+          const expBtn = sec.querySelector('[data-expand-sec]');
+          if (pb) pb.hidden = false;
+          if (pBtn) {
+            pBtn.textContent = '收起旧稿';
+            pBtn.setAttribute('aria-expanded', 'true');
+          }
+          if (expBtn) expBtn.hidden = false;
+        }
+      });
+    }
+    if (state.view === 'faq') {
+      const editing = appEl.querySelector('.faq-sec .leaf.is-editing');
+      if (editing) editing.dataset.prevScroll = String(prevScroll);
+    } else if (openKeys.size) {
+      appEl.querySelectorAll('.leaf[data-edit-key]').forEach(leaf => {
+        if (openKeys.has(leaf.dataset.editKey)) {
+          leaf.classList.add('is-open');
+          const body = leaf.querySelector('.leaf-body');
+          const btn = leaf.querySelector('.leaf-btn');
+          if (body) body.hidden = false;
+          if (btn) btn.setAttribute('aria-expanded', 'true');
+          syncSectionToggleLabel(leaf.closest('.sec-block'));
+        }
+      });
+      appEl.querySelectorAll('.sec-block').forEach(sec => syncSectionToggleLabel(sec));
+    }
+    mainWrap.scrollTop = Number(closingEditor?.dataset.prevScroll ?? prevScroll);
+    updateScrolledHeader();
+    if (focusKey) {
+      const form = appEl.querySelector(`.draft-editor[data-draft-form="${CSS.escape(focusKey)}"]`);
+      const firstField = form?.querySelector('input[type="text"], textarea');
+      if (firstField) firstField.focus({ preventScroll: true });
+    }
+  }
+
+  async function saveDraftFromForm(card, form, key) {
+    if (state.editSaving) return;
+    const meta = state.editTargets.get(key);
+    if (!meta) return;
+    const errEl = form.querySelector('[data-de-err]');
+    const saveBtn = form.querySelector('[data-de-save]');
+    const showErr = msg => {
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.hidden = !msg;
+    };
+    showErr('');
+
+    const fd = new FormData(form);
+    const note = String(fd.get('note') || '').trim();
+    const fields = {};
+    if (meta.targetType === 'lead') {
+      fields.lead = {
+        before: meta.before.lead,
+        after: String(fd.get('lead') || '').trim(),
+        before_html: meta.before.lead_html || '',
+      };
+    } else if (meta.targetType === 'overview') {
+      fields.overview = { before: meta.before.overview, after: String(fd.get('overview') || '').trim() };
+    } else if (meta.targetType === 'pillar') {
+      fields.title = { before: meta.before.title, after: String(fd.get('title') || '').trim() };
+      fields.goal = { before: meta.before.goal, after: String(fd.get('goal') || '').trim() };
+    } else if (meta.isOpenMode) {
+      fields.title = { before: meta.before.title, after: String(fd.get('title') || '').trim() };
+      fields.body_text = {
+        before: meta.before.body_text,
+        after: String(fd.get('body_text') || '').trim(),
+        before_html: meta.before.body_html || '',
+      };
+    } else {
+      fields.title = { before: meta.before.title, after: String(fd.get('title') || '').trim() };
+      fields.cue = { before: meta.before.cue, after: String(fd.get('cue') || '').trim() };
+      fields.body_text = {
+        before: meta.before.body_text,
+        after: String(fd.get('body_text') || '').trim(),
+        before_html: meta.before.body_html || '',
+      };
+    }
+
+    // Collect any L2.5 inline hint sub-fields rendered inside the form
+    form.querySelectorAll('[data-hint-card]').forEach(cardEl => {
+      const hk = cardEl.dataset.hintCard || '';
+      if (!hk) return;
+      const b = meta.before.hints?.[hk] || { title: hk, body_text: '', body_html: '' };
+      const tVal = String(fd.get(`hint::${hk}::title`) || '').trim();
+      const bVal = String(fd.get(`hint::${hk}::body_text`) || '').trim();
+      fields[`hint::${hk}::title`] = { before: b.title, after: tVal };
+      fields[`hint::${hk}::body_text`] = { before: b.body_text, after: bVal, before_html: b.body_html || '' };
+    });
+
+    state.editSaving = true;
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '暂存中…'; }
+    try {
+      const resp = await deskFetch('/api/drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          key,
+          revision:acceptedVersion,base:draftBase[key]||null,
+          card_id: meta.cardId,
+          card_title: meta.cardTitle,
+          tab_id: meta.tabId,
+          tab_label: meta.tabLabel,
+          section_id: meta.sectionId,
+          section_label: meta.sectionLabel,
+          target_type: meta.targetType,
+          target_label: meta.targetLabel,
+          fields,
+          note,
+        }),
+      });
+      if (!resp.ok) {
+        const errObj = await resp.json().catch(() => ({}));
+        throw new Error(errObj.error || `HTTP ${resp.status}`);
+      }
+      const res = await resp.json();
+      if (res.edit) state.draftEdits[key] = res.edit;
+      else delete state.draftEdits[key];
+      state.activeEditKey = null;
+      rerenderCardPreservingView(card);
+    } catch (err) {
+      showErr(`暂存失败（已保留你的输入）：${err?.message || '请检查本地服务是否运行'}`);
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '暂存草稿'; }
+    } finally {
+      state.editSaving = false;
+    }
+  }
+
+  async function revertSingleDraft(key, card = null) {
+    try {
+      const resp = await deskFetch(`/api/drafts?key=${encodeURIComponent(key)}&base=${draftBase[key]||""}`, { method: 'DELETE' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      delete state.draftEdits[key];
+      if (state.activeEditKey === key) state.activeEditKey = null;
+      if (card) rerenderCardPreservingView(card);
+      else if (state.view === 'faq') rerenderCardPreservingView({ isFaqView: true });
+      else if (state.view === 'card') rerenderCardPreservingView(state.cardMap.get(state.activeCardId));
+      return true;
+    } catch (err) {
+      window.alert(`还原失败：${err?.message || '请检查本地服务'}`);
+      return false;
+    }
+  }
+
+  async function clearAllDrafts() {
+    if (!draftCountTotal()) return;
+    if (!window.confirm(`确定清空全部 ${draftCountTotal()} 处未落库草稿并还原正式版吗？此操作无法撤销。`)) return;
+    try {
+      const resp = await deskFetch('/api/drafts?all=1&at='+draftToken, { method: 'DELETE' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      state.draftEdits = {};
+      state.activeEditKey = null;
+      closeDrawer(false);
+      if (state.view === 'faq') rerenderCardPreservingView({ isFaqView: true });
+      else if (state.view === 'card') rerenderCardPreservingView(state.cardMap.get(state.activeCardId));
+    } catch (err) {
+      window.alert(`清空失败：${err?.message || '请检查本地服务'}`);
+    }
+  }
+
+  function openDraftDiffDrawer() {
+    state.drawerReqSeq += 1;
+    const entries = Object.values(state.draftEdits || {})
+      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+
+    const fieldNameMap = {
+      lead: '总背景',
+      overview: '段落总览',
+      title: '标题',
+      cue: '外层提词',
+      goal: '主干目的',
+      body_text: '正文',
+    };
+    const formatFieldLabel = fk => {
+      if (fieldNameMap[fk]) return fieldNameMap[fk];
+      const hm = fk.match(/^hint::(.+?)::(title|body_text)$/);
+      if (hm) return `问号详情「${hm[1]}」${hm[2] === 'title' ? '标题' : '正文'}`;
+      return fk;
+    };
+
+    dBody.classList.remove('prose');
+    dDocTabs.hidden = true;
+    dToc.hidden = true;
+    dMeta.hidden = false;
+    dMeta.textContent = '暂存于工作台本地 data/draft_edits.json · 不经确认绝不改写正式库';
+    dKicker.textContent = '改稿草稿箱 · 差异对照';
+    dTitle.textContent = entries.length ? `待校准草稿（${entries.length} 处）` : '当前暂无暂存草稿';
+
+    if (!entries.length) {
+      dBody.innerHTML = `<div class="dd-empty">
+        <p>目前没有未落库的改稿草稿。</p>
+        <p>在「改稿模式」下点任意条目右侧的 <strong>改</strong> 即可原位调整，改完在这里查看前后差异，并在聊天里告诉我「看下草稿」即可对比校准。</p>
+      </div>`;
+    } else {
+      dBody.innerHTML = `
+        <div class="dd-tip">
+          <span>在聊天中告诉我「看下草稿」，我会直接读取这些差异提炼你的口吻并给候选定稿，等你拍板再落库。</span>
+          <button type="button" class="de-btn is-danger" id="dd-clear-all">清空全部草稿</button>
+        </div>
+        <div class="dd-list">
+          ${entries.map(e => {
+            const loc = [e.card_title?.split('｜')[0] || e.card_id, e.tab_label, e.section_label, e.target_label].filter(Boolean).join(' · ');
+            const fieldsHtml = Object.entries(e.fields || {}).map(([fk, fv]) => `
+              <div class="dd-field">
+                <div class="dd-flbl">${esc(formatFieldLabel(fk))}</div>
+                <div class="dd-before"><span class="dd-tag">正式版</span><pre class="dd-pre">${esc(fv.before || '（空）')}</pre></div>
+                <div class="dd-after"><span class="dd-tag is-after">草稿版</span><pre class="dd-pre">${esc(fv.after || '（空）')}</pre></div>
+              </div>
+            `).join('');
+            return `<article class="dd-item">
+              <header class="dd-item-head">
+                <div class="dd-loc">${esc(loc)}</div>
+                <div class="dd-item-acts">
+                  <button type="button" class="dd-act" data-dd-jump="${esc(e.card_id)}" data-dd-tab="${esc(e.tab_id || '')}" data-dd-key="${esc(e.key)}">定位编辑</button>
+                  <button type="button" class="dd-act is-danger" data-dd-revert="${esc(e.key)}">还原</button>
+                </div>
+              </header>
+              ${fieldsHtml}
+              ${e.note ? `<div class="dd-note">批注：${esc(e.note)}</div>` : ''}
+            </article>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    dFoot.hidden = false;
+    dPrev.style.visibility = 'hidden';
+    dNext.style.visibility = 'hidden';
+    dCounter.textContent = entries.length ? `共 ${entries.length} 处草稿` : '';
+
+    showDrawerShell(true);
+
+    const clearBtn = document.getElementById('dd-clear-all');
+    if (clearBtn) clearBtn.onclick = () => clearAllDrafts();
+    dBody.querySelectorAll('[data-dd-revert]').forEach(btn => {
+      btn.onclick = async () => {
+        const ok = await revertSingleDraft(btn.dataset.ddRevert);
+        if (ok) openDraftDiffDrawer();
+      };
+    });
+    dBody.querySelectorAll('[data-dd-jump]').forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.ddJump;
+        const tid = btn.dataset.ddTab;
+        const key = btn.dataset.ddKey;
+        closeDrawer(false);
+        state.editMode = true;
+        state.activeEditKey = key;
+        if (cid === 'faq') {
+          const faqGrpId = tid || (key ? key.split('::')[1] : '');
+          selectFaq({ groupId: resolveFaqNavGroupForId(faqGrpId), editKey: key });
+          return;
+        }
+        if (tid && tid !== 'root') state.activeTabByCard[cid] = tid;
+        selectCard(cid);
+      };
+    });
+  }
+
+  function toggleEditMode(card) {
+    const chapter=!isMob() && currentProject();
+    if (chapter?.review_card && !state.editMode) {
+      const ask=new URLSearchParams(location.hash.split('?')[1]).get('ask');
+      const group=state.data.faq.groups.find(g=>g.id===state.activeFaqGroup);
+      const owned=chapter.children?.filter(ownsAnswer) || [];
+      const target=owned.find(q=>q.id===ask || q.id+'-more'===ask) ||
+        owned.find(q=>q.review_tab===state.faqReader?.tabId) || owned[0];
+      if (!target) return;
+      rememberReading();
+      desk.editOrigin={hash:location.hash,topic:chapter.id};
+      state.editMode=true;
+      state.faqReader={projectId:chapter.id,key:questionKey(group,chapter,target)};
+      renderAll();
+      mainWrap.scrollTop=0;
+      updateScrolledHeader();
+      return;
+    }
+    if (state.editMode && chapter?.review_card && desk.editOrigin?.topic===chapter.id) {
+      const origin=desk.editOrigin.hash;
+      desk.editOrigin=null;
+      state.editMode=false;
+      state.activeEditKey=null;
+      history.replaceState(null,'',origin);
+      // The edit menu is above the fold. If the reader had to return to
+      // the header, land back at the addressed question on leaving edit mode.
+      displayRoute(!origin.includes('?ask=') || desk.places.get(origin)?.top>0);
+      return;
+    }
+    state.editMode = !state.editMode;
+    if (!state.editMode) state.activeEditKey = null;
+    rerenderCardPreservingView(card);
+  }
+
+  function bindCardInteractions(card) {
+    const toggleEditBtn = document.getElementById('btn-toggle-edit');
+    if (toggleEditBtn) toggleEditBtn.onclick = () => toggleEditMode(card);
+    appEl.querySelectorAll('[data-action="toggle-edit"]').forEach(btn => {
+      btn.onclick = () => toggleEditMode(card);
+    });
+
+    const diffBtn = document.getElementById('btn-open-drafts-diff');
+    if (diffBtn) diffBtn.onclick = () => openDraftDiffDrawer();
+    appEl.querySelectorAll('[data-action="open-diff"]').forEach(btn => {
+      btn.onclick = () => openDraftDiffDrawer();
+    });
+
+    appEl.querySelectorAll('[data-scroll-top]').forEach(btn => {
+      btn.onclick = () => mainWrap.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    appEl.querySelectorAll('[data-jump-sec]').forEach(btn => {
+      btn.onclick = () => scrollToSection(btn.dataset.jumpSec);
+    });
+
+    appEl.querySelectorAll('[data-start-edit]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const key = btn.dataset.startEdit;
+        state.activeEditKey = key;
+        rerenderCardPreservingView(card, key);
+      };
+    });
+
+    const activeForm = appEl.querySelector('.draft-editor[data-draft-form]');
+    if (activeForm) {
+      const key = activeForm.dataset.draftForm;
+      activeForm.onsubmit = e => {
+        e.preventDefault();
+        saveDraftFromForm(card, activeForm, key);
+      };
+      activeForm.addEventListener('keydown', e => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          saveDraftFromForm(card, activeForm, key);
+        }
+      });
+      function wireFormCounterInputs(rootEl) {
+        rootEl.querySelectorAll('input[name], textarea[name]').forEach(el => {
+          if (el.dataset.vlenBound) return;
+          el.dataset.vlenBound = '1';
+          el.addEventListener('input', () => {
+            const fname = el.getAttribute('name') || '';
+            const counter = activeForm.querySelector(`[data-vlen-for="${CSS.escape(fname)}"]`);
+            if (!counter) return;
+            const rawVal = el.value.trim();
+            const meta = state.editTargets.get(key);
+            const isFaqField = meta?.targetType === 'faq_item';
+            const isFaqChild = meta?.targetType === 'faq_child';
+            const isFaqTopic = meta?.targetType === 'pillar' && Boolean(meta?.isFaqTopic);
+            if (fname === 'cue') counter.textContent = `${visualLen(rawVal)}/${isFaqField ? 105 : (isFaqChild ? 360 : 70)}`;
+            else if (fname === 'goal') counter.textContent = `${visualLen(rawVal)}/${isFaqTopic ? 220 : 95}`;
+            else if (fname === 'title') {
+              const lim = isFaqTopic
+                ? 65
+                : (isFaqField ? 42 : (isFaqChild ? 65 : (meta?.targetType === 'pillar' ? 20 : (el.value.includes('｜') ? 20 : 18))));
+              counter.textContent = `${visualLen(rawVal)}/${lim}`;
+            } else if (fname === 'body_text') {
+              counter.textContent = isFaqField
+                ? `${bodyVisualLen(rawVal)}/520`
+                : (isFaqChild ? `${bodyVisualLen(rawVal)}/3500` : `${bodyVisualLen(rawVal)} 视觉字`);
+            } else if (/^hint::.+?::title$/.test(fname)) {
+              counter.textContent = `${visualLen(rawVal)}/${isFaqChild ? 60 : 24}`;
+            } else if (/^hint::.+?::body_text$/.test(fname)) {
+              counter.textContent = `${bodyVisualLen(rawVal)}/${isFaqChild ? 800 : 260}`;
+            } else {
+              counter.textContent = `${visualLen(rawVal)} 视觉字`;
+            }
+          });
+        });
+      }
+      wireFormCounterInputs(activeForm);
+      const syncHintsBtn = activeForm.querySelector('[data-de-sync-hints]');
+      if (syncHintsBtn) {
+        syncHintsBtn.onclick = () => {
+          const bodyEl = activeForm.querySelector('textarea[name="body_text"]');
+          const listEl = activeForm.querySelector('[data-de-hints-list]');
+          if (!bodyEl || !listEl) return;
+          const existingCards = new Set(
+            [...listEl.querySelectorAll('[data-hint-card]')].map(c => c.dataset.hintCard)
+          );
+          const isFaqChildForm = state.editTargets.get(key)?.targetType === 'faq_child';
+          for (const hk of extractHintKeysFromMd(bodyEl.value)) {
+            if (!existingCards.has(hk)) {
+              listEl.insertAdjacentHTML('beforeend', buildHintCardEditorHtml(hk, hk, '', isFaqChildForm));
+              existingCards.add(hk);
+            }
+          }
+          wireFormCounterInputs(listEl);
+        };
+      }
+      const cancelBtn = activeForm.querySelector('[data-de-cancel]');
+      if (cancelBtn) {
+        cancelBtn.onclick = () => {
+          state.activeEditKey = null;
+          rerenderCardPreservingView(card);
+        };
+      }
+      const revertBtn = activeForm.querySelector('[data-de-revert]');
+      if (revertBtn) {
+        revertBtn.onclick = () => revertSingleDraft(revertBtn.dataset.deRevert, card);
+      }
+    }
+
+    bindHintTriggers();
+
+    const simBtn = document.getElementById('btn-sim-open');
+    if (simBtn) simBtn.onclick = () => {
+      closeHintOverlay(false);
+      document.body.classList.add('is-mobile-sim');
+    };
+
+    const backBtn = document.getElementById('btn-back-resume');
+    if (backBtn) backBtn.onclick = () => selectResume({ restoreScroll: true });
+    appEl.querySelectorAll('[data-action="back-card"]').forEach(btn => {
+      btn.onclick = () => restoreReturnCard();
+    });
+    appEl.querySelectorAll('[data-action="back-faq"]').forEach(btn => {
+      btn.onclick = () => restoreFaqFromCard();
+    });
+    appEl.querySelectorAll('[data-open-card-faq]').forEach(btn => {
+      btn.onclick = () => selectFaq({ filterCardId: btn.dataset.openCardFaq, fromCard: true });
+    });
+
+    appEl.querySelectorAll('[data-toggle-meta]').forEach(btn => {
+      btn.onclick = () => {
+        const panel = document.getElementById(btn.dataset.toggleMeta);
+        if (!panel) return;
+        const open = panel.hidden;
+        panel.hidden = !open;
+        btn.classList.toggle('is-open', open);
+        btn.setAttribute('aria-expanded', String(open));
+        if (btn.classList.contains('review-meta')) syncProjectLayout();
+      };
+    });
+
+    // Tab switching + P1-6 scroll reset above tabs if scrolled past
+    appEl.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.onclick = () => {
+        state.activeTabByCard[card.card_id] = btn.dataset.tab;
+        syncHash(false);
+        const tabsEl = document.getElementById('card-tabs-wrap');
+        const tabTop = tabsEl ? tabsEl.offsetTop - (isMob() ? 52 : 8) : 0;
+        renderCardView(card);
+        decorateDesktop();
+        if (mainWrap.scrollTop > tabTop) {
+          mainWrap.scrollTop = Math.max(0, tabTop);
+          updateScrolledHeader();
+        }
+      };
+    });
+
+    appEl.querySelectorAll('.leaf-btn').forEach(btn => {
+      btn.onclick = () => {
+        const leaf = btn.closest('.leaf');
+        const opening = !leaf.classList.contains('is-open');
+        if (!opening && leaf.contains(state.hintActiveTrigger)) closeHintOverlay(false);
+        setAnswerOpen(leaf, opening);
+        if (leaf.closest('.section-questions')) {
+          const url = location.hash.split('?')[0];
+          const id = new URLSearchParams(location.hash.split('?')[1]).get('ask');
+          if (opening || id === leaf.dataset.faqId) {
+            history.replaceState(null,'',url+(opening?'?ask='+encodeURIComponent(leaf.dataset.faqId):''));
+            desk.displayed=location.hash;
+          }
+        }
+        syncSectionToggleLabel(leaf.closest('.sec-block'));
+      };
+    });
+
+    appEl.querySelectorAll('[data-toggle-pending-sec]').forEach(btn => {
+      btn.onclick = () => {
+        const sec = btn.closest('.sec-block');
+        const pb = sec?.querySelector('.sec-pending-body');
+        if (!pb) return;
+        const willOpen = pb.hidden;
+        pb.hidden = !willOpen;
+        btn.textContent = willOpen ? '收起旧稿' : '查看旧稿';
+        btn.setAttribute('aria-expanded', String(willOpen));
+        const expBtn = sec.querySelector('[data-expand-sec]');
+        if (expBtn) expBtn.hidden = !willOpen;
+        updateScrollSpy();
+      };
+    });
+
+    appEl.querySelectorAll('[data-expand-sec]').forEach(btn => {
+      btn.onclick = () => {
+        const sec = btn.closest('.sec-block');
+        const leaves = sectionLeaves(sec);
+        const anyClosed = leaves.some(l => !l.classList.contains('is-open'));
+        leaves.forEach(l => setAnswerOpen(l, anyClosed));
+        btn.textContent = anyClosed ? '全部收起' : '全部展开';
+      };
+    });
+
+    appEl.querySelectorAll('[data-open-detail]').forEach(btn => {
+      btn.onclick = () => openDetailDrawer(btn.dataset.openDetail, card.detail_ids || []);
+    });
+    appEl.querySelectorAll('[data-open-visual]').forEach(btn => {
+      btn.onclick = () => openVisualDrawer(btn.dataset.openVisual);
+    });
+    appEl.querySelectorAll('[data-open-doc]').forEach(btn => {
+      btn.onclick = () => openDraftDrawer(btn.dataset.openDoc, {
+        anchor: btn.dataset.docAnchor || '',
+        siblings: card.attached_docs || [],
+      });
+    });
+    appEl.querySelectorAll('[data-zoom-src]').forEach(btn => {
+      btn.onclick = () => openLightbox(btn.dataset.zoomSrc, btn.dataset.zoomCap || '');
+    });
+    appEl.querySelectorAll('[data-jump-card]').forEach(btn => {
+      const go = () => {
+        if (btn.closest('.trial-flow-line') && state.view==='card') {
+          const tab=appEl.querySelector('.tab-btn[data-tab="'+CSS.escape(btn.dataset.jumpCard)+'"]');
+          if(tab)return tab.click();
+        }
+        if (sessionGroup() && !isMob() && !state.editMode) {
+          const target=resolveCardTarget(btn.dataset.jumpCard,btn.dataset.jumpTab || '');
+          if (state.cardMap.has(target.cardId)) return visit(caseProjectUrl(book.current,target.cardId,target.tabId));
+        }
+        selectCard(btn.dataset.jumpCard, {
+          tabId: btn.dataset.jumpTab || '',
+          fromCardJump: state.view === 'card' && btn.dataset.fromLeaf === '1',
+          fromFaqJump: state.view === 'faq',
+        });
+      };
+      btn.onclick = go;
+      if (btn.tagName !== 'BUTTON') {
+        btn.onkeydown = e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            go();
+          }
+        };
+      }
+    });
+  }
+
+  function renderAll() {
+    if (desk.editOrigin && (!state.editMode || desk.editOrigin.topic!==currentProject()?.id)) desk.editOrigin=null;
+    book.browse=false;
+    if (state.view==='faq' && !state.faqFilterCardId && book.byGroup.has(state.activeFaqGroup)) {
+      chooseSession(book.byGroup.get(state.activeFaqGroup));
+    }
+    if (state.view!=='study') book.route='';
+    if (state.view!=='card' && state.view!=='faq' && !state.activeEditKey) state.editMode=false;
+    desk.displayed=location.hash;
+    renderSidebars();
+    if (state.view === 'study') renderStudyPage();
+    else if (state.view === 'catalog') renderProjectLibrary();
+    else if (state.view === 'library') renderLibrary();
+    else if (state.view === 'resume') renderResumeView();
+    else if (state.view === 'faq' && state.faqFilterCardId && !isMob() && !state.editMode)
+      renderLibrary(state.cardMap.get(state.faqFilterCardId));
+    else if (state.view === 'faq') renderFaqView();
+    else renderCardView(state.cardMap.get(state.activeCardId));
+    decorateDesktop();
+    if (!isMob() && !book.browse && (area()==='prep' || area()==='faq')) {
+      const key=location.hash;
+      requestAnimationFrame(()=>{
+        if (key!==location.hash) return;
+        const current=sbNav.querySelector('[aria-current="page"]');
+        if (!current) return;
+        const rect=current.getBoundingClientRect(), limits=sbNav.getBoundingClientRect();
+        if (rect.bottom>limits.bottom || rect.top<limits.top) current.scrollIntoView({block:'nearest'});
+      });
+    }
+    trackStudy();
+  }
+
+  /* ===================================================================
+     UNIFIED DRAWER: DETAIL / VISUAL / ATTACHED DRAFT (P0-2 + P1-8 + P2-2)
+     =================================================================== */
+  function showDrawerShell(wide = false, isDashboard = false) {
+    rememberFocus();
+    drawer.classList.toggle('is-wide', wide);
+    drawer.classList.toggle('is-dashboard', isDashboard);
+    dBody.classList.toggle('is-iframe-body', isDashboard);
+    dBg.hidden = false;
+    drawer.hidden = false;
+    dBody.scrollTop = 0;
+    const focusTarget = isMob() ? document.getElementById('d-foot-close') : document.getElementById('d-close');
+    if (focusTarget) requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
+  }
+
+  function bindDrawerImageZoom() {
+    dBody.querySelectorAll('img').forEach(img => {
+      const parentA = img.closest('a');
+      if (parentA && /\.(?:png|jpe?g|webp|gif)(?:\?|$)/i.test(parentA.getAttribute('href') || '')) {
+        parentA.onclick = e => {
+          e.preventDefault();
+          openLightbox(img.getAttribute('src'), img.getAttribute('alt') || '');
+        };
+      }
+      img.onclick = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        openLightbox(img.getAttribute('src'), img.getAttribute('alt') || '');
+      };
+    });
+    dBody.querySelectorAll('a[href$=".html"]').forEach(a => {
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener');
+    });
+  }
+
+  function openDetailDrawer(detailId, siblingIds = []) {
+    state.drawerReqSeq += 1;
+    const rec = state.data.details[detailId];
+    if (!rec) return;
+    const listIds = siblingIds.length && siblingIds.includes(detailId) ? siblingIds : [detailId];
+    state.drawerListIds = listIds;
+    const idx = listIds.indexOf(detailId);
+
+    dBody.classList.remove('prose');
+    dDocTabs.hidden = true;
+    dToc.hidden = true;
+    dMeta.hidden = true;
+    dKicker.textContent = (isMob() && listIds.length > 1)
+      ? `展开详情 · 本卡 ${idx + 1} / ${listIds.length}`
+      : (listIds.length > 1 ? '机制详情' : '展开详情');
+    dTitle.textContent = rec.title;
+    dBody.innerHTML = rec.html;
+    bindDrawerImageZoom();
+
+    dFoot.hidden = false;
+    dPrev.style.visibility = listIds.length > 1 ? 'visible' : 'hidden';
+    dNext.style.visibility = listIds.length > 1 ? 'visible' : 'hidden';
+    dCounter.textContent = listIds.length > 1 ? `本卡 ${idx + 1} / ${listIds.length}` : '';
+
+    const prevId = idx > 0 ? listIds[idx - 1] : '';
+    const nextId = idx < listIds.length - 1 ? listIds[idx + 1] : '';
+    dPrev.disabled = !prevId;
+    dNext.disabled = !nextId;
+    dPrevTxt.textContent = isMob() ? '上一条' : (prevId ? state.data.details[prevId].title : '已是首条');
+    dNextTxt.textContent = isMob() ? '下一条' : (nextId ? state.data.details[nextId].title : '已是末条');
+    dPrev.dataset.tid = prevId;
+    dNext.dataset.tid = nextId;
+
+    showDrawerShell(false);
+  }
+
+  function openVisualDrawer(visualId) {
+    state.drawerReqSeq += 1;
+    const vis = state.data.visuals[visualId];
+    if (!vis) return;
+    dDocTabs.hidden = true;
+    dToc.hidden = true;
+    dMeta.hidden = true;
+    // P0-2: Apply `.prose` scope when rendering #handout-workflow so all 15 handout-workflow.css rules take effect!
+    dBody.classList.toggle('prose', Boolean(vis.is_handout_workflow));
+    dKicker.textContent = vis.kind || '图表原件';
+    dTitle.textContent = vis.title;
+    dBody.innerHTML = vis.html || '';
+
+    if (vis.is_handout_workflow) {
+      const det = dBody.querySelector('#handout-workflow');
+      if (det) det.open = true;
+      if (typeof window.setupHandoutWorkflow === 'function') {
+        window.setupHandoutWorkflow(dBody,vis.workflow);
+      }
+    }
+    bindDrawerImageZoom();
+
+    dFoot.hidden = !isMob();
+    dPrev.style.visibility = 'hidden';
+    dNext.style.visibility = 'hidden';
+    dCounter.textContent = '';
+
+    showDrawerShell(true, Boolean(vis.is_iframe_dashboard));
+  }
+
+  async function openDraftDrawer(docId, opts = {}) {
+    const seq = ++state.drawerReqSeq;
+    const siblings = opts.siblings || [];
+    const anchor = opts.anchor || '';
+    const highlightQuery = opts.highlightQuery || '';
+
+    dBody.classList.remove('prose');
+    dKicker.textContent = '工作底稿 · 实时读取原 Markdown';
+    dTitle.textContent = '正在加载底稿…';
+    dMeta.hidden = true;
+    dToc.hidden = true;
+    dBody.innerHTML = '<div class="loading-state">正在读取工作底稿原文…</div>';
+
+    // P1-8: Show doc switcher bar whenever the current card has > 1 attached docs
+    if (siblings.length > 1) {
+      dDocTabs.innerHTML = siblings.map(s => `
+        <button type="button" class="doc-tab-btn${s.id === docId ? ' is-active' : ''}" data-switch-doc="${esc(s.id)}">${esc(s.title)}</button>
+      `).join('');
+      dDocTabs.hidden = false;
+      dDocTabs.querySelectorAll('[data-switch-doc]').forEach(btn => {
+        btn.onclick = () => openDraftDrawer(btn.dataset.switchDoc, { siblings });
+      });
+    } else {
+      dDocTabs.hidden = true;
+    }
+
+    dFoot.hidden = !isMob();
+    dPrev.style.visibility = 'hidden';
+    dNext.style.visibility = 'hidden';
+    dCounter.textContent = '';
+    showDrawerShell(true);
+
+    try {
+      const resp = await deskFetch(`/api/doc?id=${encodeURIComponent(docId)}`, { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const doc = await resp.json();
+      if (seq !== state.drawerReqSeq || drawer.hidden) return; // P1-8 race guard!
+
+      dKicker.textContent = `${doc.tag || '工作底稿'} · 实时直读`;
+      dTitle.textContent = doc.title;
+      dMeta.textContent=[doc.rel_path,doc.updated_at].filter(Boolean).join(' · ');
+      dMeta.hidden = false;
+      dBody.innerHTML = doc.html;
+      if((doc.material_id||doc.file)&&!demo){
+        const b=document.createElement('button');b.className='notes-btn';b.dataset.raw=doc.material_id||doc.file;b.textContent='查看原件副本';dBody.append(b);
+      }
+      bindDrawerImageZoom();
+
+      if (doc.toc && doc.toc.length > 1) {
+        dToc.innerHTML = doc.toc.map(h =>
+          `<button type="button" class="toc-chip${h.level === 3 ? ' is-h3' : ''}" data-toc-id="${esc(h.id)}">${esc(h.title)}</button>`
+        ).join('');
+        dToc.hidden = false;
+        dToc.querySelectorAll('[data-toc-id]').forEach(btn => {
+          btn.onclick = () => {
+            dToc.querySelectorAll('.toc-chip').forEach(c => c.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            const target = dBody.querySelector('#' + CSS.escape(btn.dataset.tocId));
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          };
+        });
+      } else {
+        dToc.hidden = true;
+      }
+
+      if (anchor) {
+        const target = dBody.querySelector('#' + CSS.escape(anchor));
+        if (target) target.scrollIntoView({ block: 'start' });
+      } else if (highlightQuery) {
+        const ql = highlightQuery.toLowerCase();
+        const blocks = [...dBody.querySelectorAll('p, li, td, h2, h3')];
+        const terms=ql.split(/\s+/).filter(term=>!doc.title.toLowerCase().includes(term));
+        const hit = blocks.find(el => (el.textContent || '').toLowerCase().includes(ql)) ||
+          (terms.length && blocks.find(el=>terms.every(term=>el.textContent.toLowerCase().includes(term))));
+        if (hit) {
+          hit.classList.add('draft-hit-flash');
+          requestAnimationFrame(() => hit.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+          setTimeout(() => hit.classList.remove('draft-hit-flash'), 1800);
+        }
+      }
+    } catch (err) {
+      if (seq !== state.drawerReqSeq || drawer.hidden) return;
+      dTitle.textContent = '底稿读取失败';
+      dBody.innerHTML = `<p>无法读取该底稿：${esc(err.message)}</p>`;
+    }
+  }
+
+  /* ===================================================================
+     MOBILE DIRECTORY SHEET & FULL-HEADER SWIPE-DOWN (P1-1)
+     =================================================================== */
+  function openDirSheet() {
+    closeAllOverlays();
+    rememberFocus();
+    renderSidebars();
+    dirBg.hidden = false;
+    dirSheet.hidden = false;
+    if (state.view === 'faq') markFaqQuestion(appEl.querySelector('.faq-jumps [aria-current="location"]'));
+    const activeEl = mobNav.querySelector('[aria-current="location"]') || mobNav.querySelector('.nav-item.is-active, .faq-nav-item.is-active');
+    if (activeEl) requestAnimationFrame(() => activeEl.scrollIntoView({ block: 'center' }));
+    requestAnimationFrame(() => document.getElementById('dir-foot-close')?.focus({ preventScroll: true }));
+  }
+
+  function attachSwipeDown(zoneEl, sheetEl, onClose) {
+    let startY = null;
+    zoneEl.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) startY = e.touches[0].clientY;
+    }, { passive: true });
+    zoneEl.addEventListener('touchmove', e => {
+      if (startY === null) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy > 0) sheetEl.style.transform = `translateY(${dy}px)`;
+    }, { passive: true });
+    zoneEl.addEventListener('touchend', e => {
+      if (startY === null) return;
+      const dy = (e.changedTouches[0]?.clientY ?? startY) - startY;
+      sheetEl.style.transform = '';
+      startY = null;
+      if (dy > 58) onClose();
+    });
+  }
+
+  /* ===================================================================
+     BY-BUSINESS CMD+K INSTANT SEARCH (P1-3 + P1-4: Resume + Tab + Kbd!)
+     =================================================================== */
+  // Search uses the same resolved reading objects as citations. The legacy
+  // search_index groups whole pages and still contains editable fallback prose.
+  const vocabulary = [
+    '借阅 借书 取书 首借','门店 店铺 到店', '预约 预订 预定','学校 校园 社团','库存 存货 余量','试点 推广 放量','候补 排队 队首','试验 实验 验证','交货 履约 发货','费用 价格 金额','营收 业绩 收入','评测 测评', '发版 发布 回归', '放量 扩量 全量 灰度 加量',
+    '回执 回传', '延迟 滞后 晚到', '漏记 漏算 少算', '剔除 排除 隔离', '填表 填写 手填',
+    '补发 重发 再发', '漏发 未收 没收到 收不到', '试用 使用体验 不好用', '来电 打来 打电话 回电',
+    '实收 收到 拿到 送达', '材料 资料 报告', '对照 比较 对比 基线', '完工 结案 结单 关单',
+    '联系不上 无人接听 没人接 未接', '翻找 翻页 翻阅', '机器人 agent',
+    '接管 接手 转人工 人工交接 人机协同 转真人', '父母 家长', '孩子 学员 学生',
+    '感知 看见 看到 看懂 理解 认可', '跟进 触达 督学 回访',
+    '转化率 成单率 成交率 报名率', '效率 提效 减负 工时 省时',
+    '付费 订阅 买单 掏钱 收费 变现', '商业化 变现 订阅 付费',
+    '优先级 排期 取舍 暂缓', '课件 ppt', '一线 调研 访谈',
+    '负责 职责 角色 分工', '带队 带人 团队管理', '复用 通用 模板',
+    '拒绝 抗拒 停发', '漏回 未回 未回复',
+    '采纳 使用 采用', '成本 费用 降本', '会议 纪要',
+    '群里 群内 群聊', '私聊 私下 单聊', '催课 督学 提醒', '调课 换课', '老师 教师',
+    '销冠 优秀销售 骨干 优秀员工', '退步 退化 回退 回归', '聊天窗口 im 侧栏',
+    '买量 投放 获客 广告', '一场 单场 每场', '审核 审查 复核 人审', '交接 转交 接手',
+    '低代码 低码 零代码', '营收 收入 营业额', '成交 购买 成单', '组间污染 串组 交叉污染', '随机 分组 分流',
+    '复盘 结果 成果', '差异化 独立价值 核心价值', '对照实验 ab实验 abtest',
+    '转型 演进 重构', '生命周期 全周期', '落地 接入', '留存 复访', '指标准确 核验 统计口径',
+  ].map(group=>group.split(' '));
+  const lookupWords = new Map();
+  for (const cluster of vocabulary) {
+    for (const word of cluster) if (!lookupWords.has(word)) lookupWords.set(word,cluster);
+  }
+  const knownPhrases = [...new Set([
+    '扫码','报表','留资','授权','建单','统计口径','转化率','邀约率','分阶段','业务','系统','客服','回复','接收','补发','生成','反馈','两份','开单','机器人','真人','工单','承接','查看','满意',
+    ...lookupWords.keys(), '试听','约课','线索','销售','家长','生成',
+    '成单','加微','到课','整套','缺课','催课','内部','外部','工具','平台','模型','回归','报告','阅读','日活','高价值','提示词','分母','分子','主管','收入','成本','企业','盈利','商业化','选择','价值','确认','验证','付费','拒绝','转型','个人','比较',
+    '看板','漏斗','体验营','优先','项目','试卷','试课','学情','教研','选题','讲义','人机','人工','付费流','自然流',
+    '群邀请','私聊','群里','群聊','邀约','邀请','漏掉','群发','谈单','促转','试卷诊断','诊断','试卷','审核','审查',
+    '举例','老师','教学','作业','课包','转化','教研','数据','工作台','多角色','分流','分组','口语','分层',
+    '低代码','零代码','跨部门','分阶段','中台','上下文','延迟','灰度','口语课','试用期','面试官','班主任','促单','报名','续课','对照组','促转','课程顾问','班课',
+    '转行','沟通','家长','付钱','买量','单场','一场','用户','付费','营销','实验','实际','变化','统计','退步',
+
+  ])].filter(t=>/^\p{Script=Han}+$/u.test(t)).sort((a,b)=>b.length-a.length);
+  const phrasePattern = new RegExp('('+knownPhrases.join('|')+')','gu');
+  const wordSplit = typeof Intl.Segmenter==='function' ? new Intl.Segmenter('zh',{granularity:'word'}) : null;
+  const filler = /^(之后|后来|然后|真的|算不算|好多|是不是|到底|已经|工作|实际|变化|知道|判断|多少|原因|用户|其实|为什么|请问|凭什么|为啥|为什么要|假如|如果|怎么|如何|可以|能否|是否|时候|多少|什么|哪些|这个|那个|哪个|到底|你们|你会|你在|我们|当时|一下|现在|已经|还是|分别|真的|直接|还要|或者|就是|问题|情况|没有|有没有|具体|让我|做到|怎样|那么|这个时候|项目|产品)$/;
+  function normalizeSearch(text) {
+    return String(text||'').normalize('NFKC').toLowerCase()
+      .replace(/[‐‑‒–—−~～至到]/g,(x,i,s)=>/[\d%]\s*$/.test(s.slice(Math.max(0,i-4),i)) && /^\s*\d/.test(s.slice(i+1,i+5))?'-':x)
+      .replace(/(\d)\s*%(?=\s*-\s*\d)/g,'$1')
+      .replace(/(\d),(\d{3})(?!\d)/g,'$1$2')
+      .replace(/a\s*\/\s*b/g,'ab').replace(/\s+/g,'').trim();
+  }
+  function lookupTerms(query) {
+    const seekingEvidence=/(?:实际|亲自|当时|改了|用过|样本|证据|真[的正]?用|做过)/.test(query) &&
+      !/(?:假设|如果|设计|推演|你会)/.test(query);
+    query=spokenNumber(query).replace(/^(?:(?:你们|你|当时|能|要|请问)\s*)*(?:怎么|如何|怎样|凭什么|拿什么|用什么)(?:来)?(?:证明|知道|看出|判断|确认)(?=.{3})/,'');
+    // Distinguish evidence of adoption from shipping a report or tool.
+    if (/(?:一线|销售|老师|教师|客服|员工|业务员|运营|用户|团队)/.test(query) &&
+        /(?:真[的正在]*|实际|到底|有没[有]?|是不是|是否|怎么知道|怎么判断).{0,7}(?:用上|在用|用了|使用|采纳|用过)|用没用/.test(query)) {
+      query=query.replace(/(?:真的|实际|到底)?(?:用上了?|在用|用了|用没用|用过)/g,' 采纳 ');
+      if (!/采纳/.test(query)) query+=' 采纳';
+    }
+    query=query.replace(/(?:带|管)(?:了|过|着)?(?:几|多少)(?:个)?人/g,' 带人 团队 ')
+      .replace(/(?:转给|转到|转)(?:真人|人工)/g,' 转人工 ')
+      .replace(/翻(?:了)?(?:半天|来翻去)/g,' 翻找 ')
+      .replace(/(?:报告|报表)(?=.{0,2}出来了?)/g,'$& 生成 ')
+      .replace(/(?:关|结)了单/g,' 关单 ')
+      .replace(/重新发(?:送)?/g,' 重发 ')
+      .replace(/(?:回执|数据|消息|群里)(?=.{0,4}(?:看不见|没显示|找不到))/g,'$& 没收到 ')
+      .replace(/(?:手工|人工|自己)?填(?:个|张|一张|一下)?表(?:格)?/g,' 填表 ')
+      .replace(/(?:系统|接口|回执|数据)(?=.{0,2}(?:来得慢|回得慢|回得晚|没回来|还没回))/g,' 回执 延迟 ')
+      .replace(/剔出去|剔出来|剔掉/g,' 剔除 ')
+      .replace(/(?:同一|一个|单个|1)?场(?:会|会议)/g,' 单场 会议 ')
+      .replace(/生成(?:整套|一套|全套)课件/g,'生成 整套 PPT')
+      .replace(/(?:回归|评估|测评|评测)(?=集)/g,'测评 ')
+      .replace(/(?:直接)?(?:让)?(?:大模型|模型|AI)(?:独立|自己|直接)?(?:完成)?谈单/gi,'AI 谈单 真人')
+      .replace(/(?:人|谁|要|再|还)审(?=[吗嘛么呢？?]|$)/g,' 审核 ')
+      .replace(/(?:错过|漏了|漏掉)/g,' 漏掉 ');
+    if (/平台|客户|企业|业务/.test(query) && /每个|每家|每条|各家|逐个|定制|一套套/.test(query) &&
+        /重做|重新|一套|定制|单独|重建|共用/.test(query)) query+=' 配置 复用';
+    const comparative=/比.{1,12}(?:好|强|高|快|低|优)|胜过|优于|(?:跟|和|与|拿|同).{1,12}比(?:较|的|过|[，。？,?]|$)|和谁比|比的对象|比较对象|对照组|相比/.test(query);
+    if (comparative && !/比较|对比|对照/.test(query)) query+=' 对比';
+    const normalized=normalizeSearch(query);
+    const words=[];
+    // Preserve separately typed keywords, and keep numeric ranges intact.
+    const raw=query.normalize('NFKC').toLowerCase().replace(/a\s*\/\s*b/gi,'ab')
+      .replace(/(\d)\s*%?\s*[-‐‑‒–—−~～至到]\s*(?=\d)/g,'$1-').replace(/(\d),(\d{3})(?!\d)/g,'$1$2');
+    for (const part of raw.match(/[a-z]+\d*|\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?%?|\p{Script=Han}+/gu) || []) {
+      if (!/^\p{Script=Han}/u.test(part)) { words.push(part); continue; }
+      // Extra terminology may join whole words, but must not consume half
+      // of a following word (e.g. 上课时 / 间 versus 上课 / 时间).
+      const extra=sessionGroup() && scenePhrases.get(book.current);
+      let pattern=phrasePattern;
+      if (extra?.length) {
+        const boundary=wordSplit && new Set([...wordSplit.segment(part)].map(seg=>seg.index));
+        const keep=extra.filter(word=>{
+          const i=part.indexOf(word);
+          return i>=0 && (!boundary || i+word.length===part.length || boundary.has(i+word.length));
+        });
+        if (keep.length) pattern=new RegExp('('+[...knownPhrases,...keep].sort((a,b)=>b.length-a.length).join('|')+')','gu');
+      }
+      for (const sub of part.split(pattern)) {
+        if (!sub || filler.test(sub)) continue;
+        if (sub.length<=2 || knownPhrases.includes(sub)) {
+          if (sub.length>=2) words.push(sub);
+          continue;
+        }
+        const segments=wordSplit ? [...wordSplit.segment(sub)].map(s=>s.segment) : [sub];
+        const useful=segments.filter(w=>w.length>=2 && !filler.test(w));
+        words.push(...useful);
+      }
+    }
+    const specific=words.filter(word=>!['有人','没到','能算','没拿到','能不能','哪条','真让','好的','一次','那份','不就','最后','值得','就算','东西','自己','不用','觉得','哪里','一个','时的','的吗','不要','对方','马上','一张','一份','每个','当作','已经','出来','也能','全部','过了','一定'].includes(word) &&
+      (!['业务','系统'].includes(word) || !words.some(w=>['回执','回传','扫码','报表'].includes(w))));
+    const terms=[...new Set(specific.length ? specific : words)].slice(0,14).map(word=>{
+      const alternatives=(lookupWords.get(word)||[]).filter(s=>s!==word);
+      return {word,alternatives,numeric:/^\d/.test(word)};
+    });
+    return {normalized,comparative,seekingEvidence,terms:terms.length ? terms : [{word:normalized,alternatives:[]}]};
+  }
+
+  const scenePhrases=new Map();
+  function buildDeskSearch() {
+    desk.matches=null;
+    const rows=[];
+    // Keep short business terms supplied by new interviews intact, even
+    // when a generic Chinese word splitter would absorb their neighbours.
+    scenePhrases.clear();
+    for (const session of book.sessions) {
+      const terms=new Set();
+      for (const {item} of session.entries) {
+        for (const row of [item,...(item.children || [])]) {
+          if (typeof row.keywords!=='string') continue;
+          for (const word of row.keywords.split(/\s+/)) {
+            if (/^\p{Script=Han}{2,6}$/u.test(word) && !knownPhrases.includes(word)) terms.add(word);
+          }
+        }
+      }
+      scenePhrases.set(session,[...terms]);
+    }
+    const sourceNames=new Map();
+    for (const [source,label] of Object.values(studyLinks.also || {}).flat()) {
+      if (!sourceNames.has(source)) sourceNames.set(source,[]);
+      sourceNames.get(source).push(searchTitle(label));
+    }
+    const companies=new Map(state.data.sidebar_companies.map(c=>[c.id,c.name]));
+    const add=record=>{
+      const {node,title,path,text}=record;
+      const card=node?.cid && state.cardMap.get(node.cid);
+      const company=companies.get(card?.company_id);
+      if (company && !path.includes(company)) record.path=company+' · '+path;
+      record.heading=normalizeSearch(title);
+      // An exact evidence label must still find the source after an
+      // unnecessary tab or index-only item has become an inline link.
+      record.evidenceLabels=[...(sourceNames.get(node?.id) || []),
+        ...(node?.item?.references || []).filter(r=>r?.label).map(r=>searchTitle(r.label))];
+      if (node?.group && !node.hint && node.item?.id) {
+        const label=node.item.nav_label || libraryLinks.questionLabels?.[node.item.id] ||
+          (!book.byGroup.has(node.group.id) && isTopicFaqGroup(node.group) ? faqNavLabel(node.item) : '');
+        if (label) {
+          record.alias=searchTitle(label);
+          record.heading+='\n'+record.alias;
+        }
+      }
+      record.context=normalizeSearch([path,card?.kicker,companies.get(card?.company_id),node?.item?.short,node?.hint].join(' '));
+      record.hints=[studyLinks.keywords[node?.id],studyLinks.keywords[node?.answerSource?.id],
+        node?.item?.keywords,node?.answerSource?.item?.keywords].filter(Boolean).join(' ').toLowerCase().split(' ');
+      record.content=normalizeSearch(text);
+      rows.push(record);
+    };
+    const split = new Map();
+    for (const group of state.data.faq.groups) {
+      for (const topic of group.items) {
+        if (!topic.children?.some(q=>q.review_part)) continue;
+        const parts=sectionQuestions(topic,reviewPages(topic,state.data.cards));
+        for (const entry of parts) {
+          const original=topic.children.find(q=>q.review_part && (q.id===entry.question.id || q.id+'-more'===entry.question.id));
+          if (!original) continue;
+          const node=refIndex.byItem.get(original);
+          if (!node) continue;
+          // Preserve both natural wordings, but show only the answer to this part.
+          const part=entry.question;
+          const id=questionUrl(group,topic,entry);
+          const target=entry.answerSource || {id,href:id,path:node.path,item:part,title:part.title,cue:part.cue};
+          const text=[part.cue,refText(applyReferenceSlots(part.body_html,target,true))].filter(Boolean).join('　');
+          if (!split.has(original)) split.set(original,[]);
+          split.get(original).push({kind:'faq',node:target,path:node.path,title:part.title,text,groupId:group.id});
+        }
+      }
+    }
+    for (const node of refIndex.nodes.values()) {
+      const item=node.readingItem || node.item;
+      if (split.get(node.item)?.length===2) {
+        split.get(node.item).forEach(add);
+        continue;
+      }
+      if (node.reviewTab!==undefined || node.topic?.review_home) continue;
+      if (node.cid && node.id===node.page) {
+        const card=state.cardMap.get(node.cid);
+        const roles = item.role_points?.length ? item.role_points : card.role_points;
+        const intro=[item.period || card.period,...(roles||[]).map(r=>r.label+' '+refText(r.text)),
+          item.lead || card.lead,...sourceSections(item).flatMap(s=>[s.overview,refText(s.prose_html)])]
+          .filter(Boolean).join('　');
+        if (intro) add({kind:'card',node,role:true,path:node.path,title:'时间、本人职责与项目背景',text:intro});
+        continue;
+      }
+      if (!node.title) continue;
+      const linked=item.review_source_only ? originalAnswerSources(item)
+        .map(n=>[n.cue,n.published].filter(Boolean).join('　') || n.title).join('　') : '';
+      const text=[node.cue, linked || node.published].filter(Boolean).join('　');
+      if (!text) continue;
+      add({kind:node.cid?'card':'faq',node,path:node.path,title:node.title,text});
+    }
+    for (const result of state.data.search_index) {
+      if (result.kind!=='detail') continue;
+      add({kind:'detail',detail:result,path:state.cardMap.get(result.card_id)?.title || '机制详情',
+        title:result.title,text:result.text});
+    }
+    for (const doc of state.data.resumes || []) {
+      for (const section of doc.search_chunks) {
+        if (!section.anchor || section.title.includes('基本信息')) continue;
+        add({kind:'resume',doc,section,path:'简历原句 · '+doc.label,title:section.title,text:section.text});
+      }
+    }
+    desk.index = rows;
+  }
+
+  function termAt(text,word) {
+    if (!word) return -1;
+    let i = text.indexOf(word);
+    if (!/^\d/.test(word)) return i;
+    while (i>=0) {
+      const left=text[i-1] || '',right=text[i+word.length] || '';
+      if (!/[\d.]/.test(left) && (!/\d$/.test(word) || !/[\d.]/.test(right))) return i;
+      i=text.indexOf(word,i+1);
+    }
+    if (/^\d+(?:\.\d+)?%$/.test(word)) {
+      const prefix=word.slice(0,-1)+'-';
+      const start=termAt(text,prefix);
+      if (start>=0 && /^\d+(?:\.\d+)?%/.test(text.slice(start+prefix.length))) return start;
+    }
+    return -1;
+  }
+
+  function rankedResults(query) {
+    const {terms,normalized,comparative,seekingEvidence}=lookupTerms(query);
+    const measured=query.match(/(\d+)\s*(位|名|人|节|份|天|条|周|次|倍)/);
+    const titleQuery=searchTitle(query);
+    const origin=refPage();
+    const here=origin?.sourcePage || origin?.page;
+    const doc=selectedResume(state.view==='resume'?desk.resumeId:'');
+    const ranked=[];
+    const counts = new Map(terms.map(({word})=>[word,desk.index.filter(r=>
+      r.content.includes(word) || r.heading.includes(word) || r.context.includes(word) || r.hints.includes(word)).length]));
+    // A distinctive noun is a better discriminator than a repeated word such as “业务”.
+    const weight = word => {
+      const count=counts.get(word) || 1;
+      return Math.max(0.5,Math.min(1.65,Math.log2(1+desk.index.length/count)/4));
+    };
+    const required=terms.filter(t=>counts.get(t.word) || t.alternatives.length || t.numeric).length;
+    for (const row of desk.index) {
+      if (row.doc && row.doc!==doc) continue;
+      let score=0, matched=0, exact=0, strong=0, tagged=0;
+      const highlights=[];
+      const {heading,context,content,node}=row;
+      const numericOnly=terms.length && terms.every(t=>t.numeric);
+      const titleHit=!numericOnly && (row.kind==='faq' || row.evidenceLabels.length>0) && matchesTitle(row,titleQuery);
+      for (const {word,alternatives,numeric} of terms) {
+        let best=0, use='';
+        for (const term of [word,...alternatives]) {
+          const title=termAt(heading,term)>=0;
+          const body=termAt(content,term)>=0;
+          const path=termAt(context,term)>=0;
+          const tag=row.hints.includes(term);
+          if (!title && !body && !path && !tag) continue;
+          const strength=(title?7:0)+(body?6:0)+(path?4:0)+(tag?12:0);
+          const value=(term===word || ['评测','测评'].includes(word)?1:0.68)*strength;
+          if (value>best) { best=value; use=term; }
+          if (term===word) break;
+        }
+        if (!best) {
+          if (numeric) { score=-1;break; }
+          continue;
+        }
+        if (termAt(content,use)>=0 || termAt(heading,use)>=0) strong++;
+        matched++;
+        if (row.hints.includes(use)) tagged++;
+        if (use===word && (termAt(content,use)>=0 || termAt(heading,use)>=0 || termAt(context,use)>=0)) exact++;
+        score+=(best+(use===word?5:0)+9)*weight(word);
+        highlights.push(use);
+      }
+      const metricTitle=terms.some(t=>t.numeric && /[.%]/.test(t.word) && termAt(heading,t.word)>=0);
+      if (!titleHit && (score<0 || !matched || !metricTitle && matched<Math.ceil(Math.max(required*0.46,terms.length*0.3)))) continue;
+      if (metricTitle && !numericOnly) score+=32;
+      if (numericOnly && terms.every(t=>termAt(content,t.word)>=0)) {
+        score+=38;
+        if (/分母|样本|同期|对照|[0-9]+\/[0-9]+/.test(content)) score+=18;
+      }
+      const comparisonEvidence=comparative && /对比|对照|比较|基线|怎么比/.test(heading) && /样本|基线|对照组/.test(content);
+      if (comparisonEvidence) score+=24;
+      const contiguous=termAt(heading,normalized)>=0 || termAt(content,normalized)>=0;
+      const pathExact=termAt(context,normalized)>=0;
+      const full=titleHit || matched===terms.length || contiguous || pathExact;
+      score+=matched*5 + exact*3 + (full?24:0) + (contiguous?10:0) + (heading===normalized?24:0);
+      if (content.length>600 && !contiguous) score-=Math.min(9,content.length/270);
+      if (tagged && terms.length>1) score+=4;
+      if (tagged>1 && heading.length<56) score+=5;
+      if (/发版|能否上线|能不能上|上线门槛|放行/.test(query) && row.hints.includes('放行')) score+=28;
+      if (/率|人数|订单|样本|比例/.test(query) && query.includes('分母') && row.hints.includes('分母')) score+=18;
+      if (/感知|看到|看见|感受|看出/.test(query) && /家长|父母|孩子/.test(query) && row.hints.includes('感知')) score+=19;
+      if (terms.some(t=>t.word==='采纳') && /(?:采纳|实际使用|真的用|怎么知道.{0,15}用)/.test(heading+' '+content.slice(0,75))) score+=18;
+      if (row.role && tagged) score+=6;
+      if (node?.page===here) score+=5;
+      if (sessionGroup() && book.byGroup.get(row.groupId || node?.group?.id)===book.current) score+=4;
+      if (node?.kind==='成果' || node?.kind==='取舍') score+=3;
+      if (row.kind==='faq' && node?.item?.review_source_only && strong>0 && matched>1) score+=6;
+      if (seekingEvidence && studyLinks.applications?.[node?.topic?.id]) score-=32;
+      if (measured && content.includes(measured[1]+measured[2])) score+=20;
+      if (!strong) score-=8;
+      if (row.role && !tagged && !/职责|负责|项目|角色|分工|你做|时间|任职|背景/.test(query)) score-=4;
+      if (row.role && /职责|负责|角色|分工|你做|任职/.test(query)) score+=16;
+      if (row.kind==='detail') score-=5;
+
+      if (terms.some(t=>['付费','订阅','商业化'].includes(t.word)) && heading.includes('承诺') && !normalized.includes('承诺')) score-=6;
+      if (normalized.includes('ppt') && /整套|直接|不生成|暂缓/.test(normalized) && /整套|优先级/.test(heading)) score+=12;
+      if (heading.includes('整套') && heading.includes('ppt') && normalized.includes('ppt') && /整套|为什么不|为啥不/.test(normalized)) score+=24;
+      if (desk.chip?.ids.includes(node?.cid || row.detail?.card_id)) {
+        score+=58;
+        for (const term of lookupTerms(desk.chip.text).terms) {
+          if (termAt(content,term.word)>=0 || termAt(heading,term.word)>=0) score+=term.numeric?12:4;
+        }
+      }
+      ranked.push({...row,score,highlights,full,titleHit,comparisonEvidence,exact:titleHit || exact===terms.length});
+    }
+    // Keep resume wording distinct from current evidence. In particular, the wording
+    // of a resume may be the reason a figure is being challenged.
+    return ranked.sort((a,b)=>Number(a.kind==='resume')-Number(b.kind==='resume') ||
+      Number(b.titleHit)-Number(a.titleHit) || b.score-a.score);
+  }
+
+  function markLookup(text, terms, limit=0) {
+    const words=[...new Set(terms)].filter(Boolean).sort((a,b)=>b.length-a.length);
+    if (!words.length) return esc(text);
+    const patterns=words.map(word=>{
+      if (/^\d/.test(word)) {
+        return '(?<![\\d.])'+word.replace(/\./g,'\\.').replace('-', '\\s*[%％]?\\s*[-–—~～至到]\\s*')
+          .replace(/%$/,'[%％]')+(word.endsWith('%')?'':'(?![\\d.])');
+      }
+      return word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    });
+    const re=new RegExp(patterns.join('|'),'igu');
+    const matches=[...text.matchAll(re)];
+    const center=matches.find(match=>/\d/.test(match[0])) || matches[0];
+    let start=0, end=text.length;
+    if (limit && end>limit) {
+      start=Math.max(0,Math.min(end-limit,(center?.index || 0)-Math.round(limit*0.5)));
+      const cut=text.lastIndexOf('。',start);
+      if (cut>=0 && start-cut<18) start=cut+1;
+      end=Math.min(end,start+limit);
+    }
+    let out=start?'…':'',cursor=start;
+    for (const hit of matches) {
+      if (hit.index<start || hit.index>=end) continue;
+      out+=esc(text.slice(cursor,hit.index))+'<mark>'+esc(hit[0])+'</mark>';
+      cursor=hit.index+hit[0].length;
+    }
+    return out+esc(text.slice(cursor,end))+(end<text.length?'…':'');
+  }
+
+  function deskSuggestions() {
+    const page=refPage();
+    const cardId=page?.cid || page?.sourcePage?.split('/')[1] || (state.view==='card'?state.activeCardId:'');
+    const groups=[...(state.data.hot_search_groups || [])];
+    const current=groups.find(g=>cardId && g.card_ids.includes(cardId));
+    const chip=(word,label,group)=>'<button type="button" class="hot-chip" data-hot-q="'+esc(word)+
+      '" data-hot-group="'+esc(group || '')+'">'+esc(label)+'</button>';
+    const draw=g=>'<div class="hot-group"><div class="hot-lbl">'+esc(g.label)+(g===current?'<span class="hot-lbl-cur">当前项目</span>':'')+
+      '</div><div class="hot-chips">'+g.chips.map(ch=>chip(ch.q,ch.label,g.label)).join('')+'</div></div>';
+    const nearby=current?[current]:[];
+    const other=groups.filter(g=>!nearby.includes(g));
+    sBody.innerHTML='<p class="lookup-help">↑ ↓ 选结果，回车读原文，Esc 返回。</p>'+
+      nearby.map(draw).join('')+(other.length?'<details class="other-searches"><summary>更多常用检索词</summary>'+other.map(draw).join('')+'</details>':'');
+    sBody.querySelectorAll('[data-hot-q]').forEach(btn=>btn.onclick=()=>{
+      const group=groups.find(g=>g.label===btn.dataset.hotGroup);
+      desk.chip=group ? {label:group.label, ids:group.card_ids, query:btn.dataset.hotQ, text:btn.textContent} : null;
+      desk.matches=null;
+      sInput.value=btn.dataset.hotQ;
+      triggerSearch();
+      sInput.focus();
+      sInput.select();
+    });
+  }
+
+  function openLookupResult(row,index) {
+    const origin=state.lastFocused;
+    const back={scroll:sBody.scrollTop,index,origin,filter:desk.scope};
+    closeSearch(false);
+    if (row.kind==='detail') {
+      const detail=row.detail;
+      openDetailDrawer(detail.detail_id,state.cardMap.get(detail.card_id)?.detail_ids);
+    } else if (row.kind==='doc') {
+      const owner=state.cardMap.get(row.docHit.card_id);
+      openDraftDrawer(row.docHit.doc_id,{siblings:owner?.attached_docs || [],highlightQuery:sInput.value.trim()});
+    } else if (row.kind==='resume') {
+      // Read the exact resume paragraph, with its published evidence, without switching views.
+      const section = row.section;
+      const fragment=document.createElement('article');
+      fragment.className='citation-article';
+      fragment.innerHTML=row.doc.html;
+      let el=fragment.querySelector('#'+CSS.escape(section.anchor))?.nextElementSibling;
+      const article=document.createElement('article');
+      article.className='citation-article';
+      while (el && !/^H[234]$/.test(el.tagName)) {
+        const next=el.nextElementSibling;
+        if (!el.classList.contains('resume-jump-row')) article.append(el);
+        el=next;
+      }
+      addResumeNotes(article);
+      const node={id:'resume/'+row.doc.id+'/'+section.anchor,title:row.title,path:row.path,
+        href:'#resume/'+row.doc.id+'?section='+section.anchor,item:{},article};
+      showCitationReader(origin,node);
+    } else {
+      showCitationReader(origin,row.node);
+      if (row.role) {
+        const info=dBody.querySelector('details');
+        if (info) info.open=true;
+      }
+    }
+    state.lastFocused=origin;
+    const ret=document.createElement('button');
+    ret.type='button';ret.className='lookup-return';
+    ret.textContent=sInput.value.trim()?'← 返回搜索结果':'← 返回本场问题';
+    ret.onclick=()=>{
+      closeDrawer(false);
+      desk.scope=back.filter;
+      openSearch(true);
+      state.lastFocused=back.origin;
+      state.searchSelectedIdx=back.index;
+      updateSearchSelection();
+      sBody.scrollTop=back.scroll;
+    };
+    drawer.querySelector('.drawer-head-main').append(ret);
+    if (row.kind!=='doc') {
+      const terms=row.highlights;
+      const blocks=[...dBody.querySelectorAll('p,li,td,h3')];
+      const score=el=>terms.reduce((total,term)=>total+
+        (termAt(normalizeSearch(el.textContent),term)>=0 ? (/^\d/.test(term)?4:1):0),0);
+      const best=blocks.filter(el=>el.getClientRects().length).sort((a,b)=>score(b)-score(a))[0];
+      if (best && score(best)) {
+        best.classList.add('lookup-match');
+        if (best.getBoundingClientRect().top > dBody.getBoundingClientRect().bottom-80) {
+          dBody.scrollTop+=best.getBoundingClientRect().top-dBody.getBoundingClientRect().top-60;
+        }
+      }
+    }
+  }
+
+  function renderDeskResults(q,keepPosition=false) {
+    const top=keepPosition ? sBody.scrollTop : 0;
+    const previous=keepPosition ? state.searchSelectedIdx : 0;
+    if (!q) {
+      state.searchSelectedIdx=-1;
+      desk.scope='all';
+      if (sessionGroup() && book.current && !state.activeEditKey) showSessionIndex(book.current);
+      else deskSuggestions();
+      sBody.scrollTop=0;
+      return;
+    }
+    if (desk.query!==q || !desk.matches) {
+      desk.matches=organizeResults(rankedResults(q),q);
+      desk.query=q;
+    }
+    const hits=desk.matches;
+    const docs=state.draftSearchHits.map(hit=>({kind:'doc',title:hit.title,path:'关联底稿 · '+hit.tag,
+      text:hit.snippet,docHit:hit,highlights:q.split(/\s+/),full:true,exact:true}));
+    const all=hits.concat(docs);
+    const categories=[['all','全部'],['card','工作总表'],['faq','问答与方法'],['study','面试备战'],['detail','详情'],['resume','简历'],['doc','底稿']];
+    const type=r=>r.kind==='faq' && book.byGroup.has(r.groupId || r.node?.group?.id)?'study':r.kind;
+    const visible=desk.scope==='all'?all:all.filter(hit=>type(hit)===desk.scope);
+    const options=categories.map(([id,name])=>{
+      const count=id==='all'?all.length:all.filter(hit=>type(hit)===id).length;
+      if (!count && id!=='all' && id!==desk.scope) return '';
+      return '<option value="'+id+'"'+(id===desk.scope?' selected':'')+'>'+name+' · '+count+'</option>';
+    }).join('');
+    const nearby=visible.filter(row=>row.local).length;
+    const heading=nearby?book.current.name+' · 本场优先':'搜索结果';
+    let html='<div class="lookup-controls"><strong>'+esc(heading)+'</strong>'+
+      '<select aria-label="筛选来源" id="lookup-scope">'+options+'</select></div>';
+    html+=lookupContext(q);
+    if (desk.chip) html+='<div class="lookup-help">优先显示 '+esc(desk.chip.label)+' 的相关段落</div>';
+    if (/离职|离开|跳槽|去留|求职动机|转行|毕业.*产品|简历/.test(q) && desk.scope==='all') {
+      html+='<div class="lookup-choices"><button type="button" data-resume-link>核对当前参考简历</button>'+
+        studyLinks.career.map(([cid,title])=>'<button type="button" data-career="'+esc(cid)+'">'+esc(title)+'</button>').join('')+'</div>';
+    }
+    const partial=visible.length && !visible[0].full;
+    if (partial) html+='<div class="res-status">没有完整匹配，以下只命中部分关键词。</div>';
+    let lastKind='';
+    visible.slice(0,desk.limit).forEach((row,index)=>{
+      if (index && index===nearby) html+='<h3 class="other-hits">其他资料</h3>';
+      const {kind,node,title,path,text,highlights}=row;
+      if (kind!==lastKind && (kind==='doc' || kind==='resume')) {
+        html+='<div class="lookup-caution">'+(kind==='doc'?'原始底稿 · 历史记录，口径以现行原卡为准':'简历原句 · 点击核对工作台依据')+'</div>';
+      }
+      lastKind=kind;
+      const label=kind==='doc'?'底稿':kind==='detail'?'详情':kind==='resume'?'简历':
+        kind==='faq'?(row.local ? studyLinks.applications?.[node.topic?.id] || (node.hint?'问号':'本场问答')
+          :sourceLabel(row.groupId || node.group?.id)):node.hint?'问号':row.role?'职责':node.kind;
+      const signal=row.checkComparison?'核对比较对象':!row.full?'部分命中':!row.exact?'相关词':'';
+      const pathLabel=row.local && kind==='faq' ?
+        (node.topic?.review_card ? entryName(node.group,node.topic) : node.hint?node.topic?.title:'') :
+        node?.group ? evidencePath(node,path).replace(label+' · ','') : path;
+      const stage=(refIndex.outgoing.get(node?.id)||[]).find(edge=>edge.slot?.contextAfter);
+      const status=stage && refIndex.nodes.get(stage.source)?.cue;
+      // When the question is the match, show its actual lead rather than
+      // the last occurrence of that word deep in a table or a footnote.
+      const numeric=highlights.some(term=>/^\d/.test(term));
+      const cue=node?.cue && kind==='faq' && !numeric && (row.titleHit ||
+        highlights.length && highlights.every(term=>termAt(row.heading,term)>=0));
+      const snippet=cue ? markLookup(node.cue,highlights,125) : markLookup(text,highlights,highlights.includes('分母')?158:106);
+      const boundary=lookupBoundary(node,text);
+      const showStatus=status && !snippet.includes(esc(status))
+        && (node.hint || /超纲|二次排查|自动选题/.test(snippet.replace(/<\/?mark>/g,'')));
+      html+=`<button type="button" class="res-item" data-result="${index}">
+        <div class="res-item-head"><span class="res-tag">${esc(label)}</span>
+        <span class="res-title">${markLookup(title,highlights)}</span>
+        ${signal?'<span class="lookup-signal">'+signal+'</span>':''}</div>
+        ${pathLabel && pathLabel!==label?'<div class="lookup-path">'+esc(pathLabel)+'</div>':''}
+        <div class="res-snip">${snippet}</div>
+        ${showStatus?'<span class="source-status">实施阶段　'+esc(status)+'</span>':''}
+        ${boundary?'<span class="source-status">'+esc(refText(boundary))+'</span>':''}</button>`;
+    });
+    if (visible.length>desk.limit) html+='<button type="button" class="lookup-more">继续查看 '+(visible.length-desk.limit)+' 条</button>';
+    if (!visible.length && !state.draftSearchPending) {
+      html+='<div class="res-empty">'+(all.length?'这个分类没有命中，请切到“全部”。':'没有找到“'+esc(q)+'”。试试项目名加数字，或只留一个关键词。')+'</div>';
+    }
+    if (state.draftSearchPending) html+='<div class="res-status">正在核对 '+state.data.docs_meta.length+' 份关联底稿…</div>';
+    else if (state.draftSearchError) html+='<div class="res-status">底稿暂时无法读取，其余来源可继续查阅。</div>';
+    if (keepPosition) {
+      // The slower document lookup appends to the same ranked set. Keep
+      // visible buttons mounted while someone is pressing or focusing one.
+      const template=document.createElement('template');
+      template.innerHTML=html;
+      const rows=[...template.content.children];
+      rows.forEach((row,i)=>{
+        const old=sBody.children[i];
+        if (!old) sBody.append(row);
+        else if (row.hasAttribute('data-result') && old.dataset.result===row.dataset.result &&
+                 old.innerHTML===row.innerHTML) return;
+        else if (!old.isEqualNode(row)) old.replaceWith(row);
+      });
+      while (sBody.children.length>rows.length) sBody.lastElementChild.remove();
+    } else sBody.innerHTML=html;
+    const items=[...sBody.querySelectorAll('[data-result]')];
+    items.forEach((button,i)=>button.onclick=()=>openLookupResult(visible[i],i));
+    const resume=sBody.querySelector('[data-resume-link]');
+    if (resume) resume.onclick=()=>{
+      if (canSwitchReading()) selectResume({restoreScroll:true});
+      else window.open('#resume/'+(selectedResume()?.id || ''),'_blank','noopener');
+    };
+    sBody.querySelectorAll('[data-career]').forEach(button=>button.onclick=()=>{
+      const row=desk.index.find(r=>r.node?.cid===button.dataset.career && r.role);
+      if (row) openLookupResult({...row,highlights:[]},0);
+    });
+    sBody.querySelector('#lookup-scope').onchange=e=>{
+      desk.scope=e.target.value;
+      renderDeskResults(q);
+      sInput.focus({preventScroll:true});
+    };
+    const more=sBody.querySelector('.lookup-more');
+    if (more) more.onclick=()=>{ desk.limit+=30;renderDeskResults(q,true); };
+    state.searchSelectedIdx=items.length ? Math.max(0,Math.min(previous,items.length-1)) : -1;
+    items[state.searchSelectedIdx]?.classList.add('is-selected');
+    sBody.scrollTop=top;
+  }
+
+  function highlightSnippet(text, query) {
+    const idx = text.toLowerCase().indexOf(query.toLowerCase());
+    if (idx < 0) return esc(text.slice(0, 90));
+    const start = Math.max(0, idx - 26);
+    const end = Math.min(text.length, idx + query.length + 54);
+    const pre = (start > 0 ? '…' : '') + esc(text.slice(start, idx));
+    const hit = esc(text.slice(idx, idx + query.length));
+    const post = esc(text.slice(idx + query.length, end)) + (end < text.length ? '…' : '');
+    return `${pre}<mark>${hit}</mark>${post}`;
+  }
+
+  function openSearch(resume=false) {
+    if (!state.data) return;
+    if (!isMob() && !desk.index) buildDeskSearch();
+    if (resume!==true) {
+      if (!isMob()) {
+        dismissPicker();
+        sInput.value='';
+        desk.chip=null;
+      }
+      desk.scope='all';
+      desk.matches=null;
+      desk.limit=24;
+    }
+    const origin=(!drawer.hidden || !hintPop.hidden) && state.lastFocused?.isConnected ? state.lastFocused : null;
+    closeAllOverlays();
+    if (origin) state.lastFocused=origin;
+    else rememberFocus();
+    state.searchSelectedIdx = -1;
+    sBg.hidden = false;
+    sModal.hidden = false;
+    if (!isMob()) {
+      sInput.placeholder='搜项目、数字或问法，可用空格分词';
+      if (resume===true && !state.draftSearchPending) renderSearchBody();
+      else triggerSearch();
+      sInput.focus({preventScroll:true});
+      sInput.select();
+    } else {
+      renderSearchBody();
+      setTimeout(() => sInput.focus(), 30);
+    }
+  }
+
+  function updateSearchSelection() {
+    const items = [...sBody.querySelectorAll('.res-item')];
+    items.forEach((el, i) => {
+      el.classList.toggle('is-selected', i === state.searchSelectedIdx);
+      if (i === state.searchSelectedIdx) {
+        const top = sBody.getBoundingClientRect().top+(sBody.querySelector('.lookup-controls')?.offsetHeight || 0);
+        if (el.getBoundingClientRect().top<top) sBody.scrollTop+=el.getBoundingClientRect().top-top;
+        else el.scrollIntoView({block:'nearest'});
+      }
+    });
+  }
+
+  function renderSearchBody(keepPosition=false) {
+    const q = sInput.value.trim();
+    sClear.hidden = !q;
+    if (!isMob()) return renderDeskResults(q,keepPosition);
+
+    if (!q) {
+      const groups = [...(state.data.hot_search_groups || [])];
+      const curIdx = groups.findIndex(g => (g.card_ids || []).includes(state.activeCardId));
+      if (curIdx > 0) {
+        const [cur] = groups.splice(curIdx, 1);
+        groups.unshift(cur);
+      }
+      sBody.innerHTML = groups.map((g, i) => `
+        <div class="hot-group">
+          <div class="hot-lbl">
+            <span>${esc(g.label)}</span>
+            ${i === 0 && curIdx >= 0 ? '<span class="hot-lbl-cur">当前业务</span>' : ''}
+          </div>
+          <div class="hot-chips">
+            ${g.chips.map(ch => `<button type="button" class="hot-chip" data-hot-q="${esc(ch.q)}">${esc(ch.label)}</button>`).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      sBody.querySelectorAll('[data-hot-q]').forEach(btn => {
+        btn.onclick = () => {
+          sInput.value = btn.dataset.hotQ;
+          if (isMob()) sInput.blur();
+          triggerSearch();
+        };
+      });
+      return;
+    }
+
+    const ql = q.toLowerCase();
+    const cardHits = [];
+    const faqHits = [];
+    const detailHits = [];
+    const resumeHits = [];
+    for (const entry of state.data.search_index) {
+      if (entry.text.toLowerCase().includes(ql)) {
+        if (entry.kind === 'card') cardHits.push(entry);
+        else if (entry.kind === 'faq') faqHits.push(entry);
+        else if (entry.kind === 'detail') detailHits.push(entry);
+        else if (entry.kind === 'resume') resumeHits.push(entry);
+      }
+    }
+
+    let html = '';
+    if (cardHits.length) {
+      html += `<div class="res-group-lbl">工作总表（${cardHits.length}）</div>`;
+      html += cardHits.slice(0, 10).map(h => `
+        <button type="button" class="res-item" data-hit-card="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
+          <div class="res-item-head">
+            <span class="res-tag">${esc(h.kicker)}</span>
+            <span class="res-title">${esc(h.title)}</span>
+          </div>
+          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+        </button>
+      `).join('');
+    }
+    if (faqHits.length) {
+      html += `<div class="res-group-lbl">常见问题（${faqHits.length}）</div>`;
+      html += faqHits.slice(0, 10).map(h => `
+        <button type="button" class="res-item" data-hit-faq="${esc(h.faq_id)}" data-hit-faq-group="${esc(h.group_id || 'all')}">
+          <div class="res-item-head">
+            <span class="res-tag">${esc(h.group_title || '常见问题')} · ${esc(h.num || 'Q')}</span>
+            <span class="res-title">${esc(h.title)}</span>
+          </div>
+          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+        </button>
+      `).join('');
+    }
+    if (detailHits.length) {
+      html += `<div class="res-group-lbl">展开机制详情（${detailHits.length}）</div>`;
+      html += detailHits.slice(0, 10).map(h => `
+        <button type="button" class="res-item" data-hit-detail="${esc(h.detail_id)}" data-hit-owner="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
+          <div class="res-item-head">
+            <span class="res-tag">详情</span>
+            <span class="res-title">${esc(h.title)}</span>
+          </div>
+          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+        </button>
+      `).join('');
+    }
+    if (resumeHits.length) {
+      html += `<div class="res-group-lbl">简历（${resumeHits.length}）</div>`;
+      html += resumeHits.slice(0, 6).map(h => `
+        <button type="button" class="res-item" data-hit-resume="${esc(h.anchor || '')}">
+          <div class="res-item-head">
+            <span class="res-tag">简历</span>
+            <span class="res-title">${esc(h.title)}</span>
+          </div>
+          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+        </button>
+      `).join('');
+    }
+    if (state.draftSearchHits.length) {
+      html += `<div class="res-group-lbl">关联工作底稿（${state.draftSearchHits.length}）</div>`;
+      html += state.draftSearchHits.map(h => `
+        <button type="button" class="res-item" data-hit-doc="${esc(h.doc_id)}" data-hit-owner="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
+          <div class="res-item-head">
+            <span class="res-tag">${esc(h.tag)}</span>
+            <span class="res-title">${esc(h.title)}</span>
+          </div>
+          <div class="res-snip">${highlightSnippet(h.snippet, q)}</div>
+        </button>
+      `).join('');
+    } else if (state.draftSearchPending) {
+      html += `<div class="res-status">正在检索关联工作底稿…</div>`;
+    } else if (state.draftSearchError) {
+      html += `<div class="res-status">底稿检索暂不可用（${esc(state.draftSearchError)}），以上为总表与简历结果。</div>`;
+    }
+
+    if (!html) {
+      html = `<div class="res-empty">未在全部业务卡、常见问题、详情、简历与关联底稿中找到 “${esc(q)}”</div>`;
+    }
+    sBody.innerHTML = html;
+    state.searchSelectedIdx = -1;
+
+    sBody.querySelectorAll('[data-hit-card]').forEach(btn => {
+      btn.onclick = () => {
+        const cid = btn.dataset.hitCard;
+        const tid = btn.dataset.hitTab || '';
+        closeSearch(false);
+        selectCard(cid, { tabId: tid || undefined, highlightQuery: q });
+      };
+    });
+    sBody.querySelectorAll('[data-hit-faq]').forEach(btn => {
+      btn.onclick = () => {
+        const fid = btn.dataset.hitFaq;
+        const fgid = btn.dataset.hitFaqGroup || '';
+        closeSearch(false);
+        selectFaq({ groupId: resolveFaqNavGroupForId(fgid), focusFaqId: fid, highlightQuery: q });
+      };
+    });
+    sBody.querySelectorAll('[data-hit-detail]').forEach(btn => {
+      btn.onclick = () => {
+        const owner = btn.dataset.hitOwner;
+        const tid = btn.dataset.hitTab || '';
+        const did = btn.dataset.hitDetail;
+        closeSearch(false);
+        const res = resolveCardTarget(owner, tid);
+        if (res.cardId && state.cardMap.has(res.cardId)) selectCard(res.cardId, { tabId: res.tabId || undefined });
+        const card = state.cardMap.get(res.cardId);
+        openDetailDrawer(did, card?.detail_ids || [did]);
+      };
+    });
+    sBody.querySelectorAll('[data-hit-resume]').forEach(btn => {
+      btn.onclick = () => {
+        const anchor = btn.dataset.hitResume || '';
+        closeSearch(false);
+        selectResume({ anchor });
+      };
+    });
+    sBody.querySelectorAll('[data-hit-doc]').forEach(btn => {
+      btn.onclick = () => {
+        const owner = btn.dataset.hitOwner;
+        const tid = btn.dataset.hitTab || '';
+        const docId = btn.dataset.hitDoc;
+        closeSearch(false);
+        const res = resolveCardTarget(owner, tid);
+        if (res.cardId && state.cardMap.has(res.cardId)) selectCard(res.cardId, { tabId: res.tabId || undefined });
+        const card = state.cardMap.get(res.cardId);
+        openDraftDrawer(docId, { siblings: card?.attached_docs || [], highlightQuery: q });
+      };
+    });
+  }
+
+  function triggerSearch() {
+    desk.limit=24;
+    const q = sInput.value.trim();
+    if (desk.chip && q!==desk.chip.query) desk.chip=null;
+    clearTimeout(state.searchTimer);
+    if (state.searchAbort) { state.searchAbort.abort(); state.searchAbort = null; }
+    state.draftSearchHits = [];
+    state.draftSearchError = '';
+    state.draftSearchPending = q.length >= 2;
+    renderSearchBody();
+    if (q.length < 2) return;
+    state.searchTimer = setTimeout(async () => {
+      const ctrl = new AbortController();
+      state.searchAbort = ctrl;
+      try {
+        const resp = await deskFetch(`/api/search?q=${encodeURIComponent(q)}`, { cache: 'no-store', signal: ctrl.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const res = await resp.json();
+        if (sInput.value.trim() === q && !ctrl.signal.aborted) {
+          state.draftSearchPending = false;
+          state.draftSearchHits = res.draft_hits || [];
+          renderSearchBody(true);
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (sInput.value.trim() === q) {
+          state.draftSearchPending = false;
+          state.draftSearchError = err?.message || '网络异常';
+          renderSearchBody(true);
+        }
+      }
+    }, 140);
+  }
+
+  /* ===================================================================
+     IMAGE LIGHTBOX
+     =================================================================== */
+  function openLightbox(src, caption = '') {
+    rememberFocus();
+    lbImgSlot.innerHTML = `<img src="${esc(src)}" alt="${esc(caption)}">`;
+    lbCap.textContent = caption;
+    lightbox.hidden = false;
+    requestAnimationFrame(() => document.getElementById('lb-close')?.focus({ preventScroll: true }));
+  }
+
+  /* ===================================================================
+     GLOBAL EVENT WIRING & BOOTSTRAP
+     =================================================================== */
+  mainWrap.addEventListener('scroll', () => {
+    if (state.view==='resume' && !isMob()) updateResumeSection();
+    updateScrolledHeader();
+    if (!hintPop.hidden) {
+      if (state.hintPinned && state.hintActiveTrigger) positionHintPopover(state.hintActiveTrigger);
+      else closeHintOverlay(false);
+    }
+  }, { passive: true });
+  window.addEventListener('resize', () => {
+    if (state.view === 'faq') revealFaqButton(appEl.querySelector('.faq-jumps [aria-current="location"]'));
+    syncProjectLayout();
+    if (!hintPop.hidden && state.hintActiveTrigger) {
+      if (isMob()) closeHintOverlay(false);
+      else positionHintPopover(state.hintActiveTrigger);
+    }
+  });
+  hintPop.addEventListener('mouseenter', () => {
+    if (!isMob()) clearHintTimers();
+  });
+  hintPop.addEventListener('mouseleave', () => {
+    if (!isMob()) scheduleHideHint(160);
+  });
+  hintPop.querySelector('#hp-close').onclick = () => closeHintOverlay(false);
+  hintBg.onclick = () => closeHintOverlay(true);
+  hintSheet.querySelector('#hs-close').onclick = () => closeHintOverlay(true);
+  hintSheet.querySelector('#hs-foot-close').onclick = () => closeHintOverlay(true);
+  attachSwipeDown(hintSheet.querySelector('#hs-drag-zone'), hintSheet, () => closeHintOverlay(true));
+  document.addEventListener('click', e => {
+    if (hintPop.hidden) return;
+    if (hintPop.contains(e.target) || e.target.closest?.('.hint-trigger')) return;
+    closeHintOverlay(false);
+  });
+
+  document.getElementById('btn-sim-exit').onclick = () => {
+    closeHintOverlay(false);
+    document.body.classList.remove('is-mobile-sim');
+  };
+  document.getElementById('sb-search-btn').onclick = openSearch;
+  modeCardsBtn.onclick = () => visit('#library');
+  modeFaqBtn.onclick = () => visit(area()==='faq'?'#questions':desk.lastVisit.get('questions') || '#questions');
+
+  mobBtnDir.onclick = openDirSheet;
+  if (mobBtnFaq) mobBtnFaq.onclick = () => selectFaq({ groupId: 'all' });
+  mobBtnView.onclick = () => (state.view === 'resume' ? selectCard(state.activeCardId) : selectResume());
+  mobBtnSearch.onclick = openSearch;
+
+  dirBg.onclick = () => closeDirSheet(true);
+  document.getElementById('dir-close').onclick = () => closeDirSheet(true);
+  document.getElementById('dir-foot-close').onclick = () => closeDirSheet(true);
+  attachSwipeDown(document.getElementById('dir-drag-zone'), dirSheet, () => closeDirSheet(true));
+
+  dBg.onclick = () => closeDrawer(true);
+  document.getElementById('d-close').onclick = () => closeDrawer(true);
+  document.getElementById('d-foot-close').onclick = () => closeDrawer(true);
+  dPrev.onclick = () => { if (dPrev.dataset.tid) openDetailDrawer(dPrev.dataset.tid, state.drawerListIds); };
+  dNext.onclick = () => { if (dNext.dataset.tid) openDetailDrawer(dNext.dataset.tid, state.drawerListIds); };
+  attachSwipeDown(document.getElementById('d-drag-zone'), drawer, () => closeDrawer(true));
+
+  sBg.onclick = () => closeSearch(true);
+  document.getElementById('s-close').onclick = () => closeSearch(true);
+  sClear.onclick = () => { sInput.value = ''; triggerSearch(); sInput.focus(); };
+  sInput.addEventListener('input', triggerSearch);
+  sInput.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode===229) return;
+    const items = [...sBody.querySelectorAll('.res-item')];
+    if (!items.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.searchSelectedIdx = (state.searchSelectedIdx + 1) % items.length;
+      updateSearchSelection();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.searchSelectedIdx = (Math.max(0,state.searchSelectedIdx) - 1 + items.length) % items.length;
+      updateSearchSelection();
+    } else if (e.key === 'Enter' && state.searchSelectedIdx >= 0) {
+      e.preventDefault();
+      items[state.searchSelectedIdx].click();
+    }
+  });
+
+  document.getElementById('lb-close').onclick = () => closeLightbox(true);
+  lightbox.onclick = e => { if (e.target === lightbox) closeLightbox(true); };
+
+  document.addEventListener('keydown', e => {
+    if(document.getElementById('notes-dialog').open)return;
+    if (e.isComposing) return;
+    if ((!drawer.hidden || !sModal.hidden) && e.key === 'Tab' && !isMob()) {
+      const focusable = [...(sModal.hidden?drawer:sModal).querySelectorAll('a[href],input,button:not([disabled]),summary,[tabindex="0"]')]
+        .filter(el=>el.getClientRects().length);
+      const first = focusable[0], last = focusable.at(-1);
+      if (first && (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    }
+    const slash = e.key==='/' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing
+      && !isMob() && !e.target.closest('input,textarea,select,[contenteditable=true]');
+    if (slash || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+      e.preventDefault();
+      if (!lightbox.hidden) closeLightbox(false);
+      if (sModal.hidden) openSearch();
+      else closeSearch(true);
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (!lightbox.hidden) closeLightbox(true);
+      else if (!sModal.hidden) closeSearch(true);
+      else if (!hintSheet.hidden || !hintPop.hidden) closeHintOverlay(true);
+      else if (!drawer.hidden) closeDrawer(true);
+      else if (!dirSheet.hidden) closeDirSheet(true);
+      else if (dismissPicker(true)) return;
+      else if (book.browse) browseProjects(false);
+      else if (state.activeEditKey && (state.view === 'card' || state.view === 'faq')) {
+        if (!isMob() && !leaveEditor()) return;
+        state.activeEditKey = null;
+        rerenderCardPreservingView(state.view === 'faq' ? { isFaqView: true } : state.cardMap.get(state.activeCardId));
+      }
+    }
+  });
+
+  // The first row switches project pages. Keep the second row in the
+  // same sticky container so every jump uses the measured height of both.
+  function projectControls(review) {
+    if (!review || isMob() || state.editMode) return;
+    const bar=appEl.querySelector('#card-sticky-nav');
+    const title=appEl.querySelector('.review-source-title');
+    if (!bar || !title) return;
+    const toggle=title.querySelector('[data-toggle-meta]');
+    const meta=appEl.querySelector('#review-card-info');
+    const sections=review.tab.sections.map((sec,i)=>({
+      anchor:'sec-'+i,
+      shortLabel:({background:'背景', 'pain-points':'痛点', work:'主要工作', tradeoffs:'取舍',
+        outcomes:'成果', role:'分工', solutions:'方案', followup:'后续'})[sec.id] || shortSecLabel(sec.label),
+      fullLabel:sec.label,
+    }));
+    if (meta) {
+      const source=document.createElement('div');
+      source.className='role-row';
+      source.innerHTML='<span class="role-lbl">来源</span><span class="role-txt">'+esc(review.tab.card.title)+'</span>';
+      meta.prepend(source);
+      toggle?.classList.add('review-meta');
+    }
+    if (sections.length>1) {
+      const row=document.createElement('div');
+      row.className='study-tools';
+      const nav=document.createElement('nav');
+      nav.className='study-sections';
+      nav.setAttribute('aria-label','本页速查');
+      nav.innerHTML=renderJumpButtonsHtml(sections);
+      for (const button of nav.querySelectorAll('[title]')) {
+        button.setAttribute('aria-description',button.title);
+        button.removeAttribute('title');
+      }
+      row.append(nav);
+      if (toggle) row.append(toggle);
+      bar.classList.add('with-study-tools');
+      bar.append(row);
+      if (meta) bar.append(meta);
+    } else if (toggle) {
+      appEl.querySelector('header .top-actions').prepend(toggle);
+    }
+    title.remove();
+  }
+
+  // The same destinations can be listed at both topic and question level.
+  // Keep question links first and show only the additional topic material.
+  function mergeRelatedProjects(activeLeaf, outline) {
+    if (isMob() || state.editMode) return;
+    const extra=appEl.querySelector(':scope > .faq-related:last-child, :scope > .extra-projects > .faq-related');
+    if (!extra || !activeLeaf) return;
+    const key=button=>{
+      const resolved=resolveCardTarget(button.dataset.jumpCard,button.dataset.jumpTab || '');
+      return [resolved.cardId,resolved.tabId,button.dataset.relatedSource || ''].join('|');
+    };
+    const shown=new Set(outline?[]:[...activeLeaf.querySelectorAll('.faq-related [data-jump-card]')].map(key));
+    const links=[...extra.querySelectorAll('[data-jump-card]')];
+    for (const button of links) {
+      const id=key(button);
+      button.hidden=shown.has(id);
+      shown.add(id);
+    }
+    const count=links.filter(btn=>!btn.hidden).length;
+    let group=extra.closest('.extra-projects');
+    if (!group) {
+      group=document.createElement('details');
+      group.className='extra-projects';
+      group.innerHTML='<summary></summary>';
+      extra.replaceWith(group);
+      group.append(extra);
+    }
+    group.hidden=!count;
+    group.firstElementChild.textContent='本专题的其他项目（'+count+'）';
+    if (extra.firstChild?.nodeType===Node.TEXT_NODE) extra.firstChild.nodeValue='';
+  }
+
+  // Only move after an intentional expansion at the lower edge of the reading area.
+  appEl.addEventListener('click',event=>{
+    if (isMob() || state.editMode) return;
+    if (event.target.closest('[data-expand-sec],.leaf-btn,[data-toggle-pending-sec],.sec-block summary,.review-point summary')) {
+      requestAnimationFrame(syncProjectLayout);
+    }
+    const hit=event.target.closest('.faq-point > summary,.leaf-btn');
+    if (!hit) return;
+    requestAnimationFrame(()=>{
+      const item=hit.closest('.faq-point,.leaf');
+      if (!item?.isConnected || !item.matches('[open],.is-open')) return;
+      const rect=item.getBoundingClientRect();
+      const bottom=mainWrap.getBoundingClientRect().bottom;
+      if (rect.bottom<=bottom || rect.top<bottom*0.48) return;
+      const distance=Math.min(rect.top-Math.max(getStickyOffset()+12,100),rect.bottom-bottom+34);
+      if (distance>0) mainWrap.scrollTop+=distance;
+    });
+  });
+
+  function spokenNumber(query) {
+    const digits='零一二三四五六七八九';
+    const integer=word=>{
+      if (/^\d+$/.test(word)) return word;
+      if (word.length===1 && digits.includes(word)) return digits.indexOf(word);
+      if (!/^[一二三四五六七八九]?十[一二三四五六七八九]?$/.test(word)) return word;
+      const [left,right]=word.split('十');
+      return 10*(left?digits.indexOf(left):1)+(right?digits.indexOf(right):0);
+    };
+    return query.replace(/百分之([一二三四五六七八九十]{1,3}|\d+)|([一二三四五六七八九十]{1,3}|\d+)个(?:百分)?点/g,
+      (_,before,after)=>integer(before || after)+'%');
+  }
+
+  function lookupContext(query) {
+    const notes=[];
+    if (spokenNumber(query)!==query && /个(?:百分)?点/.test(query)) {
+      notes.push('按相近数字查找。比例与增加的百分点需分别核对。');
+    }
+    if (/离职|离开|为什么走|跳槽|换工作|去留|任职不长|选择这份|工作期待|求职动机|转行|毕业.*产品/.test(query)) {
+      notes.push('个人原因以本人说法为准。项目经历可以核对时间和业务选择。');
+    }
+    const recap=sessionGroup() && studyLinks.briefs[book.current.id]?.debrief;
+    if (recap?.terms?.some(word=>query.includes(word) ||
+        word.length===4 && query.includes(word.slice(0,2)) && query.includes(word.slice(2)))) {
+      notes.push(book.current.name+'面后信息 · '+recap.text+'下方其他项目只供对照。');
+    }
+    return notes.map(line=>'<div class="lookup-caution">'+esc(line)+'</div>').join('');
+  }
+
+  function evidenceLinks(items) {
+    return items.map(([id,label])=>sourceLink(id,label)).filter(Boolean).join('');
+  }
+  function careerEvidence(){return evidenceLinks(studyLinks.career||[]);}
+
+  function metricLabel(check) {
+    const node=refIndex.nodes.get(check.source);
+    const text=node?.published || '';
+    if (check.format==='range') {
+      const rates=node?.cue?.match(/\d+%\s*[–—~-]\s*\d+%/g);
+      if (rates?.length===2) return rates.join(' → ');
+    } else if (check.format==='comparison' && node?.item?.comparison) { return node.item.comparison;
+
+    }
+    return check.fallback || node?.cue || node?.title || check.label;
+  }
+
+  function retrospectiveEvidence(debrief) {
+    return esc(debrief.text)+(debrief.links?.length?'<br>可借鉴　'+evidenceLinks(debrief.links):'');
+  }
+
+  function mountStudyHome(home, group) {
+    const doc = selectedResume();
+    if (!home || isMob() || !doc || state.editMode) return;
+    // The saved preparation note may predate a move. Its shortcuts describe
+    // today's live project index, even if the original note remains unchanged.
+    for (const item of group.items.filter(i=>i.review_card)) {
+      const index=home.querySelector('a[href="'+CSS.escape(entryUrl(group,item)+'?questions=1')+'"]');
+      if (index) {
+        const rows=sectionQuestions(item,reviewPages(item,state.data.cards));
+        index.textContent=rows.length+(rows.some(r=>r.question.review_source_only)?' 项速查':' 道追问');
+      }
+    }
+    const header = document.createElement('div');
+    header.className = 'study-brief';
+    const line=(name,body)=>'<div><strong>'+esc(name)+'</strong><span>'+body+'</span></div>';
+    header.innerHTML=line('简历',
+      '<button type="button" class="study-resume">'+esc(resumeLabel(doc))+'</button><small>'+esc(resumeCaption(doc))+'</small>');
+    header.innerHTML+=line('履历',careerEvidence());
+    const info=studyLinks.briefs[book.byGroup.get(group.id)?.id];
+    if (info?.debrief) header.innerHTML+=line('面后回看',retrospectiveEvidence(info.debrief));
+    if (info?.checks?.length) header.innerHTML+=line('核对数字',evidenceLinks(info.checks.flatMap(row=>
+      [[row.source,row.fallback || row.label],...(row.related?[row.related]:[])])));
+    header.querySelector('.study-resume').onclick=()=>selectResume({restoreScroll:true});
+    home.prepend(header);
+    // Keep the original preparation log available, out of the reading path.
+    const progress=home.lastElementChild;
+    if (progress?.matches('p') && /试讲|已整理/.test(progress.textContent)) {
+      const details=document.createElement('details');
+      details.className='study-progress';
+      details.innerHTML='<summary>原备战进度</summary>';
+      progress.replaceWith(details);
+      details.append(progress);
+    }
+  }
+
+  // Remember only UI state. The content itself always comes from the current payload.
+  function displayRoute(resumePosition) {
+    closeAllOverlays();
+    const place=resumePosition && !isMob() ? desk.places.get(location.hash) : null;
+    const restore=place && place.version===state.data.built_at;
+    state.faqReader=null;
+    if (restore && book.byGroup.has(place.group) && place.view==='resume') chooseSession(book.byGroup.get(place.group));
+    state.cameFromResume=false;
+    state.cameFromFaq=null;
+    state.returnCardCtx=state.returnCardToFaqCtx=null;
+    parseHash();
+    if (restore && place.reader && state.view==='faq' && desk.places.get(location.hash)===place) state.faqReader=place.reader;
+    if (state.view==='card') ensureCardVisibleInSidebar(state.activeCardId);
+    renderAll();
+    if (restore && desk.places.get(location.hash)===place && restoreReading(place)) return;
+    if (resumePosition && state.view==='resume' && !isMob() && !location.hash.includes('?section=')) {
+      const bookmark=readPreference('resume.'+desk.group+'.'+desk.resumeId);
+      if (bookmark?.version===state.data.built_at && Number.isFinite(bookmark.top)) {
+        mainWrap.scrollTop=bookmark.top;
+        updateResumeSection();
+        updateScrolledHeader();
+        return;
+      }
+    }
+    if (state.view==='card' && !isMob()) alignCompanyDirectory();
+    mainWrap.scrollTop=0;
+    updateScrolledHeader();
+    revealLinkedReference();
+  }
+
+  function onLocationNav() {
+    if (!state.data || desk.displayed===location.hash) return;
+    if (!isMob() && state.activeEditKey && !leaveEditor()) {
+      history.pushState(null,'',desk.displayed);
+      return;
+    }
+    if (desk.displayed) rememberReading(desk.displayed);
+    displayRoute(true);
+  }
+  window.addEventListener('hashchange', onLocationNav);
+  window.addEventListener('popstate', onLocationNav);
+
+  function showAdmissionStatus(rejected) {
+    let note=document.getElementById('study-update-notice');
+    if (!rejected) { note?.remove(); return; }
+    if (note) return;
+    note=document.createElement('div');
+    note.id='study-update-notice';
+    note.setAttribute('role','status');
+    note.textContent='本次资料未通过接入检查，继续展示上次通过的版本。';
+    document.getElementById('sidebar').append(note);
+  }
+
+  function applyWorkbenchPayload(payload) {
+    showAdmissionStatus(payload.study_update_rejected);
+    studyLinks={...libraryLinks,...payload.study,
+      keywords:{...libraryLinks.keywords,...payload.study.keywords,...payload.study.lookupTerms},
+      questionLabels:{...libraryLinks.questionLabels,...payload.study.questionLabels}};
+    state.data = payload;
+    acceptedVersion=Number(payload.built_at);
+    state.cardMap.clear();
+    payload.cards.forEach(c => state.cardMap.set(c.card_id, c));
+    buildSessionCatalog(payload);
+    buildReferences();
+    // P1-2: Build flatCardIds strictly from SIDEBAR_SCHEMA order so sidebar & prev/next pager match 100%!
+    state.flatCardIds = [];
+    const shouldSeedOpen = !state.groupsSeeded;
+    if (shouldSeedOpen) {
+      state.openCompanies.clear();
+      state.openGroups.clear();
+      state.groupsSeeded = true;
+    }
+    for (const co of payload.sidebar_companies) {
+      if (shouldSeedOpen && co.default_open) state.openCompanies.add(co.id);
+      for (const grp of co.groups) {
+        if (shouldSeedOpen && grp.default_open) state.openGroups.add(grp.id);
+        for (const item of grp.cards) {
+          if (state.cardMap.has(item.id)) state.flatCardIds.push(item.id);
+        }
+      }
+    }
+  }
+
+  async function checkFreshness(force = false) {
+    if (!state.data || state.freshChecking || state.activeEditKey || !sModal.hidden || !drawer.hidden) return;
+    const now = Date.now();
+    if (!force && now - state.freshCheckAt < 2000) return;
+    state.freshCheckAt = now;
+    state.freshChecking = true;
+    try {
+      const hResp = await deskFetch('/api/health', { cache: 'no-store' });
+      if (!hResp.ok) return;
+      const health = await hResp.json();
+      showAdmissionStatus(health.status==='rejected');
+      if (!health.built_at || health.built_at === state.data.built_at) return;
+      const wResp = await deskFetch('/api/workbench', { cache: 'no-store' });
+      if (!wResp.ok) return;
+      const payload = await wResp.json();
+      if (state.activeEditKey || state.editMode || refPanel || citationReader || !sModal.hidden || !drawer.hidden) return;
+      const openQuotes = new Set([...appEl.querySelectorAll('.wb-quote > details[open]')]
+        .map(el => el.parentElement.dataset.refSource));
+      const prevScroll = mainWrap.scrollTop;
+      const openKeys = new Set(
+        [...appEl.querySelectorAll('.leaf.is-open[data-edit-key], .leaf.is-open .leaf-name')]
+          .map(el => el.dataset?.editKey || el.textContent.trim())
+      );
+      applyWorkbenchPayload(payload);
+      await loadDraftEdits();
+      if (state.activeEditKey || state.editMode) return;
+      if (state.view === 'card' && !state.cardMap.has(state.activeCardId)) {
+        state.activeCardId = state.flatCardIds[0] || '';
+      }
+      if (state.view === 'card') ensureCardVisibleInSidebar(state.activeCardId);
+      renderAll();
+      appEl.querySelectorAll('.wb-quote > details').forEach(el => {
+        if (openQuotes.has(el.parentElement.dataset.refSource)) el.open = true;
+      });
+      if (state.view === 'card' && openKeys.size) {
+        appEl.querySelectorAll('.leaf').forEach(leaf => {
+          const k = leaf.dataset?.editKey;
+          const t = leaf.querySelector('.leaf-name')?.textContent?.trim();
+          if ((k && openKeys.has(k)) || (t && openKeys.has(t))) {
+            leaf.classList.add('is-open');
+            const body = leaf.querySelector('.leaf-body');
+            const btn = leaf.querySelector('.leaf-btn');
+            if (body) body.hidden = false;
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+            syncSectionToggleLabel(leaf.closest('.sec-block'));
+          }
+        });
+      }
+      appEl.querySelectorAll('.sec-block').forEach(sec => syncSectionToggleLabel(sec));
+      mainWrap.scrollTop = prevScroll;
+      updateScrolledHeader();
+    } catch (_) {
+      // Silent: keep current loaded view intact if server is temporarily restarting
+    } finally {
+      state.freshChecking = false;
+    }
+  }
+
+  // Reuse the existing mtime check. A visible reader also refreshes when
+  // the source is updated externally without a focus or navigation event.
+  setInterval(() => {
+    if (!document.hidden && !state.editMode && drawer.hidden
+        && hintPop.hidden && hintSheet.hidden && sModal.hidden && lightbox.hidden) checkFreshness();
+  }, 7000);
+  window.addEventListener('focus', () => checkFreshness());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkFreshness();
+  });
+
+  async function boot() {
+    try {
+      const resp = await deskFetch('/api/workbench', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('请让 Agent 重新打开面试手记，并使用它返回的完整本机链接。');
+      const payload = await resp.json();
+      applyWorkbenchPayload(payload);
+      await loadDraftEdits();
+      state.activeCardId = state.flatCardIds[0] || '';
+      const isEntry=!location.hash && !isMob();
+      if (isEntry) history.replaceState(null,'',lastStudyPage());
+      const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
+      displayRoute(isEntry || reload);
+    } catch (err) {
+      appEl.innerHTML = `<div class="loading-state">工作台加载失败：${esc(err.message)}</div>`;
+    }
+  }
+
+  boot();
+})();
