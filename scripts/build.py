@@ -1,0 +1,31 @@
+"""Build a self-contained offline page, including both conversational skills."""
+import json
+from pathlib import Path
+import sys
+
+root = Path(__file__).resolve().parents[1]
+src = root / "src"
+
+def read(path):
+    return path.read_text(encoding="utf-8").strip()
+
+def skill(name):
+    raw = read(root / ".agents/skills" / name / "SKILL.md")
+    assert raw.count("<!-- prompt -->") == raw.count("<!-- /prompt -->") == 1
+    return raw.split("<!-- prompt -->")[1].split("<!-- /prompt -->")[0].strip()
+
+def build():
+    result = read(src / "template.html")
+    for marker, filename in [("/*CSS*/", "style.css"), ("<!--ART-->", "art.svg"),
+                              ("/*CORE*/", "core.js"), ("/*COACH*/", "coach.js"), ("/*APP*/", "app.js")]:
+        assert result.count(marker) == 1
+        result = result.replace(marker, read(src / filename))
+    data = {k: skill(k) for k in ["notes-project-review", "notes-interview-prep"]}
+    return result.replace("/*SKILLS*/", json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")) + "\n"
+
+output = root / "index.html"
+if "--check" in sys.argv:
+    if output.read_text(encoding="utf-8") != build():
+        sys.exit("Run python3 scripts/build.py to refresh index.html")
+else:
+    output.write_bytes(build().encode("utf-8"))

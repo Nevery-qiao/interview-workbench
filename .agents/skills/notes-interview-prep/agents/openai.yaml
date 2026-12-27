@@ -1,0 +1,4 @@
+interface:
+  display_name: "面试手记 · 定向备战"
+  short_description: "从投递简历和岗位要求选出主讲项目，按真实回答追问并带回面试手记"
+  default_prompt: "用 $notes-interview-prep 帮我按这份简历和岗位描述准备一场面试。"

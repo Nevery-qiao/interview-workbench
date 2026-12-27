@@ -1,0 +1,11 @@
+.DS_Store
+Thumbs.db
+private/
+.env*
+*.local.*
+*.zip
+__pycache__/
+node_modules/
+test-results/
+*备份*.json
+*复习*.md
