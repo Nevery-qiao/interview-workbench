@@ -5666,14 +5666,15 @@ for (const event of ['dragover', 'drop', 'paste']) {
     }
   })
 }
-if (shared)
-  window.addEventListener('hashchange', () => {
-    if (saving || dirty || conflict || uploading || dlg.open) {
-      toast('请先完成当前编辑，再打开新链接。')
-      return
-    }
-    location.reload()
-  })
+window.addEventListener('hashchange', () => {
+  const next = new URLSearchParams(location.hash.slice(1))
+  if (!shared && !next.has('example') && !demo) return
+  if (saving || dirty || conflict || uploading || dlg.open) {
+    toast('请先完成当前编辑，再打开新链接。')
+    return
+  }
+  location.reload()
+})
 
 function agentTalk(mode) {
   const s = current(),
