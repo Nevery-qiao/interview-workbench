@@ -118,8 +118,11 @@ def main():
     add.add_argument("--agent", choices=["codex", "claude", "manual"], required=True)
     add.add_argument("--skills-dir", type=Path)
     add.add_argument("--no-start", action="store_true")
-    for act in ("list", "status", "start", "stop", "serve"):
+    for act in ("list", "status", "stop", "serve"):
         sub.add_parser(act)
+    reopen = sub.add_parser("start").add_mutually_exclusive_group()
+    reopen.add_argument("--project")
+    reopen.add_argument("--session")
     sub.add_parser("get").add_argument("id")
     queue = sub.add_parser("inbox")
     queue.add_argument("--all", action="store_true")
@@ -142,7 +145,15 @@ def main():
         if a == "stop":
             return emit({"stopped": bool(server.running(home, True))})
         if a == "start":
-            return emit({"url": server.start(home)})
+            target = ""
+            for kind in ("project", "session"):
+                key = getattr(args, kind)
+                if key:
+                    store.require(
+                        store.lookup(store.read(home)["data"][kind + "s"], key), "找不到对应记录。"
+                    )
+                    target = "&" + kind + "=" + key
+            return emit({"ready": True, "url": server.start(home) + target})
         if a in ("project", "session"):
             raw = (
                 args.file.read_text(encoding="utf-8-sig")
@@ -186,9 +197,20 @@ def main():
     if not args.no_start:
         try:
             url = server.start(home)
+            result["ready"] = True
             result["url"] = url + ("&" + a + "=" + result[a] if a in ("project", "session") else "")
         except (OSError, ValueError) as exc:
-            result["notice"] = "已写入，但页面未启动，不要重复写入。" + str(exc)
+            # The database transaction already committed. A retry should only start the UI.
+            suffix = "" if a == "install" else " --" + a + " " + result[a]
+            result.update(
+                stored=True,
+                ready=False,
+                retry=command(home) + " start" + suffix,
+                notice="已保存，尚未确认工作台可用。仅运行 retry 启动，不要重复写入或重装。"
+                + str(exc),
+            )
+            emit(result)
+            sys.exit(3)
     emit(result)
 
 

@@ -96,6 +96,33 @@ class SharedNotebook(unittest.TestCase):
             store.write(self.home, "session", {"title": "新岗位", "entries": [{"id": "unknown"}]})
         self.assertEqual(before, self.read())
 
+    def test_failed_launch_reports_saved_record_and_exact_recovery(self):
+        import contextlib
+        import io
+        import notes
+        from unittest.mock import patch
+
+        payload = self.home.parent / "request.json"
+        payload.write_text(json.dumps({"source": "校园借阅"}), encoding="utf8")
+        output = io.StringIO()
+        with (
+            patch.object(
+                sys,
+                "argv",
+                ["notes.py", "--home", str(self.home), "project", "--file", str(payload)],
+            ),
+            patch.object(notes.server, "start", side_effect=PermissionError()),
+            contextlib.redirect_stdout(output),
+        ):
+            with self.assertRaises(SystemExit) as exit_info:
+                notes.main()
+        receipt = json.loads(output.getvalue())
+        self.assertEqual(3, exit_info.exception.code)
+        self.assertTrue(receipt["stored"])
+        self.assertFalse(receipt["ready"])
+        self.assertIn(" start --project " + receipt["project"], receipt["retry"])
+        self.assertEqual([receipt["project"]], [x["id"] for x in self.read()["data"]["projects"]])
+
     def test_existing_unrelated_skills_prevent_any_install_writes(self):
         home = self.home.parent / "other"
         base = self.home.parent / "skills"

@@ -99,6 +99,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(home, port=0):
+    require(not running(home), "工作台已在运行，使用 status 取得链接。")
     filename = home / RUNTIME
     app = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     app.home = home
@@ -137,6 +138,8 @@ def running(home, stop=False):
                 return f"http://127.0.0.1:{port}/#key={info['key']}"
         finally:
             conn.close()
+    except PermissionError:
+        raise ValueError("当前环境无法访问本机端口，请在允许回环连接的环境运行。") from None
     except (OSError, KeyError, ValueError, TypeError, http.client.HTTPException):
         return None
 
@@ -175,4 +178,4 @@ def start(home):
                 return url
             if child.poll() is not None:
                 break
-    raise ValueError(f"服务没有启动。查看 {home / 'service.log'} 或在本机运行 notes.py serve。")
+    raise ValueError(f"检查本机回环端口权限和 {home / 'service.log'}。")
