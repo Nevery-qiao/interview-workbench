@@ -1,0 +1,125 @@
+"""Regression tests using a temporary installation only."""
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from companion import materials, store  # noqa: E402
+
+
+class SharedNotebook(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name) / "空白资料库"
+        store.initialize(self.home)
+
+    def write(self, **values):
+        return store.write(self.home, "project", values)
+
+    def read(self):
+        return store.read(self.home)
+
+    def test_project_before_any_job_and_retry(self):
+        item = self.write(source="我做过一轮访谈。", role="访谈")
+        self.assertFalse(self.write(source="我做过一轮访谈。", role="访谈")["created"])
+        self.assertEqual(item["revision"], self.read()["revision"])
+        self.assertEqual([], self.read()["data"]["sessions"])
+
+    def test_manual_fields_including_intentional_blanks_are_kept(self):
+        item = self.write(source="口述", role="我设计了界面")
+        old = self.read()
+        p = old["data"]["projects"][0]
+        p.update(protected=["role"], role="")
+        store.replace(self.home, old)
+        response = self.write(id=item["project"], role="我负责全链路", decision="先做原型")
+        self.assertEqual(["role"], response["pending"])
+        self.assertEqual(["decision"], response["changed"])
+        self.assertEqual("", self.read()["data"]["projects"][0]["role"])
+        with self.assertRaises(store.Conflict):
+            store.replace(self.home, old)
+        self.assertEqual("先做原型", self.read()["data"]["projects"][0]["decision"])
+
+    def test_failure_does_not_mark_file_done_or_change_records(self):
+        m = materials.put(self.home, "测试原件.pdf", "project", b"unmodified")
+        before = self.read()
+        with self.assertRaises(ValueError):
+            self.write(source="错误编号", consume=[m["id"], "missing"])
+        self.assertEqual(before, self.read())
+        path = Path(materials.listing(self.home, True)[0]["path"])
+        self.assertEqual(b"unmodified", path.read_bytes())
+        self.write(source="来自原件", consume=[m["id"]])
+        self.assertEqual([], materials.listing(self.home, True))
+        self.assertTrue(materials.listing(self.home)[0]["processed"])
+        materials.remove(self.home, m["id"])
+        self.assertFalse(path.exists())
+        self.assertEqual(1, len(self.read()["data"]["projects"]))
+
+    def test_two_rounds_share_only_the_project(self):
+        p = self.write(source="校园项目")["project"]
+        entry = {
+            "id": p,
+            "questions": ["谁提出的？"],
+            "history": [{"q": "谁提出的？", "a": "我提出的"}],
+        }
+        first = {"title": "甲 · 一面", "entries": [entry]}
+        for _ in range(2):
+            store.write(self.home, "session", first)
+        store.write(self.home, "session", {"title": "甲 · 二面", "entries": [{"id": p}]})
+        one, two = reversed(self.read()["data"]["sessions"])
+        self.assertEqual(1, len(one["entries"][0]["history"]))
+        self.assertEqual([], two["entries"][0]["history"])
+        self.assertEqual([], two["entries"][0]["questions"])
+
+    def test_jd_only_and_attach_later(self):
+        row = store.write(self.home, "session", {"jd": "今天发布\n岗位名称：前端工程师"})
+        self.assertEqual("前端工程师", row["title"])
+        self.assertFalse(row["projects"])
+        key = self.write(source="课程作业")["project"]
+        store.write(self.home, "session", {"id": row["session"], "entries": [{"id": key}]})
+        self.assertTrue(self.read()["data"]["sessions"][0]["entries"][0]["main"])
+
+    def test_old_backup_and_invalid_links(self):
+        p = self.write(source="项目")["project"]
+        store.write(self.home, "session", {"title": "测试", "entries": [{"id": p}]})
+        before = self.read()
+        old = json.loads(json.dumps(before))
+        del old["data"]["projects"][0]["gap"]
+        store.replace(self.home, old)
+        before = self.read()
+        with self.assertRaises(ValueError):
+            store.write(self.home, "session", {"title": "新岗位", "entries": [{"id": "unknown"}]})
+        self.assertEqual(before, self.read())
+
+    def test_existing_unrelated_skills_prevent_any_install_writes(self):
+        home = self.home.parent / "other"
+        base = self.home.parent / "skills"
+        skill = base / "notes-project-review" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("unrelated local skill", encoding="utf8")
+        cmd = [
+            sys.executable,
+            str(ROOT / "notes.py"),
+            "--home",
+            str(home),
+            "install",
+            "--agent",
+            "codex",
+            "--skills-dir",
+            str(base),
+            "--no-start",
+        ]
+        result = subprocess.run(cmd, capture_output=True)
+        self.assertNotEqual(0, result.returncode)
+        self.assertFalse(home.exists())
+        self.assertEqual("unrelated local skill", skill.read_text(encoding="utf8"))
+        self.assertFalse((base / "notes-interview-prep").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,178 @@
+"""Loopback-only companion. No file browsing, external listeners or agent execution."""
+
+import http.client
+import json
+import os
+import secrets
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from . import materials
+from .store import LIMIT, Conflict, read, replace, require
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME = "running.json"
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, data, code=200):
+        is_page = isinstance(data, bytes)
+        raw = data if is_page else json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header(
+            "Content-Type", ("text/html" if is_page else "application/json") + "; charset=utf-8"
+        )
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def handle_request(self):
+        app = self.server
+        host = "127.0.0.1:" + str(app.server_port)
+        if (
+            self.headers.get("Host") != host
+            or self.headers.get("Origin", "http://" + host) != "http://" + host
+        ):
+            return self.send({}, 403)
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        if self.command == "GET" and url.path == "/":
+            return self.send(app.page)
+        if not secrets.compare_digest(
+            self.headers.get("X-Notes-Key", "").encode(), app.key.encode()
+        ):
+            return self.send({}, 403)
+        try:
+            if self.command == "GET":
+                if url.path == "/state":
+                    return self.send(read(app.home, int(query.get("since", ["-1"])[0])))
+                if url.path == "/materials":
+                    return self.send({"files": materials.listing(app.home)})
+                if url.path == "/health":
+                    return self.send({"ready": True})
+            elif self.command == "POST":
+                if url.path == "/stop":
+                    self.send({"stopped": True})
+                    threading.Thread(target=app.shutdown, daemon=True).start()
+                    return
+                size = int(self.headers.get("Content-Length", "0"))
+                require(
+                    0 < size <= (materials.MAX_FILE if url.path == "/materials" else LIMIT + 1024),
+                    "文件为空或过大，本次未写入。",
+                )
+                raw = self.rfile.read(size)
+                if url.path == "/state":
+                    request = json.loads(raw)
+                    require(isinstance(request, dict))
+                    return self.send(replace(app.home, request))
+                if url.path == "/materials":
+                    return self.send(
+                        materials.put(
+                            app.home,
+                            query.get("name", [""])[0],
+                            query.get("kind", ["auto"])[0],
+                            raw,
+                        )
+                    )
+                if url.path == "/remove":
+                    return self.send(materials.remove(app.home, raw.decode("utf8")))
+            self.send({}, 404)
+        except Conflict as exc:
+            self.send({"error": str(exc)}, 409)
+        except ValueError as exc:
+            self.send({"error": str(exc)}, 400)
+        except (TypeError, KeyError, OSError):
+            self.send({"error": "无法读取当前资料。请检查文件、格式或可用空间后重试。"}, 400)
+
+    do_POST = do_GET = handle_request
+
+
+def serve(home, port=0):
+    filename = home / RUNTIME
+    app = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    app.home = home
+    app.key = secrets.token_urlsafe(32)
+    html = (ROOT / "index.html").read_text(encoding="utf8")
+    app.page = (
+        html.replace("connect-src 'none'", "connect-src 'self'")
+        .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-shared="true">')
+        .encode()
+    )
+    info = {"port": app.server_port, "key": app.key}
+    tmp = home / (RUNTIME + "." + str(os.getpid()))
+    tmp.write_text(json.dumps(info), encoding="utf8")
+    tmp.replace(filename)
+    try:
+        app.serve_forever(poll_interval=0.15)
+    finally:
+        app.server_close()
+        if filename.exists() and json.loads(filename.read_text()) == info:
+            filename.unlink()
+
+
+def running(home, stop=False):
+    try:
+        info = json.loads((home / RUNTIME).read_text(encoding="utf8"))
+        port = int(info["port"])
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        try:
+            conn.request(
+                "POST" if stop else "GET",
+                "/stop" if stop else "/health",
+                headers={"X-Notes-Key": info["key"]},
+            )
+            resp = conn.getresponse()
+            if resp.status == 200 and json.loads(resp.read()).get("stopped" if stop else "ready"):
+                return f"http://127.0.0.1:{port}/#key={info['key']}"
+        finally:
+            conn.close()
+    except (OSError, KeyError, ValueError, TypeError, http.client.HTTPException):
+        return None
+
+
+def start(home):
+    from .store import connection
+
+    # Serialize simultaneous launches. The child can serve health checks before reading data.
+    with connection(home) as lock:
+        lock.execute("BEGIN IMMEDIATE")
+        url = running(home)
+        if url:
+            return url
+        kwargs = (
+            {"start_new_session": True}
+            if os.name != "nt"
+            else {
+                "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+            }
+        )
+        cmd = [sys.executable, str(ROOT / "notes.py"), "--home", str(home), "serve"]
+        with (home / "service.log").open("ab") as log:
+            child = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                cwd=home,
+                close_fds=True,
+                **kwargs,
+            )
+        for _ in range(80):
+            time.sleep(0.06)
+            url = running(home)
+            if url:
+                return url
+            if child.poll() is not None:
+                break
+    raise ValueError(f"服务没有启动。查看 {home / 'service.log'} 或在本机运行 notes.py serve。")

@@ -9,3 +9,8 @@ node_modules/
 test-results/
 *备份*.json
 *复习*.md
+*.sqlite3*
+inbox/
+.notes-app
+running.json
+service.log

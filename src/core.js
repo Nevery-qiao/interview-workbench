@@ -192,6 +192,29 @@ const Notes = (() => {
     }
     return Math.min(8, terms.size)
   }
+  function jobTitle(text) {
+    const lines = text
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+    const explicit = lines
+      .map((x) =>
+        x.match(
+          /^(?:(?:招聘|目标|应聘)?(?:岗位|职位|职务)(?:名称)?|job title|position)\s*[:：]\s*(.+)/i,
+        ),
+      )
+      .find(Boolean)
+    if (explicit) return shorten(explicit[1], 60)
+    return (
+      lines.find(
+        (x) =>
+          x.length < 40 &&
+          /经理|总监|专员|工程师|设计师|分析师|负责人|实习生|开发|运营|顾问|编辑|研究员|engineer|manager|designer/i.test(
+            x,
+          ),
+      ) || ''
+    )
+  }
   function create(db, { title, jd, resume, selected = [], parts }) {
     const blocks = parts || split(resume)
     const ids = new Set(selected.filter((id) => byId(db.projects, id)))
@@ -203,10 +226,10 @@ const Notes = (() => {
       }
       ids.add(p.id)
     }
-    if (!ids.size) throw Error('写下一个项目，或从经历库选一段已有经历。')
+    if (!ids.size && !jd.trim()) throw Error('请粘贴岗位描述，或写下一个项目。')
     const s = {
       id: uid(),
-      title: title.trim() || shorten(jd.split('\n')[0], 36) || '面试 ' + (db.sessions.length + 1),
+      title: title.trim() || jobTitle(jd) || '待确认岗位',
       jd: jd.trim(),
       resume: resume.trim(),
       focus: '',
@@ -222,7 +245,7 @@ const Notes = (() => {
       }),
     )
     s.entries.sort((a, b) => ratings.get(b.id) - ratings.get(a.id))
-    s.entries[0].main = true
+    if (s.entries.length) s.entries[0].main = true
     db.sessions.unshift(s)
     db.active = s.id
     return s
@@ -336,11 +359,21 @@ const Notes = (() => {
     assert(db.sessions.length ? byId(db.sessions, db.active) : db.active === '')
     strings(db.draft, ['title', 'jd', 'resume'])
     list(db.draft.selected)
-    for (const p of db.projects) strings(p, ['title', 'source', ...fields.map(([k]) => k)])
+    for (const p of db.projects) {
+      const keys = ['title', 'source', ...fields.map(([k]) => k)]
+      strings(p, keys)
+      assert(str(p.gap ?? ''))
+      list(p.protected || [])
+      assert(
+        !p.pending ||
+          (typeof p.pending === 'object' &&
+            Object.entries(p.pending).every(([k, v]) => [...keys, 'gap'].includes(k) && str(v))),
+      )
+    }
     for (const s of db.sessions) {
       strings(s, ['title', 'jd', 'resume', 'date', 'focus', 'recap'])
       ids(s.entries)
-      assert(s.entries.some((e) => e.main))
+      assert(!s.entries.length || s.entries.some((e) => e.main))
       for (const e of s.entries) {
         assert(
           byId(db.projects, e.id) &&
@@ -387,6 +420,7 @@ const Notes = (() => {
     return result
   }
   return {
+    jobTitle,
     fields,
     byId,
     empty,

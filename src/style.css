@@ -1157,3 +1157,161 @@ body:has(dialog[open]) {
     padding-top: 18px;
   }
 }
+.guide {
+  background: var(--mint);
+  color: var(--green);
+  padding: 6px 10px;
+}
+.hero .heroLink {
+  margin: 16px 0 0 10px;
+  min-height: 36px;
+}
+.connectbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #f0f5ed;
+  padding: 12px 17px;
+  border-radius: 10px;
+  margin-bottom: 25px;
+  font-size: 14px;
+  color: #365749;
+}
+.connectbar svg {
+  margin-right: 7px;
+}
+.connectbar button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 32px 16px;
+  background: #f5f8f2;
+  border: 1.5px dashed #86ac97;
+  border-radius: 12px;
+  color: var(--green);
+  cursor: pointer;
+  position: relative;
+  margin-bottom: 18px;
+}
+.drop:hover,
+.drop:focus-within {
+  background: var(--mint);
+  outline: 2px solid #73937b;
+}
+.drop span {
+  font-size: 14px;
+  color: var(--weak);
+}
+.drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+#kind {
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--green);
+  background: #fff;
+}
+.material {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.material span:first-of-type {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.material button {
+  flex: none;
+}
+.sheetcontent .sub + .lead {
+  margin-top: 20px;
+}
+.lead h3 {
+  margin-top: 12px;
+}
+.lead .muted {
+  margin-top: 9px;
+}
+#uploadStatus {
+  font-size: 14px;
+  color: var(--green);
+  padding-bottom: 9px;
+}
+@media (min-width: 761px) and (max-height: 850px) {
+  .startform {
+    padding-top: 17px;
+    padding-bottom: 16px;
+  }
+  .connectbar {
+    padding: 9px 15px;
+    margin-bottom: 16px;
+  }
+  .hero {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .hero .heroLink {
+    margin-top: 10px;
+  }
+  .formbottom {
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+}
+@media (max-width: 940px) {
+  .top {
+    gap: 16px;
+  }
+  .utils {
+    gap: 6px;
+  }
+  nav {
+    gap: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .top {
+    gap: 0;
+  }
+  .connectbar {
+    align-items: start;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    margin-bottom: 20px;
+  }
+  .utils .guide {
+    display: none;
+  }
+  .material {
+    flex-wrap: wrap;
+  }
+  .material span:first-of-type {
+    width: 100%;
+  }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .picked {
+    padding: 6px 12px;
+    margin-bottom: 10px;
+  }
+  .picked > div {
+    max-height: 90px;
+    margin-top: 0;
+  }
+  #resume[rows='4'] {
+    height: 84px;
+  }
+}

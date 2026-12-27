@@ -104,17 +104,18 @@ let db = N.empty(),
   conflict = false,
   original = null,
   toastTimer
-try {
-  original = localStorage.getItem(key)
-  if (original) db = N.backup(original)
-  else {
-    localStorage.setItem(key, JSON.stringify(db))
-    original = JSON.stringify(db)
+if (!shared)
+  try {
+    original = localStorage.getItem(key)
+    if (original) db = N.backup(original)
+    else {
+      localStorage.setItem(key, JSON.stringify(db))
+      original = JSON.stringify(db)
+    }
+  } catch {
+    broken = Boolean(original)
+    unsaved = true
   }
-} catch {
-  broken = Boolean(original)
-  unsaved = true
-}
 let page = db.active ? 'session' : 'new',
   tab = 'card',
   pid = '',
@@ -125,7 +126,7 @@ const data = () => demo || db
 const current = () => N.byId(data().sessions, data().active)
 const card = (id) => N.byId(data().projects, id)
 const active = () => N.byId(current().entries, pid) || N.ordered(current())[0]
-const project = () => card(active().id)
+const project = () => card(active()?.id)
 function banner() {
   $('notice').innerHTML =
     (demo
@@ -146,6 +147,7 @@ function banner() {
 }
 function persist() {
   if (demo || broken || conflict) return
+  if (shared) return saveShared()
   try {
     if (localStorage.getItem(key) !== original) {
       conflict = true
@@ -163,7 +165,7 @@ function persist() {
   if ($('status')) $('status').textContent = unsaved || conflict ? '待备份' : '已自动保存'
 }
 window.addEventListener('storage', (ev) => {
-  if ((ev.key === key || ev.key === null) && ev.newValue !== original) {
+  if (!shared && (ev.key === key || ev.key === null) && ev.newValue !== original) {
     conflict = true
     banner()
   }
@@ -204,15 +206,32 @@ function render(scroll = true) {
     '<div class="wrap top">' +
     btn('home', logo + '面试手记', 'brand') +
     '<nav>' +
-    item('home', '面试备战', page !== 'library') +
+    item('home', '面试备战', page === 'new' || page === 'session') +
     item('library', '经历库', page === 'library') +
+    (shared && !demo ? item('materials', '材料箱', page === 'materials') : '') +
     '</nav><div class="utils">' +
+    (!demo
+      ? btn(
+          'guide',
+          shared ? '<span id="connection">本机资料库</span>' : '连接 Agent',
+          'plain guide',
+          'magic',
+        )
+      : '') +
     btn('data', '数据管理', 'plain', 'archive') +
     btn('help', '使用帮助', 'plain', 'help') +
     '</div></div>'
   banner()
-  root.innerHTML = page === 'new' ? startPage() : page === 'library' ? library() : sessionPage()
+  root.innerHTML =
+    page === 'materials'
+      ? materialsPage()
+      : page === 'new'
+        ? startPage()
+        : page === 'library'
+          ? library()
+          : sessionPage()
   if (scroll) window.scrollTo(0, 0)
+  if (page === 'materials') fetchMaterials().catch((err) => toast(err.message))
   if (page === 'library' && !libId) filterList()
 }
 function startPage() {
@@ -236,24 +255,43 @@ function startPage() {
     '<h1>准备<span class="mark">' +
     (again ? '下一场' : '一场') +
     '</span>面试</h1><p>从一段真实经历开始，理清项目，练习追问。</p>' +
+    '<div class="buttons">' +
     (!demo ? btn('demo', '用示例体验', 'example', 'play') : '') +
+    btn('addExperience', '先记一段经历', 'link heroLink', 'plus') +
+    '</div>' +
     '</div>' +
     $('art').innerHTML +
     '</section>' +
-    '<div class="paper startform"><div class="cols"><section><h2><span class="number">01</span>你在面试什么岗位？</h2>' +
-    block('目标岗位', input('title', d.title, '例如  星野科技 · 产品经理 · 一面')) +
+    '<div class="paper startform">' +
+    (!demo
+      ? '<div class="connectbar"><div>' +
+        icon('magic') +
+        (shared
+          ? '直接发原件给 Agent，或把截图、PDF、文档拖到这里。'
+          : '想让 Agent 读简历、JD 截图或 PDF 并自动整理？') +
+        '</div>' +
+        (shared
+          ? btn('materials', '放入材料箱', 'link', 'up')
+          : btn('guide', '获取安装指令', 'link', 'right')) +
+        '</div>'
+      : '') +
+    '<div class="cols"><section><h2><span class="number">01</span>你在面试什么岗位？</h2>' +
+    block(
+      '目标岗位（可自动识别）',
+      input('title', d.title || N.jobTitle(d.jd), '直接粘贴下方 JD，或手动填写'),
+    ) +
     block(
       '岗位描述（JD）',
       area('jd', d.jd, '粘贴招聘信息，或写几条最重要的职责。\n没有完整 JD 也可以开始。', 5),
     ) +
     '</section><section><h2><span class="number">02</span>你有什么相关经历？</h2>' +
     (selection
-      ? '<details class="picked" open><summary>从经历库复用</summary><div>' +
+      ? '<details class="picked" open><summary>从经历库复用</summary><span class="sub">只填 JD 时，自动从全部已有经历中挑选重点。</span><div>' +
         selection +
         '</div></details>'
       : '') +
     '<div class="row"><label for="resume">' +
-    (selection ? '补充新项目（选填）' : '简历或项目片段') +
+    (selection ? '补充新项目（选填）' : '简历或项目片段（选填）') +
     '</label>' +
     file('txt', '.txt,.md,text/plain,text/markdown', '导入文本') +
     '</div>' +
@@ -268,7 +306,9 @@ function startPage() {
     '</div></section></div>' +
     '<p class="error-msg" id="formError" role="alert"></p><div class="formbottom"><span>' +
     icon('safe', 18) +
-    '内容保存在当前浏览器，网页不会上传资料。</span>' +
+    (shared
+      ? '与 Agent 共用本机资料库，网页不会调用模型。</span>'
+      : '内容保存在当前浏览器，网页不会上传资料。</span>') +
     go('create', '开始备战') +
     '</div></div>' +
     '<div class="smallbottom">换了设备或文件位置？' +
@@ -286,6 +326,29 @@ function sessionPage() {
   const s = current(),
     e = active(),
     p = project()
+  if (!e)
+    return (
+      '<div class="wrap work narrow"><div class="row">' +
+      btn('sessions', '全部场次', 'plain', 'folder') +
+      btn('new', '新建面试', 'secondary', 'plus') +
+      '</div><div class="workhead"><h1>' +
+      esc(s.title) +
+      '</h1>' +
+      btn('editSession', '编辑岗位', 'link', 'pen') +
+      '</div><section class="paper sheetcontent">' +
+      (s.focus ? '<div class="lead">' + lines(s.focus) + '</div>' : '') +
+      '<h2>岗位描述</h2>' +
+      lines(s.jd) +
+      '<h3>这场面试想讲哪个项目？</h3>' +
+      hint(
+        '你可以从经历库挑选，也可以直接对 Agent 说「根据这个岗位，帮我挑主讲项目并写进本场」。',
+      ) +
+      footer(
+        btn('guide', shared ? '如何让 Agent 帮我选' : '连接 Agent', 'secondary', 'magic') +
+          btn('addProject', '选择或添加项目', 'primary', 'plus'),
+      ) +
+      '</section></div>'
+    )
   const side = (main, label) =>
     '<div class="sidehead">' +
     label +
@@ -350,7 +413,13 @@ function sessionPage() {
 }
 const status = () =>
   '<span class="status" id="status">' +
-  (demo ? '仅示例可见' : unsaved || conflict || broken ? '待备份' : '已自动保存') +
+  (demo
+    ? '仅示例可见'
+    : unsaved || conflict || broken
+      ? '待备份'
+      : saving || dirty
+        ? '保存中…'
+        : '已自动保存') +
   '</span>'
 const shareHint = (p) => {
   const n = data().sessions.filter((s) => N.byId(s.entries, p.id)).length
@@ -362,13 +431,15 @@ const quote = (p) =>
   '<details class="quote" open><summary>项目原文</summary>' + lines(p.source) + '</details>'
 function projectFields(p) {
   return (
+    pendingFields(p) +
     '<div class="row note">' +
     hint(shareHint(p)) +
     status() +
     '</div>' +
     N.fields
       .map(([k, label, ph]) => block(label, area(k, p[k], ph, 2, 'data-field="' + k + '"')))
-      .join('')
+      .join('') +
+    (p.gap ? block('项目待核对', area('projectGap', p.gap, '', 2, 'data-field="gap"')) : '')
   )
 }
 function cardPage(s, p, e) {
@@ -481,7 +552,10 @@ function library() {
       '<div class="wrap work"><div class="workhead"><div><h1>经历库</h1>' +
       hint('同一份项目经历，可以用于多场面试。') +
       '</div>' +
-      btn('new', '新建面试', 'primary', 'plus') +
+      '<div class="buttons">' +
+      (shared && !demo ? btn('materials', '从文件整理', 'secondary', 'up') : '') +
+      btn('addExperience', '新增经历', 'primary', 'plus') +
+      '</div>' +
       '</div>' +
       (data().projects.length
         ? '<div class="search">' +
@@ -490,8 +564,8 @@ function library() {
           '</div><div id="results" class="results"></div>'
         : empty(
             '从一个项目开始',
-            '创建第一场面试，写下的项目会自动留在这里。',
-            go('new', '准备面试'),
+            '没有面试也能记。直接写下刚做过的事，或者让你的 Agent 从已有对话中帮你梳理。',
+            btn('guide', shared ? '如何让 Agent 整理' : '连接 Agent', 'secondary', 'magic'),
           )) +
       '</div>'
     )
@@ -530,7 +604,7 @@ function filterList() {
   let out = ''
   for (const p of data().projects) {
     const rel = data().sessions.filter((s) => N.byId(s.entries, p.id))
-    const strings = [p.source, p.title, ...N.fields.map(([k]) => p[k])]
+    const strings = [p.source, p.title, p.gap || '', ...N.fields.map(([k]) => p[k])]
     for (const s of rel) {
       const e = N.byId(s.entries, p.id)
       strings.push(
@@ -552,6 +626,7 @@ function filterList() {
         '</strong><span class="desc">' +
         esc(N.shorten(hit.slice(Math.max(0, i - 20)), 80)) +
         '</span></span><span class="count">' +
+        (Object.keys(p.pending || {}).length ? '有修改建议 · ' : '') +
         rel.length +
         ' 场面试 ' +
         icon('right', 15) +
@@ -594,7 +669,9 @@ function editSession() {
           '</details>'
         : '') +
       block('本场复习重点', area('focus', s.focus, '这场要讲清楚什么？', 2)) +
-      block('当前项目待核对', area('gap', active().gap, '还有哪句需要确认？', 2)) +
+      (active()
+        ? block('当前项目待核对', area('gap', active().gap, '还有哪句需要确认？', 2))
+        : '') +
       footer(
         btn('deleteSession', '删除这场面试', 'plain danger') +
           btn('saveSession', '保存', 'primary'),
@@ -760,34 +837,39 @@ function dataModal() {
       db.projects.length +
       ' 份经历</h3>' +
       hint(
-        '资料只保存在当前浏览器。清理浏览数据、切换浏览器、移动或升级网页文件，都可能看不到之前的记录。请定期导出备份。',
+        shared
+          ? '这里和 Agent 共用本机经历库。备份和恢复只涉及经历、面试与草稿，材料箱原件副本请单独管理。'
+          : '资料只保存在当前浏览器。清理浏览数据、切换浏览器、移动或升级网页文件，都可能看不到之前的记录。请定期导出备份。',
       ) +
       '<div class="well">' +
       btn('backup', '下载完整备份', 'primary', 'save') +
       hint('备份包含个人原文、输入草稿与练习内容，是未加密的 JSON 文件，请妥善保管。') +
       '</div>' +
       (broken ? btn('raw', '下载原始记录', 'secondary') : '') +
-      '<h3>恢复到当前浏览器</h3>' +
+      (shared ? '<h3>恢复到本机经历库</h3>' : '<h3>恢复到当前浏览器</h3>') +
       hint('选择以前导出的完整备份，核对数量后再决定是否替换。') +
       file('restore', '.json,application/json', '选择备份文件') +
       (db.sessions.length || db.projects.length || db.draft.resume || db.draft.jd || db.draft.title
-        ? '<hr>' + btn('clear', '清空本机记录', 'plain danger')
+        ? '<hr>' + btn('clear', shared ? '清空经历和面试记录' : '清空本机记录', 'plain danger')
         : ''),
   )
 }
 function help() {
   modal(
     '从这里开始',
-    '<h3>想试试看？</h3>' +
+    (!demo
+      ? btn('guide', shared ? '如何让 Agent 直接整理' : '连接本地 Agent', 'secondary', 'magic')
+      : '') +
+      '<h3>想试试看？</h3>' +
       hint('用虚构示例了解一场面试。示例不会写入自己的经历库。') +
       (!demo ? btn('demo', '用示例体验', 'secondary', 'play') : '') +
       '<h3>1　从简历中选一段经历</h3>' +
       hint(
-        '填一个岗位，粘贴项目段落。PDF 或 Word 请先复制文字。用空行分隔多个项目，网页根据少量关键词建议一个重点。可以在「管理」里调整。',
+        '填一个岗位，粘贴项目段落。图片、PDF 或办公文档可以直接发给已安装技能的 Agent。用空行分隔多个项目，网页根据少量关键词建议一个重点。可以在「管理」里调整。',
       ) +
       '<h3>2　先练习一题</h3>' +
       hint(
-        '补充你做的事与判断，打开「追问练习」作答。网页按文字线索出题，不对回答打分。想让 AI 深挖时，去「AI 陪练」复制任务。无需填写密钥。',
+        '补充你做的事与判断，打开「追问练习」作答。网页按文字线索出题，不对回答打分。想让 AI 深挖时，点「AI 陪练」查看用法。无需填写密钥。',
       ) +
       '<h3>3　留下能复用的内容</h3>' +
       hint(
@@ -843,6 +925,77 @@ const value = (id) => $(id).value.trim()
 const checked = (name) =>
   [...document.querySelectorAll('input[name="' + name + '"]:checked')].map((el) => el.value)
 const actions = {
+  guide: connectionGuide,
+  materials() {
+    if (shared && !demo) {
+      page = 'materials'
+      render()
+    }
+  },
+  refresh() {
+    dlg.close()
+    refreshShared(true)
+  },
+  removeMaterial(id) {
+    ask(
+      '移除材料箱副本？',
+      '只删除本机材料箱里的这一份文件，原文件和已整理的项目会保留。',
+      async () => {
+        dlg.close()
+        try {
+          await request('/remove', id)
+          await fetchMaterials()
+        } catch (err) {
+          toast(err.message)
+        }
+      },
+      '确认移除',
+    )
+  },
+  async copySetup() {
+    const el = $('setup')
+    el.select()
+    try {
+      await navigator.clipboard.writeText(el.value)
+      toast('已复制，请粘贴给本地 Agent')
+      $('err').textContent = '已复制，可发给本地 Agent。'
+    } catch {
+      error('已选中安装指令，请按 ⌘C 或 Ctrl+C 复制。')
+    }
+  },
+  addExperience() {
+    modal(
+      '新增经历',
+      block('项目名称（可选）', input('experienceName', '', '例如，校园借阅小程序')) +
+        block(
+          '记录你做过的事',
+          area('experienceSource', '', '先写下一件事，随时可以补充细节。', 6),
+        ) +
+        hint('可以先建经历，以后再关联面试。') +
+        footer(go('createProject', '保存到经历库')),
+    )
+  },
+  createProject() {
+    const source = value('experienceSource')
+    if (!source) return error('请写下一段经历。')
+    let p = data().projects.find((x) => x.source === source)
+    if (!p) {
+      p = N.project(source)
+      p.title = value('experienceName') || p.title
+      data().projects.unshift(p)
+      persist()
+    }
+    page = 'library'
+    libId = p.id
+    render()
+  },
+  decide(id, node) {
+    const p = page === 'library' ? card(libId) : project()
+    if (node.dataset.accept) p[id] = p.pending[id]
+    delete p.pending[id]
+    persist()
+    render(false)
+  },
   home,
   help,
   close: () => dlg.close(),
@@ -907,7 +1060,9 @@ const actions = {
             .map((row) => row.querySelector('textarea').value.trim())
             .filter(Boolean)
         : N.split(d.resume)
-    N.create(data(), { ...d, parts, resume: parts.join('\n\n') })
+    const selected =
+      !d.selected.length && !parts.length ? data().projects.map((p) => p.id) : d.selected
+    N.create(data(), { ...d, selected, parts, resume: parts.join('\n\n') })
     data().draft = N.empty().draft
     persist()
     home()
@@ -920,7 +1075,7 @@ const actions = {
   saveSession() {
     if (!value('sTitle')) return error('请保留场次名称。')
     Object.assign(current(), { title: value('sTitle'), jd: value('sJd'), focus: value('focus') })
-    active().gap = value('gap')
+    if (active()) active().gap = value('gap')
     persist()
     render(false)
   },
@@ -978,7 +1133,11 @@ const actions = {
     actions.attach(p.id)
   },
   attach(id) {
-    if (!N.byId(current().entries, id)) current().entries.push(N.entry(id))
+    if (!N.byId(current().entries, id)) {
+      const e = N.entry(id)
+      e.main = !current().entries.length
+      current().entries.push(e)
+    }
     persist()
     openProject(id)
   },
@@ -1102,11 +1261,16 @@ const actions = {
   },
   coach() {
     share = { jd: true, card: true, history: false }
+    if (shared && !demo) return agentTalk('practice')
     coach(tab === 'practice' ? 'practice' : 'plan')
   },
   coachProject() {
     share = { jd: false, card: true, history: false }
+    if (shared && !demo) return agentTalk('project')
     coach('project')
+  },
+  externalCoach() {
+    coach(tab === 'practice' ? 'practice' : 'plan')
   },
   mode(id) {
     if ($('prompt').value !== $('prompt').defaultValue)
@@ -1147,7 +1311,7 @@ const actions = {
     if (broken || conflict) return error('请先保留备份，再刷新或恢复。')
     ask(
       '清空本机记录？',
-      '将删除当前浏览器中的面试、经历和草稿。若需要保留，请先导出备份。',
+      '将删除这份资料库中的面试、经历和草稿，材料箱不受影响。若需要保留，请先导出备份。',
       () => {
         db = N.empty()
         persist()
@@ -1175,11 +1339,14 @@ document.addEventListener('input', (ev) => {
   const el = ev.target
   if (['title', 'jd', 'resume'].includes(el.id)) {
     data().draft[el.id] = el.value
+    if (el.id === 'jd' && !data().draft.title.trim()) $('title').value = N.jobTitle(el.value)
     if (el.id === 'resume') $('segments').textContent = segments(el.value)
   } else if (el.name === 'picked') data().draft.selected = checked('picked')
-  else if (el.dataset.field)
-    (page === 'library' ? card(libId) : project())[el.dataset.field] = el.value
-  else if (el.id === 'answer') {
+  else if (el.dataset.field) {
+    const p = page === 'library' ? card(libId) : project()
+    p[el.dataset.field] = el.value
+    p.protected = [...new Set([...(p.protected || []), el.dataset.field])]
+  } else if (el.id === 'answer') {
     const e = active(),
       qs = N.questions(current(), project(), e)
     if (!e.current) e.current = qs[e.step % qs.length]
@@ -1217,7 +1384,7 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('change', async (ev) => {
   const el = ev.target,
     f = el.files?.[0]
-  if (!f) return
+  if (!f || el.id === 'uploads') return
   el.value = ''
   try {
     if (f.size > 8 * 1024 * 1024) throw Error('文件过大，请选用 8 MB 以内的文本。')
@@ -1239,7 +1406,7 @@ document.addEventListener('change', async (ev) => {
           next.sessions.length +
           ' 场面试和 ' +
           next.projects.length +
-          ' 份经历。恢复后将替换当前浏览器里的所有记录，请先保留当前备份。',
+          ' 份经历。恢复会替换当前资料库的项目、面试和草稿，请先备份现有内容。',
         () => {
           db = next
           broken = false
@@ -1253,4 +1420,34 @@ document.addEventListener('change', async (ev) => {
     error(e instanceof SyntaxError ? '文件无法识别，请选用面试手记导出的 JSON 备份。' : e.message)
   }
 })
-render()
+function pendingFields(p) {
+  const keys = Object.keys(p.pending || {})
+  if (!keys.length) return ''
+  const labels = Object.fromEntries([
+    ...N.fields,
+    ['source', '项目原文'],
+    ['title', '项目名称'],
+    ['gap', '项目待核对'],
+  ])
+  return (
+    '<div class="lead"><strong>Agent 的修改建议 · 原文已保留</strong>' +
+    keys
+      .map(
+        (k) =>
+          '<h3>' +
+          esc(labels[k]) +
+          '</h3>' +
+          hint('已有内容') +
+          lines(p[k] || '已留空') +
+          hint('建议改为') +
+          lines(p.pending[k]) +
+          footer(
+            btn('decide', '保留原文', 'secondary', '', idAttr(k)) +
+              btn('decide', '采用建议', 'primary', '', idAttr(k) + ' data-accept="1"'),
+          ),
+      )
+      .join('') +
+    '</div>'
+  )
+}
+boot()
