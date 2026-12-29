@@ -111,6 +111,10 @@ def exercise(browser, base, shots=None, live=False):
                 page.goto(base + site.path("zh", case["slug"], step))
                 page.locator(".turn summary").click()
                 page.locator(".answer a").click()
+                # The HTML starts with a loading label while the rest of the single
+                # file is downloading. Use the navigation timeout for the document
+                # and keep the usual rendering checks on the exact destination.
+                page.wait_for_url(base + "demo/#" + case["links"][n], wait_until="domcontentloaded")
                 expect(page.locator("#app")).to_contain_text(case["zh"]["name"])
                 assert case["links"][n] in page.url, page.url
                 match = expected[case["slug"]][n]
@@ -170,6 +174,7 @@ def exercise(browser, base, shots=None, live=False):
         fits()
         shot("missing-page-" + str(width))
         page.locator(".not-found-links a").nth(1).click()
+        page.wait_for_url(base + "#prep", wait_until="domcontentloaded")
         expect(page.locator("#app")).to_contain_text("项目")
     page.set_viewport_size({"width": 1280, "height": 810})
     for case in content[1:]:
