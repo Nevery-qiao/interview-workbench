@@ -59,6 +59,7 @@ for name in (
     "prompts.png",
     "ledger.png",
     "draft.png",
+    "review.png",
     "inbox.png",
     "flow.png",
     "method.png",

@@ -1,5 +1,11 @@
 # 版本记录 · Release notes
 
+## [v0.6.4](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.4) · 2026-12-29
+
+- 只有一个助手会话时，可以从[这份说明](docs/guide.md#只有一个助手会话怎么办)了解两位审阅者分别需要看什么、怎样交回意见。安装包里的 `START.txt` 和工作台的使用指南也补上了这一步。
+- 「备战总账 → 草稿与审阅」显示每份候选还差哪一步。展开「查看给助手的开场白」，复制给原来的助手即可接着处理。复制不会发送材料、替用户批准收录或修改正式记录。
+- 在线练习的回归测试先等目标页面加载完成，再检查是否打开了对应的原文段落。
+
 ## [v0.6.3](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.3) · 2026-12-29
 
 - [使用指南](https://nevery-qiao.github.io/interview-workbench/#start)用同一段经历演示安装、收录和两轮面试。已收到邀请可以跳到选项目。安装后打开示例，能看到怎样回到自己的资料库。

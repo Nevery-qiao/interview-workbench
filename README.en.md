@@ -64,6 +64,7 @@ The first time you open your own workspace, look for **从一段经历开始**. 
 - Keep the returned URL private. The local app stores your data in `~/.interview-notes/`, outside this repository. Back up that folder and any edited skills before upgrading.
 - You decide what the assistant may read. Your assistant and model provider determine whether material leaves your computer. Remove confidential details first.
 - Discussion and rehearsal can happen before saving. Formal inclusion requires approval, automated checks and two independent reviews. One reviewer checks the evidence. Another reads the draft on its own. Two separate AI sessions or human readers can do this. Without them, keep a preview.
+- With one assistant session, open **备战总账 → 草稿与审阅** and expand **查看给助手的开场白** under the draft. Ask the assistant to prepare separate review packets. Give the evidence only to the fact checker. Give the other reader the draft without the source material or the first review. Return the reviewers’ comments to the original conversation.
 - Online examples are fictional. For help, [open an issue](https://github.com/Nevery-qiao/interview-workbench/issues/new/choose) using sample data. For a security concern use [private reporting](SECURITY.md).
 
 ## Optional practice in English
