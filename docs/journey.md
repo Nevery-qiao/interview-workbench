@@ -9,9 +9,12 @@
 把下面这段发给能在你电脑上读写文件、运行命令的 AI 助手。
 
 ```text
-请在这台电脑上安装 https://github.com/Nevery-qiao/interview-workbench
-先读 AGENTS.md 和 docs/install.md，保留我的资料和其他技能。
-检查两份技能能否使用，打开工作台验证后，把本机链接发给我。
+请在这台电脑上安装面试手记
+https://github.com/Nevery-qiao/interview-workbench
+先读 AGENTS.md 和 docs/install.md。
+检查已有安装，保留我的资料和其他技能。
+验证两份技能和工作台后，把本机链接发给我。
+只收录我同意且已通过独立审阅的内容。
 ```
 
 第一次安装，打开链接会看到「从一段经历开始」。如果已经装过，让助手打开原来的资料库。看到书屋项目时，你正在看公开示例。

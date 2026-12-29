@@ -202,7 +202,11 @@ def guide(s):
     initial = show.bounding_box()
     install.click()
     expect(install).to_contain_text("已复制")
-    assert p.evaluate("window.installer") == loc("#install-copy").text_content()
+    command = p.evaluate("window.installer")
+    assert command == loc("#install-copy").text_content()
+    for name in ("README.md", "docs/guide.md", "docs/journey.md"):
+        printed = (ROOT / name).read_text(encoding="utf8").split("```text\n", 1)[1].split("\n```", 1)[0]
+        assert command == printed, name
     assert abs(initial["x"] - show.bounding_box()["x"]) < 2
     p.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}}")
     p.locator("[data-install]").click()
