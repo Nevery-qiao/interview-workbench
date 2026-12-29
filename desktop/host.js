@@ -10,9 +10,7 @@ const workspacePrefix =
 const creds = connected ? params.get('key') || sessionStorage.getItem('notes.connection') : ''
 const example = JSON.parse(document.querySelector('#sample-data').textContent)
 const draftCache = {}
-let draftBase = {},
-  draftToken = '',
-  acceptedVersion,
+let acceptedVersion,
   livePayload
 const byID = (id) => document.getElementById(id)
 const escapeText = (t) =>
@@ -71,6 +69,10 @@ async function deskFetch(url, options = {}) {
         draft.fields = Object.fromEntries(
           Object.entries(draft.fields).filter(([, pair]) => pair.before !== pair.after),
         )
+        if (!Object.keys(draft.fields).length && !draft.note) {
+          delete draftCache[draft.key]
+          return response({ edit:null })
+        }
         draft.updated_at = '仅本次体验'
         draftCache[draft.key] = draft
         return response({ edit: draft })
@@ -90,26 +92,6 @@ async function deskFetch(url, options = {}) {
         options.method ? { error: '候选为只读预览，请回到正式页面暂存。' } : { edits: {} },
         options.method ? 403 : 200,
       )
-  }
-  if (u.pathname === '/api/drafts') {
-    if (options.method === 'POST') {
-      const item = JSON.parse(options.body)
-      item.base = draftBase[item.key] || null
-      item.revision = acceptedVersion
-      options.body = JSON.stringify(item)
-    } else if (options.method === 'DELETE') {
-      u.searchParams.set('base', draftBase[u.searchParams.get('key')] || '')
-      u.searchParams.set('at', draftToken)
-    }
-    const result = await deskRequest(u.pathname + u.search, options)
-    if (result.ok) {
-      const saved = options.method
-        ? await (await deskRequest('/api/drafts')).json()
-        : await result.clone().json()
-      draftBase = Object.fromEntries(Object.entries(saved.edits).map(([k, v]) => [k, v.token]))
-      draftToken = saved.token
-    }
-    return result
   }
   const res = await deskRequest(u.pathname + u.search, options)
   if (res.ok && u.pathname === '/api/workbench') {

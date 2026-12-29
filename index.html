@@ -5018,11 +5018,72 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 .draft-editor .editor-format code { padding:2px 3px; background:var(--panel); }
 .draft-editor .de-hints-lbl,.draft-editor .de-hints-sync { font-size:var(--text-sm); }
 .page .inline-edit-trigger { font-size:var(--text-sm); min-height:28px; min-width:33px; }
-.drawer .dd-item { border:1px solid var(--line); border-radius:var(--r-row); }
-.drawer .dd-item-head { flex-wrap:wrap; align-items:center; row-gap:8px; }
-.drawer .dd-item-acts { flex-wrap:wrap; }
-.drawer .dd-tip { display:flex; flex-wrap:wrap; gap:12px; font-size:var(--text-ui); color:var(--ink-2); background:var(--panel); }
-.drawer .dd-pre { font-size:var(--text-ui); line-height:1.7; }
+.draft-editor .de-err,.drawer [data-draft-status] {
+  line-height:1.7; font-size:var(--text-ui); background:#fff5ed; color:#822f20;
+  padding:12px 14px; border-radius:7px; border:none; border-left:3px solid #b46443; overflow-wrap:anywhere;
+}
+.draft-editor .de-err:has(details) { color:var(--ink-2); }
+.draft-editor .de-err p { margin:0; }
+.draft-editor .de-err p[role=alert] { color:#822f20; }
+.draft-editor .de-err summary { min-height:32px; line-height:1.7; padding:5px 0; font-size:var(--text-ui); color:var(--accent); cursor:pointer; }
+.draft-editor .de-err pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--surface); font:inherit; padding:10px 14px; margin:4px 0; }
+.draft-editor .de-err .starter { margin:4px 0 7px; }
+.drawer [data-draft-status] { margin:8px 0; }
+.drawer .dd-tip { gap:8px 14px; font-size:var(--text-ui); line-height:1.7; background:var(--panel); }
+.drawer .dd-tip #dd-clear-all { background:transparent; border:0; font-size:var(--text-sm); min-height:35px; }
+.drawer .dd-tip > span { flex:1 1 235px; }
+.drawer .dd-tip [data-draft-refresh] { min-width:4.2em; }
+.drawer .dd-list { gap:0; }
+.drawer .dd-item { background:none; border:0; border-radius:0; padding:8px 0 18px; overflow-wrap:anywhere; }
+.drawer .dd-item + .dd-item { border-top:1px solid var(--tree-line); padding-top:20px; }
+.drawer .dd-item-head { display:block; margin:0 0 12px; }
+.dd-item .dd-loc { font-size:var(--text-sm); font-weight:500; line-height:1.5; color:var(--muted); }
+.drawer .dd-item h3 { font-size:17px; color:var(--ink); margin:4px 0 0; font-weight:640; line-height:1.5; }
+.drawer .dd-field { gap:5px; margin-top:10px; }
+.drawer .dd-flbl { font-size:var(--text-sm); color:var(--ink-2); font-weight:590; }
+.drawer .dd-before,.drawer .dd-after {
+  padding:11px 14px; display:grid; grid-template-columns:2.25em minmax(0,1fr); gap:12px;
+  border:0; border-radius:6px; font-size:var(--text-ui); color:var(--ink-2); background:var(--panel);
+}
+.drawer .dd-after { background:var(--accent-soft); color:var(--ink); }
+.drawer .dd-tag { padding:0; font-size:var(--text-sm); background:none; line-height:1.84; color:var(--muted); }
+.drawer .dd-tag.is-after { color:var(--accent); }
+.drawer .dd-pre { padding:0; border:0; border-radius:0; background:none; font:inherit; line-height:1.74; overflow-wrap:anywhere; }
+.dd-pre mark { color:inherit; background:#ece0cf; border-radius:2px; }
+.dd-after mark { background:#c4e2eb; }
+.dd-no-text { color:var(--muted); }
+.drawer .dd-note { margin:9px 0; font-size:var(--text-ui); line-height:1.72; color:var(--ink-2); white-space:pre-wrap; }
+.dd-note b { font-weight:590; color:var(--muted); margin-right:6px; }
+.drawer .dd-item-acts { flex-wrap:wrap; gap:6px 14px; margin-top:10px; align-items:baseline; }
+.drawer .dd-act,.drawer .dd-conversation summary {
+  font-size:var(--text-sm); font-weight:550; line-height:1.55; min-height:36px;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:6px 0;
+  color:var(--accent); border:0; background:none;
+}
+.drawer .dd-act:hover,.drawer .dd-conversation summary:hover { text-decoration:underline; text-underline-offset:4px; }
+.drawer .dd-act.is-danger { margin-left:auto; color:#913926; }
+.drawer .dd-conversation { padding:0; background:none; border:0; margin:0; }
+.drawer .dd-conversation summary::-webkit-details-marker { display:none; }
+.dd-conversation[open] > summary svg { transform:rotate(180deg); }
+.drawer .dd-conversation[open] { order:1; flex:1 0 100%; }
+.drawer .dd-conversation .starter { margin-top:4px; }
+.draft-confirm {
+  flex-basis:100%; margin:6px 0; font-size:var(--text-ui); line-height:1.7; padding:12px 14px;
+  color:var(--ink-2); border-radius:var(--r-row); background:var(--warm-paper);
+}
+.dd-tip .draft-confirm { margin:0; background:var(--surface); }
+.draft-confirm p { margin:0 0 9px; }
+.draft-confirm .de-btn { min-height:36px; font-size:var(--text-ui); }
+.draft-confirm .de-btn + .de-btn { margin-left:8px; }
+@media (max-width:520px) {
+  .drawer .dd-item-acts { gap:2px 10px; }
+  .drawer .dd-before,.drawer .dd-after { display:block; padding:10px 12px; }
+  .drawer .dd-act,.drawer .dd-conversation summary,.page .de-btn { min-height:41px; }
+  .drawer .dd-tip { padding:10px 12px; }
+  .drawer .dd-tip #dd-clear-all { padding:2px 0; }
+  .draft-editor .de-head { flex-wrap:wrap; }
+  .draft-editor .de-err summary { min-height:41px; }
+}
 @media (max-width:900px) {
   .page .draft-editor { padding:12px; gap:10px; margin-inline:0; }
   .page .draft-editor :is(input,textarea) { font-size:16px; }
@@ -5180,6 +5241,24 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 @media (max-width:365px) {
   .wb-panel .wb-tabs button { font-size:13px; padding-inline:3px; }
   .wb-panel .wb-filter button { padding-inline:5px; }
+}
+
+.page .draft-editor { scroll-margin-top:110px; }
+.page .de-err { scroll-margin-block:94px; }
+@media (min-width:901px) {
+  .app-shell.is-scrolled .page #card-sticky-nav { gap:8px; }
+  .app-shell.is-scrolled .page #card-sticky-nav .snb-brand { min-width:5em; flex-shrink:6; }
+  .app-shell.is-scrolled .page #card-sticky-nav .snb-jumps { gap:2px; }
+  .app-shell.is-scrolled .page #card-sticky-nav .sec-jump-btn { padding-inline:7px; }
+  .page #card-sticky-nav .snb-act-btn { padding-inline:6px; }
+  .app-shell.is-scrolled .page .snb-acts { gap:2px; }
+}
+@media (min-width:901px) and (max-width:1120px) {
+  .app-shell.is-scrolled .page.is-edit-mode #card-sticky-nav:not(.is-empty-top) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; row-gap:3px;
+  }
+  .app-shell.is-scrolled .page.is-edit-mode #card-sticky-nav .snb-jumps { grid-area:2/1/3/3; }
+  .app-shell.is-scrolled .page.is-edit-mode #card-sticky-nav .snb-brand { text-align:left; border:none; }
 }
 </style></head>
 <body>
@@ -5343,9 +5422,7 @@ const workspacePrefix =
 const creds = connected ? params.get('key') || sessionStorage.getItem('notes.connection') : ''
 const example = JSON.parse(document.querySelector('#sample-data').textContent)
 const draftCache = {}
-let draftBase = {},
-  draftToken = '',
-  acceptedVersion,
+let acceptedVersion,
   livePayload
 const byID = (id) => document.getElementById(id)
 const escapeText = (t) =>
@@ -5404,6 +5481,10 @@ async function deskFetch(url, options = {}) {
         draft.fields = Object.fromEntries(
           Object.entries(draft.fields).filter(([, pair]) => pair.before !== pair.after),
         )
+        if (!Object.keys(draft.fields).length && !draft.note) {
+          delete draftCache[draft.key]
+          return response({ edit:null })
+        }
         draft.updated_at = '仅本次体验'
         draftCache[draft.key] = draft
         return response({ edit: draft })
@@ -5423,26 +5504,6 @@ async function deskFetch(url, options = {}) {
         options.method ? { error: '候选为只读预览，请回到正式页面暂存。' } : { edits: {} },
         options.method ? 403 : 200,
       )
-  }
-  if (u.pathname === '/api/drafts') {
-    if (options.method === 'POST') {
-      const item = JSON.parse(options.body)
-      item.base = draftBase[item.key] || null
-      item.revision = acceptedVersion
-      options.body = JSON.stringify(item)
-    } else if (options.method === 'DELETE') {
-      u.searchParams.set('base', draftBase[u.searchParams.get('key')] || '')
-      u.searchParams.set('at', draftToken)
-    }
-    const result = await deskRequest(u.pathname + u.search, options)
-    if (result.ok) {
-      const saved = options.method
-        ? await (await deskRequest('/api/drafts')).json()
-        : await result.clone().json()
-      draftBase = Object.fromEntries(Object.entries(saved.edits).map(([k, v]) => [k, v.token]))
-      draftToken = saved.token
-    }
-    return result
   }
   const res = await deskRequest(u.pathname + u.search, options)
   if (res.ok && u.pathname === '/api/workbench') {
@@ -7709,11 +7770,11 @@ installTools()
   appShell.addEventListener('click',e=>{
     if (!state.activeEditKey || !isOrdinaryClick(e)) return;
     if (e.target.closest('.draft-editor') && !e.target.closest('[data-de-cancel]')) return;
-    const target=e.target.closest('[data-go],[data-resumes],[data-workspace-link],[data-company],[data-area],[data-switch-to],[data-card-id],[data-interview-item],'+
+    const target=e.target.closest('[data-go],[data-resumes],[data-workspace-link],[data-company],[data-area],[data-switch-to],button[data-card-id],[data-interview-item],'+
       '[data-faq-group],[data-faq-question],[data-study-resume],[data-review-tab],[data-review-subtab],[data-jump-card],'+
       '[data-open-card-faq],[data-action="toggle-edit"],#btn-toggle-edit,[data-start-edit],[data-de-cancel],'+
       '[data-tab],[data-topic-group],[data-answer-key],[data-faq-toggle],.current-scene,.pager-btn,'+
-      '[data-mob-switch-view],#mob-btn-view,#mob-btn-faq');
+      '[data-mob-switch-view],#mob-btn-view,#mob-btn-faq,[data-action^="back-"],#btn-back-resume');
     if (!target || target.closest('#drawer,#s-modal') || target.matches('[data-area][aria-selected=true]')) return;
     if (!leaveEditor()) {e.preventDefault();e.stopImmediatePropagation();}
   },true);
@@ -8716,6 +8777,11 @@ installTools()
       const act = btn.dataset.jumpSec === anchorId;
       btn.classList.toggle('is-active', act);
       btn.setAttribute('aria-current', act ? 'location' : 'false');
+      const box=btn.parentElement;
+      if (!act || !box.matches('.snb-jumps,.sec-jump-subrow') || box.scrollWidth<=box.clientWidth) return;
+      const link=btn.getBoundingClientRect(), nav=box.getBoundingClientRect();
+      if (link.left<nav.left || link.right>nav.right)
+        box.scrollLeft+=link.left-nav.left-(nav.width-link.width)/2;
     });
   }
 
@@ -9983,7 +10049,7 @@ installTools()
     const fieldTitle=meta.targetType==='lead' ? '项目介绍' : meta.targetType==='overview'?'段落介绍':
       [...new Set([meta.sectionLabel,meta.targetLabel].filter(Boolean))].join(' · ') || '这段内容';
     return `
-      <form class="draft-editor" data-draft-form="${esc(key)}">
+      <form class="draft-editor" data-draft-form="${esc(key)}" data-draft-base="${esc(existing?.token || '')}">
         <div class="de-head">
           <span class="de-head-title">修改${esc(fieldTitle)}</span>
           <span class="de-head-hint">${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} Enter 暂存</span>
@@ -9998,11 +10064,11 @@ installTools()
           <span class="de-lbl"><span>给助手的备注（可选）</span></span>
           <input type="text" class="de-input is-note" name="note" value="${esc(noteVal)}" placeholder="例如，希望保留这句原话，补一下我和门店的分工" spellcheck="false">
         </label>
-        <div class="de-err" role="alert" data-de-err hidden></div>
+        <div class="de-err" data-de-err hidden></div>
         <div class="de-actions">
           <button type="submit" class="de-btn is-primary" data-de-save>暂存草稿</button>
           <button type="button" class="de-btn" data-de-cancel>取消</button>
-          ${hasSavedDraft ? `<button type="button" class="de-btn is-danger" data-de-revert="${esc(key)}">还原正式版</button>` : ''}
+          ${hasSavedDraft ? `<button type="button" class="de-btn is-danger" data-de-revert="${esc(key)}">移除暂存</button>` : ''}
         </div>
       </form>
     `;
@@ -13206,18 +13272,105 @@ installTools()
     }
   }
 
+  function draftText(key) {
+    const labels={lead:'项目介绍',overview:'段落介绍',title:'标题',cue:'收起时的提示',
+      goal:'小节说明',body_text:'正文',note:'给助手的备注'};
+    const hint=key.match(/^hint::(.+?)::(title|body_text)$/);
+    return hint?'问号「'+hint[1]+'」'+labels[hint[2]]:labels[key] || key;
+  }
+
+  function draftSummary(fields,note,changedOnly=false) {
+    const rows=Object.entries(fields).filter(([,pair])=>!changedOnly || pair.before!==pair.after)
+      .map(([name,pair])=>draftText(name)+'\n'+(pair.after || '（留空）'));
+    if (note) rows.push(draftText('note')+'\n'+note);
+    return rows.join('\n\n');
+  }
+
+  // Reading a parallel change is not consent to replace it. Keep the form's original
+  // version until the reader explicitly reopens the latest content.
+  async function showDraftProblem(form,key,message,fields,note,lookUp) {
+    const error=form.querySelector('[data-de-err]');
+    if (!error || !form.isConnected) return;
+    error.hidden=false;
+    error.innerHTML='<p role="alert">'+esc(message)+'</p>';
+    const messageNode=error.firstElementChild;
+    const mine=draftSummary(fields,note,true);
+    if (mine) error.insertAdjacentHTML('beforeend','<details class="unsaved-copy"><summary>保留这次输入</summary>'+
+      opener(mine,'复制我的输入')+'</details>');
+    error.scrollIntoView({block:'nearest'});
+    if (!lookUp) return;
+    try {
+      const res=await deskFetch('/api/drafts');
+      if (!res.ok || !error.isConnected || error.hidden) return;
+      const latest=(await res.json()).edits?.[key];
+      if (!latest || !messageNode.isConnected || error.hidden) return;
+      error.insertAdjacentHTML('beforeend','<details class="parallel-copy"><summary>查看另一个窗口暂存的文字</summary>'+
+        '<pre>'+esc(draftSummary(latest.fields,latest.note))+'</pre>'+
+        '<p>先复制要保留的输入，重新打开本页后再合并。暂存时不会覆盖另一个窗口的版本。</p></details>');
+    } catch { /* Input and its copy action remain available while offline. */ }
+  }
+
+  async function draftFailure(response) {
+    const info=await response.json().catch(()=>null);
+    if (response.status===403) return '本机链接已失效。请让助手重新打开工作台。';
+    return info?.error || '工作台暂时无法读取。请稍后重试。';
+  }
+
+  function draftNotice(message) {
+    const notice=!drawer.hidden && dBody.querySelector('[data-draft-status]') ||
+      appEl.querySelector('.draft-editor [data-de-err]') || appEl.querySelector('.draft-banner-txt');
+    if (!notice) return;
+    notice.hidden=false;
+    notice.textContent=message;
+    notice.setAttribute('role','alert');
+    notice.scrollIntoView({block:'nearest'});
+  }
+
+  function requestDraftRemoval(button,all,run) {
+    if (state.editSaving) return;
+    const host=button.closest('.draft-editor,.dd-item,.dd-tip');
+    if (!host || host.querySelector('.draft-confirm')) return;
+    host.closest('.drawer-body')?.querySelector('[data-draft-keep]')?.click();
+    const box=document.createElement('div');
+    box.className='draft-confirm';
+    box.setAttribute('role','group');
+    box.setAttribute('aria-label',all?'清空全部草稿':'移除这一处草稿');
+    const which=all?'全部 '+draftCountTotal()+' 处草稿':'这一处草稿';
+    box.innerHTML='<p>移除'+which+'？正式版不变，未收录的修改将无法找回。</p>'+
+      '<button type="button" class="de-btn" data-draft-keep>保留草稿</button>'+
+      '<button type="button" class="de-btn is-danger" data-draft-remove>确认移除</button>';
+    button.hidden=true;
+    if (host.matches('.dd-item')) host.querySelector('.dd-item-acts').after(box);
+    else host.append(box);
+    const keep=box.querySelector('[data-draft-keep]');
+    const discard=box.querySelector('[data-draft-remove]');
+    const close=()=>{
+      box.remove();
+      button.hidden=false;
+      if (button.isConnected && !button.closest('[hidden]')) button.focus({preventScroll:true});
+    };
+    keep.onclick=close;
+    box.onkeydown=e=>{
+      if (e.key==='Escape') {e.preventDefault();e.stopPropagation();close();}
+    };
+    discard.onclick=async()=>{
+      if (state.editSaving) return;
+      keep.disabled=discard.disabled=true;
+      try { await run(); }
+      finally { close(); }
+    };
+    keep.focus();
+  }
+
   async function saveDraftFromForm(card, form, key) {
     if (state.editSaving) return;
     const meta = state.editTargets.get(key);
     if (!meta) return;
     const errEl = form.querySelector('[data-de-err]');
     const saveBtn = form.querySelector('[data-de-save]');
-    const showErr = msg => {
-      if (!errEl) return;
-      errEl.textContent = msg;
-      errEl.hidden = !msg;
-    };
-    showErr('');
+    errEl.hidden=true;
+    errEl.removeAttribute('role');
+    errEl.replaceChildren();
 
     const fd = new FormData(form);
     const note = String(fd.get('note') || '').trim();
@@ -13262,6 +13415,8 @@ installTools()
     });
 
     state.editSaving = true;
+    const inputs=[...form.querySelectorAll('input,textarea')];
+    inputs.forEach(el=>el.readOnly=true);
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '暂存中…'; }
     try {
       const resp = await deskFetch('/api/drafts', {
@@ -13269,7 +13424,7 @@ installTools()
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({
           key,
-          revision:acceptedVersion,base:draftBase[key]||null,
+          revision:acceptedVersion,base:form.dataset.draftBase || null,
           card_id: meta.cardId,
           card_title: meta.cardTitle,
           tab_id: meta.tabId,
@@ -13283,26 +13438,33 @@ installTools()
         }),
       });
       if (!resp.ok) {
-        const errObj = await resp.json().catch(() => ({}));
-        throw new Error(errObj.error || `HTTP ${resp.status}`);
+        throw new Error(await draftFailure(resp));
       }
       const res = await resp.json();
       if (res.edit) state.draftEdits[key] = res.edit;
       else delete state.draftEdits[key];
       state.activeEditKey = null;
       rerenderCardPreservingView(card);
+      appEl.querySelector('[data-start-edit="'+CSS.escape(key)+'"]')?.focus({preventScroll:true});
     } catch (err) {
-      showErr(`暂存失败，输入已保留。${err?.message || '请检查本地服务是否运行'}`);
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '暂存草稿'; }
+      const message=localMessage(err);
+      const changed=message.includes('另一个窗口');
+      showDraftProblem(form,key,changed?'另一个窗口改动了这份草稿。这次没能暂存，你的输入还在。':
+        '暂存未完成，输入还在。'+message,fields,note,changed);
     } finally {
+      inputs.forEach(el=>el.readOnly=false);
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '暂存草稿'; }
       state.editSaving = false;
     }
   }
 
   async function revertSingleDraft(key, card = null) {
+    if (state.editSaving) return false;
+    state.editSaving=true;
     try {
-      const resp = await deskFetch(`/api/drafts?key=${encodeURIComponent(key)}&base=${draftBase[key]||""}`, { method: 'DELETE' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const base=encodeURIComponent(getDraftForKey(key)?.token || '');
+      const resp=await deskFetch('/api/drafts?key='+encodeURIComponent(key)+'&base='+base,{method:'DELETE'});
+      if (!resp.ok) throw new Error(await draftFailure(resp));
       delete state.draftEdits[key];
       if (state.activeEditKey === key) state.activeEditKey = null;
       if (card) rerenderCardPreservingView(card);
@@ -13310,109 +13472,136 @@ installTools()
       else if (state.view === 'card') rerenderCardPreservingView(state.cardMap.get(state.activeCardId));
       return true;
     } catch (err) {
-      window.alert(`还原失败：${err?.message || '请检查本地服务'}`);
+      draftNotice('未能移除。'+localMessage(err)+' 请重新打开本页核对。');
       return false;
-    }
+    } finally { state.editSaving=false; }
   }
 
   async function clearAllDrafts() {
-    if (!draftCountTotal()) return;
-    if (!window.confirm(`清空全部 ${draftCountTotal()} 处草稿？原文不会改变，未收录的修改将无法找回。`)) return;
+    if (!draftCountTotal() || state.editSaving) return;
+    state.editSaving=true;
     try {
-      const resp = await deskFetch('/api/drafts?all=1&at='+draftToken, { method: 'DELETE' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      // The server checks the whole-list token on DELETE. First ensure that
+      // every matching item is the same version the user actually reviewed.
+      const check=await deskFetch('/api/drafts');
+      if (!check.ok) throw new Error(await draftFailure(check));
+      const latest=await check.json();
+      if (Object.keys(latest.edits).length!==draftCountTotal() ||
+          Object.entries(latest.edits).some(([k,e])=>!getDraftForKey(k) || getDraftForKey(k).token!==e.token))
+        throw new Error('另一个窗口已更新草稿，请重新打开本页核对。');
+      const token=encodeURIComponent(latest.token || '');
+      const resp = await deskFetch('/api/drafts?all=1&at='+token, { method: 'DELETE' });
+      if (!resp.ok) throw new Error(await draftFailure(resp));
       state.draftEdits = {};
       state.activeEditKey = null;
       closeDrawer(false);
       if (state.view === 'faq') rerenderCardPreservingView({ isFaqView: true });
       else if (state.view === 'card') rerenderCardPreservingView(state.cardMap.get(state.activeCardId));
     } catch (err) {
-      window.alert(`清空失败：${err?.message || '请检查本地服务'}`);
-    }
+      draftNotice('未能清空。'+localMessage(err));
+    } finally { state.editSaving=false; }
+  }
+
+  // Mark a localized substitution only when there is shared context. Rendering
+  // the original strings intact keeps the comparison selectable and copyable.
+  function compareDraftField(before,after) {
+    const a=Array.from(before || ''), b=Array.from(after || '');
+    let head=0, tail=0;
+    while (head<a.length && head<b.length && a[head]===b[head]) head++;
+    while (tail+head<a.length && tail+head<b.length && a.at(-tail-1)===b.at(-tail-1)) tail++;
+    const render=parts=>{
+      if (!parts.length) return '<span class="dd-no-text">（空）</span>';
+      const end=parts.length-tail;
+      if (head===end || head+tail<Math.max(4,parts.length*.25)) return esc(parts.join(''));
+      return esc(parts.slice(0,head).join(''))+'<mark>'+esc(parts.slice(head,end).join(''))+
+        '</mark>'+esc(parts.slice(end).join(''));
+    };
+    return [render(a),render(b)];
+  }
+
+  function draftComparison(entry,readingOnly) {
+    const subject=entry.card_title?.split('｜')[0] || entry.card_id;
+    const path=[subject,entry.tab_label,entry.section_label].filter(Boolean).join(' · ');
+    const actual=state.editTargets.get(entry.key)?.before?.title || refIndex.byEdit.get(entry.key)?.title;
+    const title=entry.fields?.title?.before || actual || entry.target_label || '暂存的段落';
+    const fields=Object.entries(entry.fields || {}).map(([name,value])=>{
+      const [before,after]=compareDraftField(value.before,value.after);
+      return '<div class="dd-field"><div class="dd-flbl">'+esc(draftText(name))+'</div>'+
+        '<div class="dd-before"><span class="dd-tag">原文</span><pre class="dd-pre">'+before+'</pre></div>'+
+        '<div class="dd-after"><span class="dd-tag is-after">草稿</span><pre class="dd-pre">'+after+'</pre></div></div>';
+    }).join('');
+    const ask='请帮我核对面试手记里「'+path+'」的「'+title+'」这处暂存。'+
+      '对照原文说清我改了什么，先别把其他草稿一起收录。';
+    const actions=readingOnly?'':'<div class="dd-item-acts">'+
+      '<button type="button" class="dd-act" data-dd-jump="'+esc(entry.card_id)+'" data-dd-tab="'+esc(entry.tab_id || '')+
+      '" data-dd-key="'+esc(entry.key)+'">'+notesIcon('note')+'继续修改</button>'+
+      (!demo?'<details class="dd-conversation"><summary>交给助手核对'+notesIcon('down')+'</summary>'+opener(ask)+'</details>':'')+
+      '<button type="button" class="dd-act is-danger" data-dd-revert="'+esc(entry.key)+'">移除这处草稿</button></div>';
+    return '<article class="dd-item"><header class="dd-item-head"><div class="dd-loc">'+esc(path)+'</div>'+
+      '<h3>'+esc(title)+'</h3></header>'+fields+
+      (entry.note?'<div class="dd-note"><b>给助手的备注</b> '+esc(entry.note)+'</div>':'')+
+      actions+'</article>';
+  }
+
+  async function reloadDraftList(button) {
+    if (state.editSaving || editorChanged() || !button.isConnected) return;
+    button.disabled=true;
+    try {
+      const response=await deskFetch('/api/drafts');
+      if (!response.ok) throw new Error(await draftFailure(response));
+      const latest=await response.json();
+      if (drawer.hidden || !button.isConnected || state.editSaving || editorChanged()) return;
+      state.draftEdits=latest.edits;
+      rerenderCardPreservingView(state.cardMap.get(state.activeCardId));
+      openDraftDiffDrawer();
+      const refresh=dBody.querySelector('[data-draft-refresh]');
+      if (refresh) {
+        refresh.textContent='已更新';
+        refresh.focus({preventScroll:true});
+        setTimeout(()=>refresh.textContent='重新读取',2200);
+      }
+    } catch (err) {
+      if (button.isConnected && !drawer.hidden) draftNotice(localMessage(err));
+    } finally { button.disabled=false; }
   }
 
   function openDraftDiffDrawer() {
-    state.drawerReqSeq += 1;
-    const entries = Object.values(state.draftEdits || {})
-      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-    const fieldNameMap = {
-      lead: '项目介绍',
-      overview: '段落总览',
-      title: '标题',
-      cue: '收起时的提示',
-      goal: '小节说明',
-      body_text: '正文',
-    };
-    const formatFieldLabel = fk => {
-      if (fieldNameMap[fk]) return fieldNameMap[fk];
-      const hm = fk.match(/^hint::(.+?)::(title|body_text)$/);
-      if (hm) return `问号详情「${hm[1]}」${hm[2] === 'title' ? '标题' : '正文'}`;
-      return fk;
-    };
-
+    state.drawerReqSeq+=1;
+    const entries=Object.values(state.draftEdits || {})
+      .sort((a,b)=>String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+    const readingOnly=editorChanged() || state.editSaving;
     dBody.classList.remove('prose');
-    dDocTabs.hidden = true;
-    dToc.hidden = true;
-    dMeta.hidden = false;
-    dMeta.textContent = demo?'示例中的改动只在当前页面保留，刷新后还原。':'暂存的内容还没写入正式记录。';
-    dKicker.textContent = '工作台 · 草稿箱';
-    dTitle.textContent = entries.length ? `待收录的修改（${entries.length} 处）` : '还没有暂存的草稿';
-
-    if (!entries.length) {
-      dBody.innerHTML = `<div class="dd-empty">
-
-        <p>进入「改稿」，点要修改的段落旁边的「改」。暂存后，可以在这里对照原文和修改。</p>
-      </div>`;
-    } else {
-      dBody.innerHTML = `
-        <div class="dd-tip">
-          <span>${demo?'在这里试着核对改前和改后的文字。个人工作台里的草稿可以交给助手收录。':'回到对话，告诉助手要收录哪几处。比如“我改了预约项目的分工，请按我刚写的收录”。'}</span>
-          <button type="button" class="de-btn is-danger" id="dd-clear-all">清空全部草稿</button>
-        </div>
-        <div class="dd-list">
-          ${entries.map(e => {
-            const loc = [e.card_title?.split('｜')[0] || e.card_id, e.tab_label, e.section_label, e.target_label].filter(Boolean).join(' · ');
-            const fieldsHtml = Object.entries(e.fields || {}).map(([fk, fv]) => `
-              <div class="dd-field">
-                <div class="dd-flbl">${esc(formatFieldLabel(fk))}</div>
-                <div class="dd-before"><span class="dd-tag">正式版</span><pre class="dd-pre">${esc(fv.before || '（空）')}</pre></div>
-                <div class="dd-after"><span class="dd-tag is-after">暂存的修改</span><pre class="dd-pre">${esc(fv.after || '（空）')}</pre></div>
-              </div>
-            `).join('');
-            return `<article class="dd-item">
-              <header class="dd-item-head">
-                <div class="dd-loc">${esc(loc)}</div>
-                <div class="dd-item-acts">
-                  <button type="button" class="dd-act" data-dd-jump="${esc(e.card_id)}" data-dd-tab="${esc(e.tab_id || '')}" data-dd-key="${esc(e.key)}">回到原处修改</button>
-                  <button type="button" class="dd-act is-danger" data-dd-revert="${esc(e.key)}">还原</button>
-                </div>
-              </header>
-              ${fieldsHtml}
-              ${e.note ? `<div class="dd-note">批注：${esc(e.note)}</div>` : ''}
-            </article>`;
-          }).join('')}
-        </div>
-      `;
-    }
-
-    dFoot.hidden = false;
-    dPrev.style.visibility = 'hidden';
-    dNext.style.visibility = 'hidden';
-    dCounter.textContent = entries.length ? `共 ${entries.length} 处草稿` : '';
-
+    dDocTabs.hidden=dToc.hidden=true;
+    dMeta.hidden=false;
+    dMeta.textContent=demo?'示例中的改动只在当前页面保留，刷新后还原。':'暂存的内容还没写入正式记录。';
+    dKicker.textContent='工作台 · 草稿箱';
+    dTitle.textContent=entries.length?'暂存的修改（'+entries.length+' 处）':'还没有暂存的草稿';
+    const tip=readingOnly?'正在输入的文字还没有暂存。可以先对照已有草稿，关闭这个窗口后继续写。':
+      !entries.length?'点段落旁的「改」，写完后点「暂存草稿」。再打开这里，就能逐句对照。':
+      demo?'对照原文和草稿，试试继续修改或移除其中一处。':
+      '先对照原文。要保留哪一处，回到对话告诉助手。';
+    dBody.innerHTML='<div class="dd-tip"><span>'+esc(tip)+'</span>'+
+      (!demo && !readingOnly?'<button type="button" class="dd-act" data-draft-refresh aria-live="polite">重新读取</button>':'')+
+      (entries.length>1 && !readingOnly?'<button type="button" class="de-btn is-danger" id="dd-clear-all">清空全部草稿</button>':'')+
+      '</div><div data-draft-status role="status" hidden></div>'+
+      '<div class="dd-list">'+entries.map(e=>draftComparison(e,readingOnly)).join('')+'</div>';
+    dFoot.hidden=!isMob();
+    dPrev.style.visibility=dNext.style.visibility='hidden';
+    dCounter.textContent='';
     showDrawerShell(true);
 
-    const clearBtn = document.getElementById('dd-clear-all');
-    if (clearBtn) clearBtn.onclick = () => clearAllDrafts();
-    dBody.querySelectorAll('[data-dd-revert]').forEach(btn => {
-      btn.onclick = async () => {
-        const ok = await revertSingleDraft(btn.dataset.ddRevert);
-        if (ok) openDraftDiffDrawer();
-      };
+    const refresh=dBody.querySelector('[data-draft-refresh]');
+    if (refresh) refresh.onclick=()=>reloadDraftList(refresh);
+    const clearBtn=document.getElementById('dd-clear-all');
+    if (clearBtn) clearBtn.onclick=()=>requestDraftRemoval(clearBtn,true,clearAllDrafts);
+    dBody.querySelectorAll('[data-dd-revert]').forEach(btn=>{
+      btn.onclick=()=>requestDraftRemoval(btn,false,async()=>{
+        if (await revertSingleDraft(btn.dataset.ddRevert) && !drawer.hidden && btn.isConnected) openDraftDiffDrawer();
+      });
     });
     dBody.querySelectorAll('[data-dd-jump]').forEach(btn => {
       btn.onclick = () => {
+        if (state.editSaving) return;
         const cid = btn.dataset.ddJump;
         const tid = btn.dataset.ddTab;
         const key = btn.dataset.ddKey;
@@ -13426,6 +13615,11 @@ installTools()
         }
         if (tid && tid !== 'root') state.activeTabByCard[cid] = tid;
         selectCard(cid);
+        const form=appEl.querySelector('.draft-editor[data-draft-form="'+CSS.escape(key)+'"]');
+        if (form) {
+          form.scrollIntoView({block:'start'});
+          form.querySelector('input,textarea')?.focus({preventScroll:true});
+        }
       };
     });
   }
@@ -13571,7 +13765,7 @@ installTools()
       }
       const revertBtn = activeForm.querySelector('[data-de-revert]');
       if (revertBtn) {
-        revertBtn.onclick = () => revertSingleDraft(revertBtn.dataset.deRevert, card);
+        revertBtn.onclick = () => requestDraftRemoval(revertBtn,false,()=>revertSingleDraft(revertBtn.dataset.deRevert, card));
       }
     }
 
