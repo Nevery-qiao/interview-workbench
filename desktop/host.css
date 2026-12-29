@@ -98,18 +98,32 @@
 .file-field input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 .file-field strong { font-weight:630; }
 .file-field span { flex-basis:100%; font-size:var(--text-sm); color:var(--muted); }
-.upload-status { font-size:var(--text-ui); color:var(--blue-dark); }
-.upload-status:empty { display:none; }
+.upload-status { font-size:var(--text-ui); color:var(--blue-dark); border-left:3px solid var(--accent-line); padding:6px 12px; }
+.upload-status[data-failed=true] { border-color:#b25c42; background:#fbf2ed; }
+#notes-dialog .upload-status { margin-top:14px; }
+#notes-dialog .upload-status:focus { outline:none; }
+.upload-status:empty,.material-notice:empty { display:none; }
 .upload-status[data-failed=true],#notes-dialog [role=alert] { color:#983a28; }
-.material-row { padding:14px 0 9px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-.material-main { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:9px; line-height:1.6; }
-.material-main svg { color:var(--muted); margin-top:4px; }
-.material-name { font-weight:570; }
-.material-main small { font-size:var(--text-xs); padding:2px 6px; color:var(--warm); background:var(--warm-paper); border-radius:4px; }
-.material-main small.done { background:var(--accent-soft); color:var(--accent); }
-.material-controls { margin:5px 0 0 16px; }
-.material-controls img { display:block; margin:6px 0; }
-#notes-dialog .material-controls button { font-size:var(--text-sm); padding-block:5px; }
+#notes-dialog .material-privacy { font-size:var(--text-sm); margin:12px 0 16px; line-height:1.65; }
+.material-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; border-bottom:1px solid var(--line); }
+#notes-dialog .material-heading h3 { margin-top:8px; }
+.material-heading small { font-size:var(--text-sm); color:var(--muted); }
+.material-filter { display:flex; flex-wrap:wrap; gap:2px; padding:10px 0 4px; }
+#notes-dialog .material-filter button { padding:6px 10px; font-size:var(--text-sm); color:var(--muted); }
+#notes-dialog .material-filter [aria-pressed=true] { color:var(--accent); background:var(--accent-soft); font-weight:620; }
+.material-row { padding:14px 0 10px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.material-main { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:start; gap:10px; line-height:1.6; }
+.material-type { display:block; font-size:11px; font-weight:680; line-height:24px; border-radius:5px; text-align:center; background:var(--panel); color:var(--muted); }
+.material-name { font-weight:580; color:var(--ink); }
+.material-main small { font-size:var(--text-sm); color:var(--warm); }
+.material-main small.done { color:var(--muted); }
+.material-controls:not([hidden]) { display:flex; flex-wrap:wrap; margin:3px 0 0 48px; gap:3px; }
+.material-notice { flex-basis:100%; font-size:var(--text-sm); line-height:1.65; color:#983a28; }
+#notes-dialog .material-notice:not(:empty) { margin:4px 0 4px 8px; }
+.material-image { display:block; max-width:100%; margin:6px 0; border-radius:6px; }
+#notes-dialog .material-image { max-height:60vh; min-height:48px; object-fit:contain; flex-basis:100%; border:1px solid var(--tree-line); background:var(--surface); padding:6px; }
+#notes-dialog .material-controls button { font-size:var(--text-sm); padding:6px 8px; }
+#notes-dialog .material-controls button[aria-busy=true] { cursor:progress; opacity:.7; }
 #notes-dialog [data-remove] { color:var(--muted); }
 .remove-check { padding:10px 12px; background:var(--warm-paper); margin:9px 0; font-size:var(--text-ui); border-radius:8px; }
 #notes-dialog .remove-check p { margin-top:0; }
@@ -127,6 +141,11 @@
 .local-next .notes-btn:first-child { margin-left:-9px; }
 @media (max-width:900px) {
   #notes-dialog { padding:0 17px 35px; }
+  .material-controls:not([hidden]) { margin-left:0; gap:2px; }
+  #notes-dialog .material-controls button { padding-inline:7px; }
+  #notes-dialog .material-filter button { padding-inline:8px; }
+  .material-main { grid-template-columns:40px minmax(0,1fr) auto; }
+  .material-type { font-size:10px; }
   .example-workbench .mob-head-kicker::before { content:'示例 · '; color:var(--muted); }
   #notes-dialog button,.starter [data-copy] { min-height:39px; }
 }

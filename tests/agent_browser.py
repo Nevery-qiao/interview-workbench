@@ -13,7 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
-from companion import workflow as w
+from companion import materials, workflow as w
 
 
 def run(folder, channel, shots):
@@ -118,6 +118,7 @@ def run(folder, channel, shots):
                 "api/workbench",
                 "materials",
                 "api/progress",
+                "api/progress?view=reader",
             ]:
                 assert p.request.get(url.split("#")[0] + endpoint).status == 403
             panel = p.locator("#notes-dialog")
@@ -142,10 +143,14 @@ def run(folder, channel, shots):
                 expect(p.locator("#app")).to_contain_text("从一段经历开始")
             finally:
                 example.close()
+            p.route("**/materials", lambda route: route.abort(), times=1)
             p.locator(".local-actions [data-materials]").click()
+            expect(panel.locator('[role="alert"]')).to_contain_text("暂时连不上")
+            panel.locator("[data-retry]").click()
             expect(panel).to_contain_text("选择文件")
             shot("materials-empty")
             upload = p.locator("#local-files")
+            assert set(upload.get_attribute("accept").split(",")) == materials.TYPES
             upload.set_input_files([
                 dict(name="暂存.txt", mimeType="text/plain", buffer=b"sample"),
                 dict(name="空文件.txt", mimeType="text/plain", buffer=b""),
@@ -154,6 +159,8 @@ def run(folder, channel, shots):
             expect(panel).to_contain_text("文件为空")
             expect(panel).to_contain_text("已保存 1 份")
             expect(panel).to_contain_text("1 份尚未处理")
+            expect(panel.locator("#upload-status")).to_be_focused()
+            expect(panel.locator(".starter p")).to_contain_text("1 份文件")
             assert [entry["name"] for entry in call("inbox")] == ["暂存.txt"]
             shot("material-error")
             panel.locator("[data-remove]").click()
@@ -171,10 +178,37 @@ def run(folder, channel, shots):
             p.set_viewport_size({"width": 390, "height": 795})
             p.reload()
             expect(app).to_contain_text("从一段经历开始")
+            screenshot = app.locator("h1").first.screenshot()
             p.locator("#mob-btn-dir").click()
             p.locator(".phone-tools [data-materials]").click()
             expect(panel).to_contain_text("选择文件")
             shot("materials-mobile")
+            invalid_image = b"file without image content"
+            upload.set_input_files([
+                dict(name="简历截图.png", mimeType="image/png", buffer=screenshot),
+                dict(name="岗位截图.jpg", mimeType="image/jpeg", buffer=invalid_image),
+            ])
+            expect(panel).to_contain_text("已保存 2 份")
+            valid = panel.locator(".material-row").filter(has_text="简历截图")
+            other = panel.locator(".material-row").filter(has_text="岗位截图")
+            valid.locator("[data-picture]").click()
+            expect(valid.locator(".material-image")).to_be_visible()
+            expect(valid.locator("[data-picture]")).to_have_attribute("aria-expanded", "true")
+            other.locator("[data-picture]").click()
+            expect(other.locator(".material-notice")).to_contain_text("图片无法预览")
+            expect(valid.locator(".material-image")).to_be_visible()
+            shot("materials-picture")
+            with p.expect_download() as backup_image:
+                other.locator("[data-download]").click()
+            assert backup_image.value.path().read_bytes() == invalid_image
+            valid.locator("[data-picture]").click()
+            expect(valid.locator(".material-image")).to_have_count(0)
+            for item in [other, valid]:
+                item.locator("[data-remove]").click()
+                item.locator("[data-confirm-remove]").click()
+                expect(item).to_have_count(0)
+            expect(panel).to_contain_text("已移除")
+            assert not call("inbox")
             close.click()
             p.set_viewport_size({"width": 1350, "height": 840})
             p.reload()
@@ -312,6 +346,23 @@ def run(folder, channel, shots):
             assert call("ledger-show", "first")["modules"]["本场"]["status"] == "已落台"
             assert not call("inbox") and len(call("inbox", "--all")) == 2
             assert "待讨论" in app.inner_text()
+            p.locator(".local-actions [data-materials]").click()
+            expect(panel.locator(".material-row")).to_have_count(2)
+            upload.set_input_files(dict(name="复试问题.md", mimeType="text/plain", buffer=b"Question"))
+            expect(panel.locator(".material-row")).to_have_count(3)
+            panel.locator('[data-list="1"]').click()
+            expect(panel.locator(".material-row:visible")).to_have_count(2)
+            expect(panel.locator(".material-row:visible").first).to_contain_text("已整理")
+            panel.locator('[data-list="0"]').click()
+            expect(panel.locator(".material-row:visible")).to_have_count(1)
+            expect(panel.locator(".material-row:visible")).to_contain_text("复试问题.md")
+            panel.locator('[data-list="all"]').click()
+            shot("materials-filter")
+            panel.locator("[data-remove]").first.click()
+            panel.locator("[data-confirm-remove]").first.click()
+            expect(panel).to_contain_text("已移除")
+            assert not call("inbox") and len(call("inbox", "--all")) == 2
+            close.click()
             p.locator(".local-actions [data-conversation]").click()
             expect(panel).to_contain_text("接着准备这场面试")
             expect(panel).to_contain_text("初禾阅读 · 增长产品经理 · 一面")

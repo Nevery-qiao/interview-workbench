@@ -317,38 +317,75 @@ async function progress(session='') {
   },()=>progress(session))
 }
 
+const materialTypes = '.jpg,.jpeg,.png,.webp,.heic,.tif,.tiff,.pdf,.txt,.md,.csv,.docx,.pptx,.xlsx,.doc,.ppt,.xls,.rtf,.pages,.odt'
 function fileEntry(file) {
   const id=escapeText(file.id)
   const name=escapeText(file.name)
+  const type=escapeText(file.name.split('.').pop().toUpperCase())
   const image=/\.(?:png|jpe?g|webp)$/i.test(file.name)
-  return '<li class="material-row"><div class="material-main">'+notesIcon('resume')+
-    '<span class="material-name">'+name+'</span><small class="'+(file.processed?'done':'')+'">'+
-    (file.processed?'已整理':'待整理')+'</small></div>'+
-    '<div class="material-controls"><button type="button" data-raw="'+id+'" aria-label="'+(image?'预览':'下载')+name+'">'+
-    (image?'预览图片':'下载副本')+'</button><button type="button" data-remove="'+id+'" aria-label="移除 '+name+' 的副本">移除副本</button></div>'+
-    '<div class="remove-check" hidden><p>只移除这份副本？工作台里引用它的项目将无法打开原件，已收录的文字会保留。</p>'+
+  const state=file.processed?'已整理':'待整理'
+  return '<li class="material-row" data-done="'+Number(file.processed)+'"><div class="material-main">'+
+    '<span class="material-type" aria-hidden="true">'+type+'</span>'+
+    '<span class="material-name"><bdi>'+name+'</bdi></span><small class="'+(file.processed?'done':'')+'">'+
+    state+'</small></div>'+
+    '<div class="material-controls">'+
+    (image?'<button type="button" data-raw="'+id+'" data-picture aria-expanded="false" aria-label="预览 '+name+'">预览图片</button>':'')+
+    '<button type="button" data-raw="'+id+'" data-download aria-label="下载 '+name+' 的副本">下载副本</button>'+
+    '<button type="button" data-remove="'+id+'" aria-label="移除 '+name+' 的副本">移除副本</button>'+
+    '<p class="material-notice" role="status"></p></div>'+
+    '<div class="remove-check" hidden><p>只移除这份副本？项目里将无法再打开它。电脑上的原文件和已收录的文字都会保留。</p>'+
     '<button type="button" data-keep>取消</button><button type="button" data-confirm-remove="'+id+'">确认移除</button></div></li>'
 }
 
-async function files(message='',failed=false) {
+function materialList(items) {
+  if (!items.length) return ''
+  const waiting=items.filter(file=>!file.processed).length
+  const all=items.length
+  const control=(value,label,n)=>'<button type="button" data-list="'+value+'" aria-pressed="'+(value==='all')+'">'+label+' '+n+'</button>'
+  const filter=waiting && waiting<all ? '<div class="material-filter" role="group" aria-label="按整理进度查看">'+
+    control('all','全部',all)+control('0','待整理',waiting)+control('1','已整理',all-waiting)+'</div>':''
+  return '<div class="material-heading"><h3>已放入 '+all+' 份材料</h3><small>最新的在前</small></div>'+
+    filter+'<ul class="material-list">'+items.slice().reverse().map(fileEntry).join('')+'</ul>'
+}
+
+async function files(message='',failed=false,added=0) {
   if (demo) return
   const pane=await panelRequest('本机材料箱',async()=>{
     const items=(await localRequest('/materials')).files
-    return '<p class="panel-intro">把材料放在这台电脑上，再告诉助手要整理哪几份。也可以直接把文件发给它。</p>'+
-      '<label class="file-field"><input type="file" id="local-files" multiple aria-label="选择本机文件">'+notesIcon('add')+
-      '<strong>选择文件</strong><span>图片、PDF、办公文档或文本，每份不超过 32 MB</span></label>'+
+    const waiting=items.filter(file=>!file.processed).length
+    const prompt=added ? '请只看我刚放进面试手记材料箱的 '+added+' 份文件。' :
+      waiting ? '请先看面试手记材料箱里我指定的待整理文件。' : '我会发给你几份材料。'
+    const chat='<h3>回到刚才的对话</h3>'+opener(prompt+
+      '能看出目标岗位就直接用。帮我区分岗位要求和我做过的事，先聊最值得补充的一点。等我同意收录再写进工作台。')
+    const fileList=materialList(items)
+    return '<p class="panel-intro">简历、岗位截图和项目文档可以直接发给助手。想把副本留在这台电脑上，也可以放在这里。</p>'+
+      '<label class="file-field"><input type="file" id="local-files" multiple accept="'+materialTypes+'" aria-label="选择本机文件" aria-describedby="material-limit">'+
+      notesIcon('add')+'<strong>选择文件</strong><span id="material-limit">图片、PDF、办公文档或文本，每份不超过 32 MB</span></label>'+
       '<p class="upload-status" id="upload-status" role="status" data-failed="'+failed+'">'+escapeText(message)+'</p>'+
-      (items.length ? '<h3>已放入 '+items.length+' 份材料</h3><ul class="material-list">'+items.map(fileEntry).join('')+'</ul>':'')+
-      '<h3>回到刚才的对话</h3>'+opener('只看我刚放进面试手记材料箱的这批文件，帮我确认哪些是项目资料、哪些是岗位要求。先讨论，等我同意收录再写进工作台。')+
-      '<p class="panel-note">网页只保存副本。助手能读哪些文件、是否会发送给模型服务，取决于你的授权和设置。</p>'
+      '<p class="panel-note material-privacy">网页只保存副本。助手能读哪些文件、是否会发送给模型服务，取决于你的授权和设置。</p>'+
+      (items.length>3 && added?chat+fileList:fileList+chat)
   })
   if (!pane) return
   const input=pane.querySelector('#local-files')
   const status=pane.querySelector('#upload-status')
+  if (message) {
+    status.tabIndex=-1
+    status.focus({preventScroll:true})
+  }
+  for (const button of pane.querySelectorAll('[data-list]')) {
+    button.onclick=()=>{
+      const filter=button.dataset.list
+      pane.querySelectorAll('[data-list]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+      pane.querySelectorAll('.material-row').forEach(row=>{
+        row.hidden=filter!=='all' && row.dataset.done!==filter
+      })
+    }
+  }
   input.onchange=async event=>{
     const list=Array.from(event.target.files)
     if (!list.length) return
     input.disabled=true
+    pane.querySelectorAll('[data-remove],[data-confirm-remove]').forEach(b=>b.disabled=true)
     status.dataset.failed='false'
     let done=0
     let problem=''
@@ -362,17 +399,20 @@ async function files(message='',failed=false) {
       } catch (error) {
         problem=file.name+'　'+localMessage(error)
         if (list.length>done+1) problem+=' 后面的 '+(list.length-done-1)+' 份尚未处理。'
+        if (done) problem+=' 已保存的文件不用再选。'
         break
       }
     }
     if (!pane.isConnected || !byID('notes-dialog').open) return
     const summary=(done?'已保存 '+done+' 份。':'')+problem
-    if (done) await files(summary,Boolean(problem))
+    if (done) await files(summary,Boolean(problem),done)
     else {
       status.textContent=summary
       status.dataset.failed='true'
       input.disabled=false
       input.value=''
+      pane.querySelectorAll('[data-remove],[data-confirm-remove]').forEach(b=>b.disabled=false)
+      input.focus({preventScroll:true})
     }
   }
 }
@@ -400,43 +440,73 @@ async function removeLocal(button) {
 }
 
 
-async function original(id, container) {
-  const previous=container.parentElement?.querySelector('img')
-  if (previous) {
-    previous.remove()
-    container.textContent='预览图片'
-    return
+function materialNotice(button, message) {
+  let note=button.parentElement?.querySelector('.material-notice')
+  if (!note && button.isConnected) {
+    note=document.createElement('p')
+    note.className='material-notice'
+    note.setAttribute('role','status')
+    button.after(note)
   }
-  const meta = (await localRequest('/materials')).files.find((x) => x.id === id)
-  if (!meta) {
-    container.textContent = '没有找到原件副本，文字仍然可读。'
-    return
-  }
-  const res = await deskRequest('/original?id=' + encodeURIComponent(id))
-  if (!res.ok) {
-    container.textContent = '无法读取副本。'
-    return
-  }
-  const blob = await res.blob(),
-    ext = meta.name.split('.').pop().toLowerCase()
-  if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
-    const img = new Image()
-    const u = URL.createObjectURL(
-      blob.slice(0, blob.size, 'image/' + (ext === 'jpg' ? 'jpeg' : ext)),
-    )
-    img.onload = () => URL.revokeObjectURL(u)
-    img.onerror = () => {
-      URL.revokeObjectURL(u)
-      img.remove()
-      container.textContent='图片无法预览'
-    }
-    container.textContent='收起图片'
-    img.src = u
-    img.alt = meta.name
-    img.style.maxWidth = '100%'
-    container.parentElement.append(img)
-  } else saveAs(meta.name, blob)
+  if (note) note.textContent=message
 }
+
+async function original(id, button) {
+  // A document can have its own illustrations. Only close this button's preview.
+  const previous=button._picture
+  if (previous?.isConnected) {
+    previous.remove()
+    button._picture=null
+    button.textContent=button.dataset.closedLabel
+    if (button.dataset.closedName) button.setAttribute('aria-label',button.dataset.closedName)
+    button.setAttribute('aria-expanded','false')
+    return
+  }
+  materialNotice(button,'')
+  const meta=(await localRequest('/materials')).files.find(x=>x.id===id)
+  if (!meta) {
+    materialNotice(button,'这份副本已不在材料箱里。已收录的文字仍可查看。')
+    return
+  }
+  const res=await deskRequest('/original?id='+encodeURIComponent(id))
+  if (!res.ok) throw new Error('无法读取副本。请重新打开材料箱确认文件还在。')
+  const blob=await res.blob()
+  if (!button.isConnected || button.closest('dialog:not([open]),[hidden]')) return
+  const ext=meta.name.split('.').pop().toLowerCase()
+  if (button.hasAttribute('data-download') || !['png','jpg','jpeg','webp'].includes(ext)) {
+    saveAs(meta.name,blob)
+    return
+  }
+  const img=new Image()
+  const u=URL.createObjectURL(blob.slice(0,blob.size,'image/'+(ext==='jpg'?'jpeg':ext)))
+  img.onload=()=>URL.revokeObjectURL(u)
+  img.onerror=()=>{
+    URL.revokeObjectURL(u)
+    img.remove()
+    if (button._picture!==img) return
+    button._picture=null
+    button.setAttribute('aria-expanded','false')
+    button.textContent=button.dataset.closedLabel
+    if (button.dataset.closedName) button.setAttribute('aria-label',button.dataset.closedName)
+    if (!button.hasAttribute('data-picture')) {
+      button.setAttribute('data-download','')
+      button.removeAttribute('aria-expanded')
+      button.textContent='下载副本'
+    }
+    materialNotice(button,'图片无法预览。可以下载副本，在电脑上打开。')
+  }
+  button.dataset.closedLabel=button.textContent
+  button.dataset.closedName=button.getAttribute('aria-label') || ''
+  button.textContent='收起图片'
+  if (button.dataset.closedName) button.setAttribute('aria-label','收起 '+meta.name)
+  button.setAttribute('aria-expanded','true')
+  button._picture=img
+  img.alt=meta.name
+  img.className='material-image'
+  img.src=u
+  button.parentElement.append(img)
+}
+
 function conversationPanel({scene, project, resume, subject, question, candidate, editing}) {
   const topic = project ? '「' + project + '」' : ''
   const section = subject ? '「' + subject + '」' : ''
@@ -518,10 +588,11 @@ function installTools() {
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
     if (d.materials !== undefined) files()
     if (d.raw !== undefined) {
-      b.disabled=true
+      if (b.hasAttribute('aria-busy')) return
+      b.setAttribute('aria-busy','true')
       try { await original(d.raw, b) }
-      catch { b.textContent='无法读取，请稍后重试' }
-      finally { b.disabled=false }
+      catch (error) { materialNotice(b,localMessage(error)) }
+      finally { b.removeAttribute('aria-busy') }
     }
     if (d.remove !== undefined || d.keep !== undefined || d.confirmRemove !== undefined) await removeLocal(b)
     if (d.backup !== undefined) {
