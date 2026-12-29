@@ -128,8 +128,8 @@
     },
     "links": [
       "catalog/tab/check?ref=work%2Fstock",
-      "catalog/tab/check?ref=work%2Fstock",
-      "book?ref=decision%2Ft2"
+      "catalog/tab/check?ref=work%2Funknown",
+      "catalog/tab/hold?ref=work%2Frace"
     ],
     "pages": [
       "",
@@ -196,9 +196,9 @@
       ]
     },
     "links": [
-      "wait?ref=work%2Fqueue",
-      "wait",
-      "wait?ref=work%2Fqueue"
+      "wait?ref=decision%2Fbroadcast",
+      "wait?ref=decision%2Fdeadline",
+      "wait?ref=next%2Fattend"
     ],
     "pages": [
       "",
@@ -265,9 +265,9 @@
       ]
     },
     "links": [
-      "school",
-      "school",
-      "school"
+      "school?ref=role%2Fverify",
+      "school?ref=background%2Fname",
+      "school?ref=result%2Fvalidate"
     ],
     "pages": [
       "",

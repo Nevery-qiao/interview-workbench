@@ -81,19 +81,27 @@ def exercise(browser, base, shots=None, live=False):
                     else:
                         page.locator(".next").click()
                     visits += 1
-    page.set_viewport_size({"width": 1250, "height": 815})
-    for case in content:
-        for n, step in enumerate(case["pages"]):
-            page.goto(base + site.path("zh", case["slug"], step))
-            page.locator(".turn summary").click()
-            page.locator(".answer a").click()
-            expect(page.locator("#app")).to_contain_text(
-                case["zh"]["name"] if case["slug"] != "systems" or n < 2 else "新读者首次借阅优化"
-            )
-            assert case["links"][n] in page.url, page.url
-            if "?ref=" in case["links"][n]:
-                expect(page.locator("#app .leaf.is-open").first).to_be_visible()
-            fits()
+    # Check the actual paragraph, not just the project title. A valid but
+    # unrelated link is indistinguishable from a broken one to a new reader.
+    expected = {
+        "growth": ["为什么还不推广", "246/600", "按读者随机分组"],
+        "systems": ["提交时再按版本核对一次", "查不到数量", "两个人同时预约"],
+        "operations": ["为什么不直接在群里招人", "快开场时怎么办", "实际到场"],
+        "campus": ["任课老师核对", "为什么只写书名不够", "下一步怎样验证"],
+    }
+    for width in (1250, 390):
+        page.set_viewport_size({"width": width, "height": 815})
+        for case in content:
+            for n, step in enumerate(case["pages"]):
+                page.goto(base + site.path("zh", case["slug"], step))
+                page.locator(".turn summary").click()
+                page.locator(".answer a").click()
+                expect(page.locator("#app")).to_contain_text(case["zh"]["name"])
+                assert case["links"][n] in page.url, page.url
+                match = expected[case["slug"]][n]
+                expect(page.locator("#app .leaf.is-open").filter(has_text=match).first).to_be_visible()
+                fits()
+
     def check_home(width):
         page.set_viewport_size({"width": width, "height": 810})
         page.goto(base)
