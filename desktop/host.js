@@ -448,7 +448,7 @@ function installTools() {
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
       notesIcon('guide')+'使用指南</button><span class="edition-note">'+
-      (demo?'示例 · 刷新后还原':preview?'候选预览 · 未发布':'本机资料库')+'</span></div>'
+      (demo?'示例 · 改稿不保存':preview?'候选预览 · 未发布':'本机资料库')+'</span></div>'
   if (oldData()) {
     const button = document.createElement('button')
     button.textContent = '导出旧版离线记录'

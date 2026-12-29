@@ -350,6 +350,58 @@ def reader_keys(s):
 
 
 
+def related_reading(s):
+    p, loc = s.p, s.loc
+    s.open("book")
+    if s.width > 900:
+        loc("[data-open-card-faq]:visible").first.click()
+        expect(s.app).to_contain_text("相关问答与方法")
+        jump = loc('.related-questions a[href*="first-item-0-q-0"]').first
+        expect(jump).to_contain_text("为什么还不推广")
+        s.shot("related")
+        jump.click()
+        expect(loc('#app [data-faq-id="first-item-0-q-0"].is-open')).to_be_visible()
+        p.go_back()
+        expect(s.app).to_contain_text("相关问答与方法")
+        s.open("book")
+
+    def citations():
+        if s.width > 900:
+            loc(".utility-menu > summary").first.click()
+        loc("[data-refs]").first.click()
+        expect(loc(".wb-tabs")).to_be_visible()
+
+    citations()
+    expect(loc('[data-ref-tab="current"]')).to_have_text("引用来源 1")
+    expect(loc(".wb-panel .wb-item")).to_have_count(1)
+    loc('[data-ref-tab="back"]').press("Enter")
+    expect(loc('[data-ref-tab="back"]')).to_be_focused()
+    expect(loc(".wb-panel")).to_contain_text("查看引用位置")
+    loc('[data-ref-tab="add"]').press("Enter")
+    if s.width > 900:
+        expect(loc("#wb-find")).to_be_focused()
+    else:
+        expect(loc('[data-ref-tab="add"]')).to_be_focused()
+    loc('[data-ref-kind="成果"]').click()
+    loc("#wb-find").fill("这里没有这样一个项目")
+    loc("[data-ref-reset]").click()
+    expect(loc("#wb-find")).to_have_value("")
+    expect(loc("#wb-find")).to_be_focused()
+    expect(loc('[data-ref-kind="全部"]')).to_have_attribute("aria-pressed", "true")
+    loc("#wb-find").fill("候补")
+    s.shot("find-reference")
+    loc('[data-ref-add][data-part="full"]').first.click()
+    expect(loc("#drawer")).not_to_be_visible()
+    citations()
+    expect(loc('[data-ref-tab="current"]')).to_have_text("引用来源 2")
+    loc("[data-ref-remove]").click()
+    expect(loc("#wb-ref-status")).to_contain_text("原文保留")
+    expect(loc(".wb-panel .wb-item")).to_have_count(1)
+    p.keyboard.press("Escape")
+    s.check()
+    print("PASS related interview questions and local citation add, remove, refocus", s.width, flush=True)
+
+
 def change_width(browser, shots):
     s = Screen(browser, 390, shots)
     p, loc = s.p, s.loc
@@ -419,6 +471,7 @@ def run(shots):
                 try:
                     guide(s)
                     reader_keys(s)
+                    related_reading(s)
                     read_and_review(s)
                     resumes(s, Path(tmp))
                     companies(s, Path(tmp))

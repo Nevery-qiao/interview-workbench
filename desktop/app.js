@@ -2167,13 +2167,16 @@
     const target=entryUrl(group,item);
     const children=item.children || [];
     const links=children.filter(ch=>!related || !ch.card_ids?.length || ch.card_ids.includes(state.faqFilterCardId));
-    const menu=(item.review_card || item.single_article)?'':links.map(ch=>
-      studyLink(target+'/question/'+ch.id,book.byGroup.has(group.id)?questionName(ch):faqNavLabel(ch),'text-action',ch.title)).join('');
-    const direct=menu && related && book.byGroup.has(group.id) ? '<strong>'+esc(title)+'</strong>' : studyLink(target,title,'guide-title');
+    const session=related && book.byGroup.get(group.id);
+    const questions=item.review_card && session ? questionList(session,item) : [];
+    const menu=item.single_article?'':item.review_card?
+      questions.map(q=>studyLink(q.href,q.title,'text-action')).join(''):
+      links.map(ch=>studyLink(questionAddress(group,item,ch),session?questionName(ch):faqNavLabel(ch),'text-action',ch.title)).join('');
+    const direct=menu && session && !item.review_card ? '<strong>'+esc(title)+'</strong>' : studyLink(target,title,'guide-title');
     return '<article class="guide-row"><div>'+direct+
       '<span>'+esc(label)+'</span></div>'+
-      (item.goal && menu?'<p class="topic-purpose">'+esc(item.goal)+'</p>':'')+
-      (menu ? '<div class="guide-links">'+menu+'</div>':'')+'</article>';
+      (item.goal && menu && !item.review_card?'<p class="topic-purpose">'+esc(item.goal)+'</p>':'')+
+      (menu ? '<div class="guide-links'+(questions.length?' related-questions':'')+'">'+menu+'</div>':'')+'</article>';
   }
   function renderLibrary(related=null) {
     const groups=state.data.faq.groups;
@@ -2194,8 +2197,8 @@
       return items ? '<section class="reading-list"><h2>'+name+' <small>'+items.length+'</small></h2>'+items.join('')+'</section>' : '';
     }).join('');
     viewMarkup('<header class="study-header"><div><div class="eyebrow">'+(related?esc(compactCardName(related)):'个人资料库')+
-      '</div><h1>'+(related?'关联资料 <small>'+total+' 项</small>':'常见问题与通用方法')+'</h1></div></header>'+
-      (rows || (related?'<p>暂未关联资料。</p>':'<p>还没有收录跨项目的问答或方法。</p>'+opener('我想把刚才聊到的判断整理成以后也能用的答法。先看看现有原文能不能直接回答，再决定是否需要新建。'))),'library');
+      '</div><h1>'+(related?'相关问答与方法 <small>'+total+' 项</small>':'常见问题与通用方法')+'</h1></div></header>'+
+      (rows || (related?'<p>这个项目还没有相关问答。</p>':'<p>还没有收录跨项目的问答或方法。</p>'+opener('我想把刚才聊到的判断整理成以后也能用的答法。先看看现有原文能不能直接回答，再决定是否需要新建。'))),'library');
   }
 
   function renderResumeDirectory(doc) {
@@ -4778,8 +4781,10 @@
     const own=refIndex.edges.filter(r=>refIndex.nodes.get(r.target)?.page===page.id);
     const used=usesOf(page);
     const count=new Set(used.edges.map(r=>r.target)).size;
-    const action=own.length||page.reviewTab!==undefined?'引用来源':count?'被引用':'引用';
-    btn.innerHTML=refIcon+'<span>'+action+(own.length||count?' '+(own.length||count):'')+'</span>';
+    const sources=new Set(own.map(r=>r.source)).size;
+    const action=sources||page.reviewTab!==undefined?'引用来源':count?'被引用':'添加引用';
+    const total=sources || (page.reviewTab===undefined ? count : 0);
+    btn.innerHTML=refIcon+'<span>'+action+(total?' '+total:'')+'</span>';
     btn.title='管理引用 · 查看原文和使用位置';
     btn.dataset.refs=own.length||page.reviewTab!==undefined?'current':count||used.whole.length?'back':'add';
   }
@@ -5050,8 +5055,8 @@
     return [...groups].map(([key,group])=>{
       const n=refIndex.nodes.get(key);
       const first=group[0];
-      const action=back?'定位引用':'查看原文';
-      const info=back ? (refPanel.exactId ? '' : group.map(e=>refIndex.nodes.get(e.source)?.title).filter(Boolean).join('、')) : n?.preview;
+      const action=back?'查看引用位置':'查看原文';
+      const info=back ? (refPanel.exactId ? '' : [...new Set(group.map(e=>refIndex.nodes.get(e.source)?.title).filter(Boolean))].join('」「')) : n?.preview;
       const personal=first.personal && !back;
       return '<div class="wb-item">'+
         '<div class="wb-path">'+esc(n?.path || '来源不可用')+'</div>'+
@@ -5060,7 +5065,7 @@
         '<div class="wb-ops">'+(n?'<a href="'+esc(readingHref(n))+'" data-ref-go="'+esc(n.id)+'" data-ref-from="'+
           esc(back?first.source:'')+'">'+action+'</a>':'')+
         (personal?'<button type="button" data-ref-remove="'+esc(key)+'">移除引用</button>':'')+
-        '<span>'+(first.personal?'本机':'共用')+(n?.hint?' · 问号详情':'')+'</span></div></div>';
+        (first.personal || n?.hint?'<span>'+[first.personal?'仅本浏览器':'',n?.hint?'问号详情':''].filter(Boolean).join(' · ')+'</span>':'')+'</div></div>';
     }).join('');
   }
 
@@ -5086,11 +5091,13 @@
     drawer.classList.add('wb-ref-drawer');
     dBody.scrollTop=0;
     const tab=(id,label)=>'<button type="button" data-ref-tab="'+id+'" aria-pressed="'+(id===mode)+'">'+label+'</button>';
-    let out='<div class="wb-tabs">'+tab('current','直接引用 '+active.length)+tab('back','被引用 '+backCount)+tab('add','＋ 添加引用')+'</div>';
+    const sources=new Set(active.map(edge=>edge.source)).size;
+    let out='<div class="wb-tabs" role="group" aria-label="查看和添加引用">'+tab('current','引用来源 '+sources)+
+      tab('back','被引用 '+backCount)+tab('add',notesIcon('add')+'添加引用')+'</div>';
     if(mode==='back'){
       if(exact) out+='<button class="wb-quiet" type="button" data-ref-all>← 查看本页全部引用</button>';
       out+=displayRefList(used.edges,true);
-      if(used.whole.length) out+='<div class="wb-subtitle">随原卡一同展示</div>'+used.whole.map(t=>
+      if(used.whole.length) out+='<div class="wb-subtitle">以下页面沿用了整个项目</div>'+used.whole.map(t=>
         '<div class="wb-item"><a class="wb-jump" href="'+esc(readingHref(t))+'" data-ref-go="'+esc(t.id)+'">'+esc(t.path)+' · '+esc(t.title)+'</a></div>').join('');
       if(!used.whole.length&&!backCount) out+='<p class="wb-note">还没有其他页面引用这里的内容。</p>';
     } else if(mode==='current') {
@@ -5099,15 +5106,16 @@
         const src=refIndex.nodes.get(page.sourcePage);
         if(src) out+='<div class="wb-item">整页沿用 · '+refOrigin(src)+'</div>';
       }
-      if(!active.length && page.reviewTab===undefined)out+='<p class="wb-note">本页暂无直接引用。关联项目提供背景材料，不计入引用次数。</p>';
+      if(!active.length && page.reviewTab===undefined)out+='<p class="wb-note">这页还没有直接引用其他段落。可以在「添加引用」里选一段原文。</p>';
     } else {
-      out+='<div class="wb-add"><label for="wb-find">从工作总表和常见问题选取原文</label>'+
-        '<input id="wb-find" type="search" autocomplete="off" placeholder="搜项目、取舍、成果、问号…">'+
+      out+='<div class="wb-add"><label for="wb-find">查找要引用的原文</label>'+
+        '<input id="wb-find" type="search" autocomplete="off" placeholder="输入项目名、问题或正文关键词">'+
         '<div class="wb-filter">'+['全部','主要工作','取舍','成果','问号','问答'].map(k=>'<button type="button" data-ref-kind="'+k+'" aria-pressed="'+(k==='全部')+'">'+k+'</button>').join('')+
-        '</div><p class="wb-note">加入本页，仅在当前浏览器保存引用关系。原文仍由来源页维护。</p></div>'+
+        '</div><p class="wb-note">添加后可在本页展开阅读。引用只保存在这个浏览器里，原文不变。</p></div>'+
         '<div id="wb-results"></div>';
     }
     dBody.innerHTML='<div class="wb-panel">'+out+'<div role="status" id="wb-ref-status"></div></div>';
+    if (panelAlreadyOpen) dBody.querySelector('[data-ref-tab][aria-pressed=true]')?.focus({preventScroll:true});
     if(mode==='add'){
       const query=dBody.querySelector('#wb-find');
       query.oninput=()=>drawRefResults();
@@ -5127,14 +5135,19 @@
       (kind==='主要工作' && n.kind==='具体措施')||(kind==='问答'&&n.kind==='专题')) && terms.every(q=>n.search.includes(q)));
     const options=matches.slice(0,limit).map(n=>{
       const control=used.has(n.id)?'<span>已引用</span>':
-        (n.cue?'<button type="button" data-ref-add="'+esc(n.id)+'" data-part="cue">只引简介</button>':'')+
-        '<button type="button" class="wb-primary" data-ref-add="'+esc(n.id)+'" data-part="full">引用本段</button>';
+        '<button type="button" class="wb-primary" data-ref-add="'+esc(n.id)+'" data-part="full">引用本段</button>'+
+        (n.cue?'<button type="button" data-ref-add="'+esc(n.id)+'" data-part="cue">只引简介</button>':'');
       return '<section class="wb-item"><div class="wb-path">'+esc(n.path)+' · '+esc(n.kind)+'</div>'+
         '<div class="wb-name">'+esc(n.title)+'</div><div class="wb-desc">'+esc(n.preview)+'</div>'+
         '<div class="wb-ops">'+control+'<a href="'+esc(readingHref(n))+'" data-ref-go="'+esc(n.id)+'">查看原文</a></div></section>';
     });
-    results.innerHTML='<div class="wb-subtitle" role="status">'+(matches.length?'找到 '+matches.length+' 处':'没有匹配的内容')+'</div>'+
-      options.join('')+(limit<matches.length?'<button class="wb-quiet" type="button" data-ref-more="'+(limit+32)+'">显示更多</button>':'');
+    const restoreAt=results.querySelectorAll('.wb-item').length;
+    const reset=!matches.length && (terms.length || kind!=='全部');
+    const title=matches.length?'找到 '+matches.length+' 处':reset?'没有匹配的段落':'目前只有这一页。收录其他项目或问答后，可以来这里引用。';
+    results.innerHTML='<div class="wb-subtitle" role="status">'+title+'</div>'+
+      (reset?'<button type="button" class="wb-reset" data-ref-reset>清空搜索，查看全部</button>':'')+
+      options.join('')+(limit<matches.length?'<button class="wb-quiet" type="button" data-ref-more="'+(limit+32)+'">再看 '+Math.min(32,matches.length-limit)+' 处</button>':'');
+    if(limit>32) results.querySelectorAll('.wb-item')[restoreAt]?.querySelector('button,a')?.focus();
   }
 
   function updatePersonalRef(source,part) {
@@ -5171,7 +5184,9 @@
       }
     }else{
       showReferences('current');
-      dBody.querySelector('#wb-ref-status').textContent='已移除本机引用，原文保留。';
+      const status=dBody.querySelector('#wb-ref-status');
+      dBody.querySelector('.wb-tabs').after(status);
+      status.textContent='已移除本机引用，原文保留。';
     }
   }
 
@@ -5191,6 +5206,12 @@
     else if(d.refKind) {
       dBody.querySelectorAll('[data-ref-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
       drawRefResults();
+    }
+    else if(d.refReset!==undefined) {
+      const input=dBody.querySelector('#wb-find');
+      input.value='';
+      dBody.querySelector('[data-ref-kind="全部"]').click();
+      input.focus();
     }
     else if(d.refMore) drawRefResults(Number(d.refMore));
     else if(d.refAdd)updatePersonalRef(d.refAdd,d.part);
@@ -5738,7 +5759,7 @@
       ? `<button type="button" class="snb-act-btn is-diff" data-action="open-diff">差异 (${totalDrafts})</button>`
       : '';
     const faqBtn = faqCnt > 0
-      ? `<button type="button" class="snb-act-btn is-doc" data-open-card-faq="${esc(card.card_id)}">${ICO_FAQ}<span>关联资料 (${faqCnt})</span></button>`
+      ? `<button type="button" class="snb-act-btn is-doc" data-open-card-faq="${esc(card.card_id)}">${ICO_FAQ}<span>相关问答 (${faqCnt})</span></button>`
       : '';
     const docBtn = docs.length
       ? `<button type="button" class="snb-act-btn is-doc" data-open-doc="${esc(docs[0].id)}">${ICO_DOC}<span>底稿 (${docs.length})</span></button>`
@@ -6113,7 +6134,7 @@
     const docs = card.attached_docs || [];
     const faqCnt = card.faq_count || 0;
     const topFaqBtn = faqCnt > 0
-      ? `<button type="button" class="meta-action-btn is-accent" data-open-card-faq="${esc(card.card_id)}">${ICO_FAQ}<span>关联资料 (${faqCnt})</span></button>`
+      ? `<button type="button" class="meta-action-btn is-accent" data-open-card-faq="${esc(card.card_id)}">${ICO_FAQ}<span>相关问答 (${faqCnt})</span></button>`
       : '';
     const topDraftBtn = docs.length
       ? `<button type="button" class="meta-action-btn is-accent" data-open-doc="${esc(docs[0].id)}">${ICO_DOC}<span>关联底稿${docs.length > 1 ? ` (${docs.length})` : ''}</span></button>`
@@ -7703,6 +7724,8 @@
       document.getElementById('d-foot-close') : document.getElementById('d-close'));
     if (focusTarget) requestAnimationFrame(()=>{
       if (drawer.hidden || !focusTarget.isConnected) return;
+      // A fast keyboard user may already have moved into the drawer this frame.
+      if (!selectedControl && drawer.contains(document.activeElement)) return;
       focusTarget.focus({preventScroll:true});
       if (selectedControl) selectedControl.scrollIntoView({block:'nearest',inline:'nearest'});
     });
@@ -8566,7 +8589,7 @@
         return;
       }
       if (kind!==lastKind && (kind==='doc' || kind==='resume')) {
-        html+='<div class="lookup-caution">'+(kind==='doc'?'项目底稿 · 回答时请用工作总表中的最新记录':'简历原句 · 点击核对工作台依据')+'</div>';
+        html+='<div class="lookup-caution">'+(kind==='doc'?'关联底稿 · 回答时请用工作总表中的最新记录':'简历原句 · 点击核对工作台依据')+'</div>';
       }
       lastKind=kind;
       const label=kind==='doc'?'底稿':kind==='detail'?'详情':kind==='resume'?'简历':
