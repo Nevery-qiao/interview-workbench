@@ -35,7 +35,10 @@
       number.textContent = stage === 'overview' ? '◎' : stage;
       number.setAttribute('aria-hidden', 'true');
       button.append(number, document.createTextNode(label));
-      button.addEventListener('click', () => select(stage, description));
+      button.addEventListener('click', () => {
+        button.focus({preventScroll:true});
+        select(stage, description);
+      });
       controls.append(button);
       return button;
     });

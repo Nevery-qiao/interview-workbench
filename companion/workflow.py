@@ -150,6 +150,18 @@ def public_read(v):
             ]
             for k in L.KINDS.values()
         },
+        sessions=[
+            dict(
+                id=plan["id"],
+                group=group["id"],
+                name=plan["name"],
+                role=plan["role"],
+                round=plan.get("round", ""),
+                has_ledger=plan["id"] in v["ledgers"],
+            )
+            for group in v["library"]["groups"]
+            if (plan := group.get("prep_plan"))
+        ],
         ledgers=list(v["ledgers"]),
         drafts=list(v["drafts"]),
         frozen=list(v["frozen"]),

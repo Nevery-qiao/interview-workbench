@@ -198,7 +198,6 @@
 
   function closeDrawer(restore = false) {
     state.drawerReqSeq += 1;
-    drawer.querySelector('.lookup-return')?.remove();
     if (drawer.hidden) return;
     if (citationReader) {
       citationReader = null;
@@ -230,10 +229,23 @@
     if (restore) restoreFocus();
   }
 
+  // Session-local search UI only. Never write queries into browser history,
+  // persistent preferences or the workbench data.
+  const lastSearches=new Map();
+  function searchArea() {
+    return sessionGroup() || state.view==='resume' && book.current && desk.lastVisit.has(desk.group) ? studyUrl(book.current) : 'library';
+  }
   function closeSearch(restore = false) {
     if (state.searchAbort) { state.searchAbort.abort(); state.searchAbort = null; }
     clearTimeout(state.searchTimer);
     if (sModal.hidden) return;
+    if (!isMob() && desk.searchArea) {
+      lastSearches.set(desk.searchArea,{query:sInput.value,scope:desk.scope,chip:desk.chip,
+        limit:desk.limit,index:state.searchSelectedIdx,scroll:sBody.scrollTop});
+    }
+    // WebKit may keep a hidden search input focused until the next render.
+    // Release it immediately so the next / reaches the reading page.
+    if (sModal.contains(document.activeElement)) document.activeElement.blur();
     sBg.hidden = true;
     sModal.hidden = true;
     if (restore) restoreFocus();
@@ -377,6 +389,7 @@
   }
 
   function closeAllOverlays() {
+    closeProjectPanel();
     closeHintOverlay(false);
     closeLightbox(false);
     closeSearch(false);
@@ -404,7 +417,7 @@
   // Keep cross-view returns in this tab. Only study reading positions persist locally.
   const desk = {
     group: '', resumeChoices: new Map(), places: new Map(), lastVisit: new Map(),
-    resumeId: '', displayed: '',
+    resumeId: '', displayed: '', historyId:0, nextHistoryId:0, historyPlaces:new Map(),
   };
   const libraryLinks=JSON.parse(document.getElementById('workbench-study').textContent);
   let studyLinks=libraryLinks;
@@ -412,7 +425,7 @@
   // The archive, question library and resume are views over the published
   // material. Article IDs (including existing shared #faq links) stay stable.
   const book = {
-    sessions:[], byGroup:new Map(), current:null, route:'', archived:new Set(), browse:false, side:0,
+    sessions:[], byGroup:new Map(), current:null, route:'', archived:new Set(),
     storage:workspacePrefix+'study.v2.', timer:0,
   };
   function readPreference(key) {
@@ -470,7 +483,7 @@
     if (typeof hash!=='string' || !session || hash.length>900) return false;
     const route=currentReviewAddress(hash).split('?')[0];
     if ([studyUrl(session),studyUrl(session)+'/career'].includes(route)) return true;
-    if (parseCaseProject(session,route)) return true;
+    if (parseCaseProject(session,route) || caseQuestionAt(session,route)) return true;
     if (route.includes('%')) return false;
     return session.entries.some(({group,item})=>{
       const start='#faq/group/'+group.id;
@@ -482,8 +495,26 @@
   }
 
   function studyUrl(session) { return '#prep/'+session.id; }
+  // A shared FAQ remains owned by the library. Only its reading address
+  // carries the current interview, never a separate copy of the answer.
+  function caseQuestionAt(session,route) {
+    const prefix=studyUrl(session)+'/faq/group/';
+    if (!route.startsWith(prefix)) return null;
+    const [gid,step,id,part,qid,...rest]=route.slice(prefix.length).split('/');
+    if (step!=='item' || rest.length || book.byGroup.has(gid)) return null;
+    const group=state.data.faq.groups.find(g=>g.id===gid);
+    const item=group?.items.find(i=>i.id===id);
+    if (!item || item.review_card || item.review_home) return null;
+    if (part===undefined) return {group,item,question:item};
+    const child=part==='question' && item.children?.find(q=>q.id===qid);
+    return child ? {group,item,question:child} : null;
+  }
+  function caseQuestionOpen() {
+    return state.view==='faq' && !state.faqFilterCardId && !!book.materialGroup &&
+      state.activeFaqGroup===book.materialGroup && !book.byGroup.has(state.activeFaqGroup);
+  }
   function sessionGroup() {
-    if (state.view==='study' && book.route!=='all') return book.current?.groups[0];
+    if (caseQuestionOpen() || state.view==='study' && book.route!=='all') return book.current?.groups[0];
     if (state.view!=='faq' || state.faqFilterCardId) return null;
     return book.byGroup.get(state.activeFaqGroup)?.groups[0] || null;
   }
@@ -547,6 +578,7 @@
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) finishReading(); });
 
   function parseWorkspace(raw) {
+    book.materialGroup='';
     if (isMob()) return false;
     if (!raw) {
       const landing=lastStudyPage();
@@ -554,8 +586,7 @@
       parseHash();
       return true;
     }
-
-    if (raw==='library') {
+    if (raw==='library' && !state.flatCardIds.length) {
       state.view='catalog';
       state.activeFaqGroup='all';
       state.faqFilterCardId='';
@@ -574,6 +605,16 @@
     state.view='study';
     state.activeFaqGroup=desk.group;
     state.faqFilterCardId='';
+    const shared=session && caseQuestionAt(session,'#'+raw);
+    if (shared) {
+      const {group,item,question}=shared;
+      book.project=null;
+      book.materialGroup=group.id;
+      state.view='faq';
+      state.activeFaqGroup=group.id;
+      state.faqReader={projectId:item.id,key:questionKey(group,item,question)};
+      return true;
+    }
     book.project=session && parseCaseProject(session,'#'+raw);
     if (book.project) {
       const existing=preparedPage(session,book.project.id,book.project.tab);
@@ -599,7 +640,7 @@
     if (location.hash!==hash) history.pushState(null,'',hash);
     displayRoute(restore);
   }
-  function resumeStudy() { visit(lastStudyPage()); }
+  function resumeStudy() { visit(book.current ? lastStudyPage() : '#prep'); }
 
   function entriesFor(session) {
     // Keep original section numbers, but make paging follow the grouped study list.
@@ -641,14 +682,18 @@
     const link=e.target.closest('[data-workspace-link]');
     if (link) {
       e.preventDefault();
-      const origin=book.browse && link.classList.contains('all-project-link') && sessionGroup();
-      if (origin && link.hash!==location.hash) {
-        const chapter=currentProject();
-        const label=chapter?entryName(state.data.faq.groups.find(g=>g.id===state.activeFaqGroup),chapter):
-          caseProjectOpen()?projectLabel(book.project.id):book.route==='career'?'职业经历':'面试背景';
-        book.detour={session:book.current.id,hash:location.hash,label};
-      } else if (!link.closest('main .project-reader') && !link.hasAttribute('data-keep-detour')) {
-        book.detour=null;
+      const fromLookup=link.hasAttribute('data-case-project') || link.hasAttribute('data-reading-link');
+      if (fromLookup) {
+        if (!leaveEditor()) return;
+        if (state.editMode) state.editMode=false;
+        if (sBody.contains(link)) state.searchSelectedIdx=[...sBody.querySelectorAll('.res-item')].indexOf(link);
+        closeAllOverlays();
+      }
+      if ((projectPanel.contains(link) || fromLookup) && sessionGroup() &&
+          (link.getAttribute('aria-current')==='page' || link.hash===location.hash)) {
+        closeProjectPanel(true);
+        if (fromLookup && link.hash===location.hash) revealLinkedReference();
+        return;
       }
       visit(link.hash,link.hasAttribute('data-continue'));
     } else if (e.target.closest('[data-study-resume]')) {
@@ -663,13 +708,24 @@
       || docs.find(doc => doc.id === state.data?.default_resume_id) || docs[0];
   }
 
+  // The URL identifies the content. A history entry identifies this visit's
+  // scroll position and expansions. Keep the latter in memory in this tab.
+  function markReadingEntry(hash=location.hash) {
+    desk.displayed=hash;
+    if (isMob()) return;
+    const id=history.state?.readingId;
+    desk.historyId=id || ++desk.nextHistoryId;
+    if (id) desk.nextHistoryId=Math.max(desk.nextHistoryId,id);
+    else history.replaceState({...history.state,readingId:desk.historyId},'');
+  }
+
   function rememberReading(hash = location.hash) {
     if (isMob() || !hash || state.editMode || !state.data) return;
     const open = selector => [...appEl.querySelectorAll(selector)].flatMap((el,i) =>
       el.matches('.is-open,details[open],[aria-expanded="true"]') ? [i] : []);
     desk.places.delete(hash);
     desk.places.set(hash, {
-      version:state.data.built_at, top:mainWrap.scrollTop, side:book.browse?book.side:sbNav.scrollTop,
+      version:state.data.built_at, top:mainWrap.scrollTop, side:sbNav.scrollTop,
       leaves:open('.leaf'), details:open('details'), meta:open('[data-toggle-meta]'),
       reader:state.view==='faq' ? {...state.faqReader} : null,
       points:[...appEl.querySelectorAll('.leaf[data-faq-id]')].map(leaf=>[
@@ -677,6 +733,11 @@
       ]).filter(([,opened])=>opened.length),
       resume:desk.resumeId, group:desk.group, view:state.view,
     });
+    if (desk.historyId && desk.displayed===hash) {
+      desk.historyPlaces.delete(desk.historyId);
+      desk.historyPlaces.set(desk.historyId,{hash,place:desk.places.get(hash)});
+      if (desk.historyPlaces.size>80) desk.historyPlaces.delete(desk.historyPlaces.keys().next().value);
+    }
     if (desk.places.size > 80) desk.places.delete(desk.places.keys().next().value);
     if (sessionGroup()) desk.lastVisit.set(desk.group,hash);
     const chapter=currentProject();
@@ -745,6 +806,9 @@
     return Boolean(query && (row.alias===query || row.evidenceLabels?.includes(query) || searchTitle(row.title)===query));
   }
   function questionAddress(group,item,question) {
+    if (item.review_card && question!==item && question.review_tab!==undefined) {
+      return questionUrl(group,item,{tab:{id:question.review_tab},question});
+    }
     return entryUrl(group,item)+(question===item?'':'/question/'+question.id);
   }
   function questionKey(group,item,question) {
@@ -760,15 +824,35 @@
       title="${esc(question.title)}">${esc(label)}</a>`;
   }
 
+  // A question's role is a fallback, not its topic. The primary group
+  // names the interview. Extra groups and library groups name the subject.
+  function questionHeading(group,item) {
+    const session=book.byGroup.get(group.id);
+    const groupName=group.short || group.title;
+    if (!session) return groupName || '常见问题';
+    const separate=group!==session.groups[0] || isPrepFaqGroup(group);
+    const parent=separate ? groupName.replace(/^\d+\s+/,'') : '';
+    const topic=item.children?.length ? (item.short || (!parent && item.title) || '')
+      .replace(/^[一二三四五六七八九十]+、\s*/,'').trim() : '';
+    const name=parent && topic && parent!==topic ? parent+' · '+topic : parent || topic;
+    const role=studyLinks.applications?.[item.id];
+    if (role && name && !name.includes('推演')) return role+' · '+name;
+    return name || role || '高频问题';
+  }
+
   function questionSections(entries) {
-    let lastHeading='';
-    return entries.map(({group,item})=>{
-      const heading=studyLinks.applications?.[item.id] || '高频问题';
-      const title=heading!==lastHeading ? '<h2 class="dir-heading">'+esc(heading)+'</h2>' : '';
-      lastHeading=heading;
-      const questions=item.children?.length ? item.children : [item];
-      return title+questions.map(q=>directQuestion(group,item,q)).join('');
-    }).join('');
+    const sections=[];
+    for (const {group,item} of entries) {
+      const heading=questionHeading(group,item);
+      const prev=sections.at(-1);
+      if (prev?.group!==group || prev.heading!==heading) sections.push({group,heading,links:[]});
+      for (const q of item.children?.length ? item.children : [item]) {
+        sections.at(-1).links.push(directQuestion(group,item,q));
+      }
+    }
+    return sections.map(({heading,links})=>
+      '<section class="question-group" aria-label="'+esc(heading)+'"><h2 class="dir-heading">'+esc(heading)+
+      '</h2><div class="question-list">'+links.join('')+'</div></section>').join('');
   }
 
   function projectEntry(group,item,row=null) {
@@ -799,44 +883,6 @@
     return co.name.replace(/科技有限公司|\.app$/,'');
   }
 
-  // A reference resume can contain the same work as a heading, a project and
-  // a set of stages. Use its published card links, never the version's filename.
-  const resumeDirectories=new WeakMap();
-  function resumeProjects(doc) {
-    if (!doc) return [];
-    if (resumeDirectories.has(doc)) return resumeDirectories.get(doc);
-    const source=document.createElement('template');
-    source.innerHTML=doc.html;
-    const projects=new Map();
-    let projectSection=false;
-    for (const heading of source.content.querySelectorAll('h2,h3,h4')) {
-      if (/项目经历/.test(heading.textContent)) projectSection=true;
-      if (/教育经历/.test(heading.textContent)) projectSection=false;
-      const row=heading.nextElementSibling;
-      if (!row?.matches('.resume-jump-row')) continue;
-      const cards=[...new Set([...row.querySelectorAll('[data-jump-card]')].map(button=>
-        resolveCardTarget(button.dataset.jumpCard).cardId).filter(id=>state.cardMap.has(id)))];
-      if (!cards.length) continue;
-      // Only the heading's own project belongs in the short list. Its
-      // supporting cards (e.g. business migrations) stay in the full index.
-      const id=cards[0];
-      if (!projects.has(id)) projects.set(id,{id,cards,main:false});
-      if (projectSection) projects.get(id).main=true;
-    }
-    // An application can be explicitly named in the work results without
-    // having its own heading. A related link by itself is not proof of that.
-    const text=source.content;
-    text.querySelectorAll('.resume-jump-row').forEach(row=>row.remove());
-    const words=normalizeSearch(text.textContent);
-    for (const [id,phrase] of Object.entries(studyLinks.mentionedProjects || {})) {
-      if (!projects.has(id) && state.cardMap.has(id) && words.includes(normalizeSearch(phrase))) {
-        projects.set(id,{id,cards:[id],main:false});
-      }
-    }
-    const result=[...projects.values()].sort((a,b)=>Number(b.main)-Number(a.main));
-    resumeDirectories.set(doc,result);
-    return result;
-  }
   function projectIssues(session,item) {
     return isMob() ? [] : (session?.pending || []).filter(note=>note.project===item.id);
   }
@@ -866,9 +912,6 @@
     const family=studyLinks.projectFamilies?.find(set=>set.some(([key])=>key===id));
     return family?.filter(([key])=>state.cardMap.has(key)) || [[id,projectLabel(id)]];
   }
-  function familyKey(id) {
-    return projectFamily(id)[0][0];
-  }
   function caseProjectUrl(session,id,tab='') {
     const existing=preparedPage(session,id,tab);
     if (existing) return existing.hash;
@@ -885,68 +928,274 @@
   function caseProjectOpen() {
     return state.view==='study' && book.route==='project' && book.project;
   }
-  function caseLink(id,label,cls,active=false) {
-    return '<a href="'+esc(caseProjectUrl(book.current,id))+'" data-workspace-link data-continue class="'+cls+
-      '" data-case-card="'+esc(id)+'" aria-current="'+(active?'page':'false')+'"><span>'+esc(label)+'</span></a>';
-  }
-  function resumeExtras(session) {
-    const primary=new Set(session.entries.flatMap(e=>(studyLinks.projects[e.item.id] || []).map(p=>p.card)));
-    const covered=id=>primary.has(id) || projectFamily(id).some(([key])=>primary.has(key)) ||
-      (studyLinks.resumeEquivalents?.[id] || []).some(key=>primary.has(key));
-    return resumeProjects(selectedResume()).filter(p=>!covered(p.id));
-  }
   function projectLabel(id) {
     const card=state.cardMap.get(id);
     return studyLinks.projectLabels?.[id] || card?.title.split('｜')[0] || '';
   }
-  function resumeProjectRows(session,plan,selected) {
-    return resumeExtras(session).map(({id})=>caseLink(id,projectLabel(id),'resume-shortcut',selected===id)).join('');
-  }
-
-  function selectedCaseLink(session,plan) {
-    const id=caseProjectOpen()?.id;
-    if (!id) return '';
-    const extras=resumeExtras(session,plan);
-
-    return (extras.find(p=>p.id===id) || extras.find(p=>familyKey(p.id)===familyKey(id)))?.id || '';
-  }
-
   function groupDirectory(co) {
     return co.groups.flatMap(g=>g.cards).filter(item=>state.cardMap.has(item.id));
   }
-  function completeDirectory() {
-    return state.data.sidebar_companies.map(co=>
-      '<section class="all-company" data-directory-company="'+esc(co.id)+'"><h2>'+esc(companyLabel(co))+'</h2>'+
-      groupDirectory(co).map(item=>studyLink(caseProjectUrl(book.current,item.id),item.short,'all-project-link')).join('')+'</section>'
-    ).join('');
-  }
   function studySide(session) {
     if (book.route==='all' || !session) return '';
-    if (book.browse) return completeDirectory();
     const entries=entriesFor(session);
     const plan=projectPlan(session);
-    const selected=selectedCaseLink(session,plan);
     const priority=plan.map(row=>projectEntry(row.entry.group,row.entry.item,row)).join('');
-    const extra=resumeProjectRows(session,plan,selected);
     return '<div class="study-directory scene-directory">'+
-      '<div class="project-heading"><h2>'+(priority?'重点复习':'项目复习')+'</h2><button type="button" data-all-projects>全部项目 <span aria-hidden="true">→</span></button></div>'+
+      '<div class="project-heading"><h2>'+(priority?'重点复习':'项目复习')+'</h2><button type="button" data-all-projects aria-controls="project-flyout" aria-expanded="false">全部资料 <span aria-hidden="true">›</span></button></div>'+
       priority+
-      (extra?'<section class="resume-projects" aria-label="简历备查"><h2 class="dir-heading">简历备查</h2>'+extra+'</section>':'')+
       questionSections(entries.filter(e=>!e.item.review_card))+
       '<a class="dir-action career-jump" data-workspace-link href="'+studyUrl(session)+'/career" aria-current="'+
       (book.route==='career'?'page':'false')+'">早期经历与职业选择</a></div>';
   }
 
-  // Browsing the entire catalog is a sidebar action. It must not rerender
-  // the answer, move its scroll position or discard an unsaved edit.
-  function browseProjects(open) {
-    if (!sessionGroup() || book.browse===open) return;
-    if (open) book.side=sbNav.scrollTop;
-    book.browse=open;
-    renderSidebars();
-    sbNav.scrollTop=open ? 0 : book.side;
-    document.querySelector(open?'#scene-head [data-stop-browse]':'[data-all-projects]')?.focus({preventScroll:true});
+
+  // Both the interview flyout and the library tree follow the same company
+  // order, groups, subgroups and card numbers from sidebar_companies.
+  function cardSegments(group) {
+    const segments=[];
+    for (const item of group.cards) {
+      const subgroup=item.subgroup || '';
+      if (segments.at(-1)?.subgroup!==subgroup) segments.push({subgroup,items:[]});
+      segments.at(-1).items.push(item);
+    }
+    return segments;
   }
+
+  function selectedProjectPage() {
+    const pages=studyLinks.projects[currentProject()?.id] || [];
+    return pages.find(p=>p.id===state.faqReader?.tabId) || pages[0];
+  }
+
+  function projectSheet(company,session,activeId) {
+    const row=card=>{
+      const href=caseProjectUrl(session,card.id);
+      const number=/^\d+$/.test(card.code) ? '<span class="nav-code">'+esc(card.code)+'</span>' : '';
+      return '<li><a class="all-project-link" data-workspace-link data-continue href="'+esc(href)+'"'+
+        (activeId===card.id?' aria-current="page"':'')+'>'+number+
+        '<span>'+esc(card.short)+'</span></a></li>';
+    };
+    return company.groups.map(group=>{
+      const rows=cardSegments(group).map(({subgroup,items})=>{
+        const links=items.filter(card=>state.cardMap.has(card.id)).map(row).join('');
+        return subgroup && links ? '<li class="nav-subgroup"><div class="nav-subhead">'+esc(subgroup)+
+          '</div><ul class="nav-sublist">'+links+'</ul></li>' : links;
+      }).join('');
+      return rows ? '<section><h3>'+esc(group.title)+'</h3><ul class="grp-list">'+rows+'</ul></section>' : '';
+    }).join('');
+  }
+
+  // Opening the directory must not replace the scene sidebar, navigate, or
+  // change the saved reading position. Leave time to cross the sidebar gutter.
+  const projectPanel=document.getElementById('project-flyout');
+  const materialTabs=[...projectPanel.querySelectorAll('[role=tab]')];
+  const companiesBar=projectPanel.querySelector('.flyout-companies');
+  const projectList=projectPanel.querySelector('.flyout-projects');
+  const questionListPanel=projectPanel.querySelector('#materials-questions');
+  function selectMaterialTab(selected) {
+    for (const tab of materialTabs) {
+      const active=tab===selected;
+      tab.setAttribute('aria-selected',String(active));
+      tab.tabIndex=active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden=!active;
+    }
+    const target=projectPanel.querySelector('[role=tabpanel]:not([hidden]) [aria-current=page]');
+    if (target) target.scrollIntoView({block:'nearest'});
+  }
+  for (const tab of materialTabs) tab.onclick=()=>selectMaterialTab(tab);
+
+  function fillMaterialQuestions(session) {
+    questionListPanel.innerHTML=questionDirectory(true);
+    questionListPanel.scrollTop=0;
+    // Use the actual library links, with the interview as their reading context.
+    for (const link of questionListPanel.querySelectorAll('a[data-workspace-link]')) {
+      link.setAttribute('href',studyUrl(session)+'/'+link.hash.slice(1));
+      link.setAttribute('data-continue','');
+      // A whole-method link and its first section can show the same
+      // answer. Only mark the actual destination as current.
+      link.setAttribute('aria-current',link.hash===location.hash ? 'page' : 'false');
+    }
+  }
+
+  let projectTimer=0, projectPinned=false, projectOrigin=null;
+  function closeProjectPanel(restoreFocus=false) {
+    clearTimeout(projectTimer);
+    if (projectPanel.hidden) return;
+    document.removeEventListener('pointermove',trackProjectCrossing,true);
+    projectPinned=false;
+    projectOrigin=null;
+    const trigger=sbNav.querySelector('[data-all-projects]');
+    projectPanel.hidden=true;
+    companiesBar.replaceChildren();
+    projectList.replaceChildren();
+    questionListPanel.replaceChildren();
+    trigger?.setAttribute('aria-expanded','false');
+    trigger?.removeAttribute('data-pinned');
+    if (restoreFocus) trigger?.focus({preventScroll:true});
+  }
+  function openProjectPanel(trigger,keyboard=false,pin=false) {
+    clearTimeout(projectTimer);
+    if (!trigger.isConnected || isMob() || !sessionGroup() || !sModal.hidden || !drawer.hidden) return;
+    if (projectPanel.hidden) {
+      dismissPicker();
+      const companies=state.data.sidebar_companies.filter(c=>groupDirectory(c).length);
+      const activeId=caseProjectOpen()?.id || selectedProjectPage()?.card;
+      const selected=companies.find(c=>groupDirectory(c).some(card=>card.id===activeId)) || companies[0];
+      companiesBar.innerHTML=companies.map(c=>'<button type="button" data-project-company="'+esc(c.id)+'">'+
+        esc(companyLabel(c))+'</button>').join('');
+      const buttons=[...companiesBar.querySelectorAll('button')];
+      const list=projectList;
+      fillMaterialQuestions(book.current);
+      const select=company=>{
+        buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.projectCompany===company.id)));
+        list.innerHTML=projectSheet(company,book.current,activeId);
+        list.scrollTop=0;
+        list.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
+      };
+      buttons.forEach((b,i)=>{b.onclick=()=>select(companies[i]);});
+      const bounds=trigger.getBoundingClientRect();
+      projectPanel.style.setProperty('--project-anchor', Math.max(10,bounds.top-6)+'px');
+      trigger.setAttribute('aria-expanded','true');
+      if (selected) select(selected);
+      else list.innerHTML='<p class="wb-note">尚未收录项目。可以先找常见问题。</p>';
+      if (!questionListPanel.querySelector('a')) questionListPanel.innerHTML='<p class="wb-note">还没有收录通用问题或方法。</p>';
+      projectPanel.hidden=false;
+      selectMaterialTab(materialTabs[caseQuestionOpen()?1:0]);
+      document.addEventListener('pointermove',trackProjectCrossing,true);
+    }
+    if (pin || keyboard) {
+      projectPinned=true;
+      trigger.setAttribute('data-pinned','');
+    }
+    if (keyboard) projectPanel.querySelector('[role=tab][aria-selected=true]')?.focus({preventScroll:true});
+  }
+  function delayProjectClose(wait=280) {
+    clearTimeout(projectTimer);
+    if (projectPanel.hidden || projectPinned) return;
+    projectTimer=setTimeout(()=>{
+      // A delayed leave from the button must never close a menu under the cursor.
+      if (!projectPinned && !projectPanel.matches(':hover') && !sbNav.querySelector('[data-all-projects]:hover')) {
+        closeProjectPanel();
+      }
+    },wait);
+  }
+  function trackProjectCrossing(e) {
+    if (projectPinned || e.pointerType!=='mouse') return;
+    if (projectPanel.contains(e.target)) {
+      projectOrigin=null;
+      clearTimeout(projectTimer);
+      return;
+    }
+    if (e.target.closest('[data-all-projects]')) {
+      projectOrigin={x:e.clientX,y:e.clientY};
+      clearTimeout(projectTimer);
+      return;
+    }
+    if (!projectOrigin) return;
+    // Protect the triangle from the button to the full near edge of the
+    // flyout. Do not cover the sidebar with a transparent click target.
+    const box=projectPanel.getBoundingClientRect();
+    const {x,y}=projectOrigin;
+    const ratio=Math.min(1,(e.clientX-x+12)/Math.max(1,box.left-x));
+    if (ratio>=0 && e.clientX<=box.left && e.clientY>=y+(box.top-y)*ratio-14 &&
+        e.clientY<=y+(box.bottom-y)*ratio+14) {
+      delayProjectClose(1000);
+    } else {
+      projectOrigin=null;
+      delayProjectClose();
+    }
+  }
+  function bindProjectTrigger() {
+    const trigger=sbNav.querySelector('[data-all-projects]');
+    sbNav.onscroll=null;
+    if (!trigger) return;
+    // On a short desktop the fixed row can cover a question heading while
+    // its questions are still visible. Use that name beside All Projects.
+    const bar=trigger.parentElement;
+    const caption=bar.querySelector('h2');
+    const original=caption.textContent;
+    const groups=[...sbNav.querySelectorAll('.question-group')];
+    let pinnedGroup;
+    const updateCaption=()=>{
+      const edge=bar.getBoundingClientRect().bottom;
+      const group=groups.find(section=>{
+        const box=section.getBoundingClientRect();
+        return box.top<edge && box.bottom>edge;
+      });
+      if (pinnedGroup===group) return;
+      pinnedGroup?.classList.remove('heading-in-bar');
+      pinnedGroup=group;
+      group?.classList.add('heading-in-bar');
+      caption.textContent=group?.getAttribute('aria-label') || original;
+    };
+    sbNav.onscroll=updateCaption;
+    requestAnimationFrame(()=>{ if (bar.isConnected) updateCaption(); });
+    trigger.onpointerenter=e=>{
+      if (e.pointerType!=='mouse') return;
+      clearTimeout(projectTimer);
+      if (projectPanel.hidden) projectTimer=setTimeout(()=>{
+        projectOrigin={x:e.clientX,y:e.clientY};
+        openProjectPanel(trigger);
+      },100);
+    };
+    trigger.onpointerleave=()=>delayProjectClose();
+    trigger.onclick=e=>{
+      if (projectPinned) closeProjectPanel(true);
+      else openProjectPanel(trigger,e.detail===0,true);
+    };
+    trigger.onkeydown=e=>{
+      if (e.key==='ArrowDown' || e.key==='ArrowRight' || (e.key==='Tab' && !e.shiftKey && !projectPanel.hidden)) {
+        e.preventDefault();
+        openProjectPanel(trigger,true);
+      }
+    };
+  }
+  projectPanel.onpointerenter=()=>clearTimeout(projectTimer);
+  projectPanel.onpointerleave=()=>delayProjectClose();
+  projectPanel.onkeydown=e=>{
+    const button=e.target.closest('[data-project-company],[role=tab]');
+    const tab=projectPanel.querySelector('[role=tab][aria-selected=true]');
+    const pane=projectPanel.querySelector('[role=tabpanel]:not([hidden])');
+    if (button && (e.key==='ArrowLeft' || e.key==='ArrowRight')) {
+      e.preventDefault();
+      const next=e.key==='ArrowRight' ? button.nextElementSibling || button.parentNode.firstElementChild :
+        button.previousElementSibling || button.parentNode.lastElementChild;
+      next.focus({preventScroll:true});
+      next.click();
+    } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+      e.preventDefault();
+      const selected=pane.querySelector('button[aria-pressed=true]');
+      const links=[...pane.querySelectorAll('a[data-workspace-link]')];
+      const index=links.indexOf(e.target);
+      const down=e.key==='ArrowDown';
+      const target=down ? (e.target===tab && selected || links[index+1]) :
+        (index===0 ? selected : links[index-1]);
+      (target || tab).focus();
+    } else if (e.key==='Tab' && e.shiftKey && e.target===tab) {
+      e.preventDefault();
+      closeProjectPanel(true);
+    }
+  };
+  function closeOutsideProjects(e) {
+    if (!e.target.closest('#project-flyout,[data-all-projects]')) closeProjectPanel();
+  }
+  document.addEventListener('pointerdown',closeOutsideProjects,true);
+  document.addEventListener('focusin',closeOutsideProjects);
+  // Capturing a region can momentarily resize a desktop webview. Hide the
+  // sheet via CSS immediately, but only discard it if that change lasts.
+  let projectResizeTimer=0;
+  window.addEventListener('resize',()=>{
+    clearTimeout(projectResizeTimer);
+    if (projectPanel.hidden) return;
+    const trigger=sbNav.querySelector('[data-all-projects]');
+    if (!trigger) return closeProjectPanel();
+    if (isMob()) {
+      projectResizeTimer=setTimeout(()=>{ if (isMob()) closeProjectPanel(); },350);
+      return;
+    }
+    projectPanel.style.setProperty('--project-anchor',Math.max(10,trigger.getBoundingClientRect().top-6)+'px');
+  });
+  window.addEventListener('blur',()=>{ if (!projectPinned) closeProjectPanel(); });
+
   function sessionMenu(session) {
     const other=book.sessions.filter(s=>s!==session && !book.archived.has(s.id));
     return '<details class="scene-picker"><summary><span><strong>'+
@@ -970,70 +1219,31 @@
     if (!isOrdinaryClick(e) || isMob()) return;
     const target=e.target.closest('button');
     if (!target) return;
-    if (target.hasAttribute('data-all-projects')) browseProjects(true);
-    else if (target.hasAttribute('data-stop-browse')) browseProjects(false);
-    else if (target.dataset.switchTo) selectScene(target.dataset.switchTo);
+    if (target.hasAttribute('data-resumes') && state.data.resumes?.length) {
+      e.stopPropagation();
+      visit('#resume/'+selectedResume().id);
+    }
+    if (target.dataset.switchTo) selectScene(target.dataset.switchTo);
   });
 
-  function renderProjectLibrary() {
-    if(!state.data.cards.length){
+  function renderEmptyLibrary() {
       viewMarkup('<div class="local-start"><h1>从一段经历开始</h1><p>选一句开场白，发给刚才帮你安装的 Agent。已经在聊项目了，直接接着聊就好。</p>'+
       '<h2>先聊项目</h2>'+opener('我想整理一个项目。请从我们刚才聊过的内容开始，先帮我定一下主线，一次问我一个最关键的问题。')+
       '<h2>已有面试邀请</h2>'+opener('这是岗位描述和简历。请先跟我聊业务和岗位，确认后再一起选主讲项目。')+
       '<p>也可以把原件直接发给 Agent，或放进<button class="notes-btn" data-materials>本机材料箱</button>。讨论先留在对话，正式收录由你确认。</p><button class="notes-btn" data-guide>使用说明</button>　<button class="notes-btn" data-sample>打开独立示例 →</button></div>','library')
-      return
-    }
-    const sections=state.data.sidebar_companies.map(co=>{
-      const cards=groupDirectory(co);
-      const rows=cards.map(item=>studyLink('#'+item.id,item.short,'catalog-link')).join('');
-      return '<section class="catalog-company" data-catalog-company="'+esc(co.id)+'"><h2>'+
-        esc(companyLabel(co))+' <small>'+cards.length+'</small></h2><div>'+rows+'</div></section>';
-    });
-    viewMarkup('<header class="study-header"><div><div class="eyebrow">个人资料库</div><h1>工作总表</h1></div></header>'+
-      sections.join(''),'library');
   }
-
-  function projectDirectoryIndex() {
-    return '<div class="catalog-index">'+state.data.sidebar_companies.map(co=>
-      '<button class="dir-action" type="button" data-catalog-scroll="'+esc(co.id)+'">'+esc(companyLabel(co))+
-      '<small>'+groupDirectory(co).length+' 个项目</small></button>').join('')+'</div>';
-  }
-  function scrollDirectory(co) {
-    const target=sbNav.querySelector('[data-directory-company="'+CSS.escape(co)+'"]');
-    if (!target) return;
-    sbNav.scrollTop+=target.getBoundingClientRect().top-sbNav.getBoundingClientRect().top;
-  }
-  sbNav.addEventListener('scroll',()=>{
-    if (!book.browse) return;
-    const top=sbNav.getBoundingClientRect().top+12;
-    const active=[...sbNav.querySelectorAll('[data-directory-company]')].filter(el=>el.getBoundingClientRect().top<=top).at(-1);
-    if (active) {
-      for (const button of document.querySelectorAll('#study-nav [data-company]')) {
-        button.setAttribute('aria-pressed',String(button.dataset.company===active.dataset.directoryCompany));
-      }
-    }
-  },{passive:true});
-  sbNav.addEventListener('click',e=>{
-    const id=e.target.closest('[data-catalog-scroll]')?.dataset.catalogScroll;
-    const section=id && appEl.querySelector('[data-catalog-company="'+CSS.escape(id)+'"]');
-    if (section) {
-      appEl.querySelectorAll('[data-catalog-company]').forEach(el=>el.classList.toggle('selected-company',el===section));
-      sbNav.querySelectorAll('[data-catalog-scroll]').forEach(btn=>btn.setAttribute('aria-current',btn.dataset.catalogScroll===id?'location':'false'));
-      section.scrollIntoView({block:'start'});
-    }
-  });
-
-  function questionDirectory() {
+  function questionDirectory(inScene=false) {
     const groups=state.data.faq.groups.filter(g=>g.items.length && !book.byGroup.has(g.id));
-    const questions=groups.filter(g=>!isTopicFaqGroup(g)).flatMap(g=>g.items.map(q=>directQuestion(g,q,q))).join('');
+    const questions=questionSections(groups.filter(g=>!isTopicFaqGroup(g))
+      .flatMap(group=>group.items.map(item=>({group,item}))));
     const topics=groups.filter(isTopicFaqGroup).flatMap(g=>g.items.map(item=>{
       const links=(item.children || []).map(q=>directQuestion(g,item,q,true)).join('');
       return '<section class="method-group">'+studyLink(entryUrl(g,item),g.short || g.title,'method-title',item.title)+
         (links?'<div class="method-links">'+links+'</div>':'')+'</section>';
     })).join('');
-    return '<div class="study-directory knowledge-directory">'+studyLink('#questions','问答与方法目录','dir-action'+
-      (state.view==='library'?' is-active':''))+
-      (questions?'<h2 class="dir-heading">常见问题</h2>'+questions:'')+
+    const home=inScene || state.view==='library' ? '' :
+      studyLink('#questions','问答与方法目录','dir-action');
+    return '<div class="study-directory knowledge-directory">'+home+questions+
       (topics?'<h2 class="dir-heading">通用方法</h2>'+topics:'')+'</div>';
   }
 
@@ -1068,7 +1278,7 @@
   }
 
   function addReadingSteps() {
-    if (!sessionGroup() || state.editMode || state.view!=='faq') return;
+    if (!sessionGroup() || caseQuestionOpen() || state.editMode || state.view!=='faq') return;
     const active=currentProject();
     if (active?.review_home) return;
     const session=book.current;
@@ -1122,8 +1332,7 @@
       '[data-faq-group],[data-faq-question],[data-study-resume],[data-review-tab],[data-review-subtab],[data-jump-card],'+
       '[data-open-card-faq],[data-action="toggle-edit"],#btn-toggle-edit,[data-start-edit],[data-de-cancel],'+
       '[data-tab],[data-topic-group],[data-answer-key],[data-faq-toggle],.current-scene,.pager-btn');
-    if (book.browse && target?.matches('[data-company],[data-stop-browse]')) return;
-    if (!target || target.closest('#drawer,#s-modal')) return;
+    if (!target || target.closest('#drawer,#s-modal') || target.matches('[data-area][aria-selected=true]')) return;
     if (!leaveEditor()) {e.preventDefault();e.stopImmediatePropagation();}
   },true);
   window.addEventListener('beforeunload',e=>{
@@ -1145,26 +1354,26 @@
     const library=document.getElementById('open-catalog');
     const tabBar=document.querySelector('.sb-mode');
     tabBar.hidden=!catalog;
+    const shortcuts=document.querySelector('.local-tools');
+    shortcuts.querySelector('[data-go="prep"]').hidden=reviewing || current==='prep';
+    shortcuts.querySelector('[data-resumes]').hidden=current==='resume' || reviewing && book.route==='overview' && !!selectedResume();
     library.hidden=catalog;
-    if (reviewing && book.browse) {
-      head.innerHTML='<button type="button" class="current-scene" data-stop-browse>← 返回'+esc(session.name)+'面试</button>';
-    } else if (reviewing) {
+    if (reviewing) {
       head.innerHTML=sessionMenu(session);
     } else if (current==='prep') {
-      head.innerHTML=session && desk.lastVisit.has(desk.group) ?
-        '<button type="button" class="current-scene">← 返回'+esc(session.name)+'面试</button>' :
-        '<strong class="space-title">面试备战</strong>';
+      head.innerHTML='<strong class="space-title">面试备战</strong>';
     } else {
       const label=session && desk.lastVisit.has(desk.group) ? '← 返回'+session.name+'面试' : '← 面试备战';
       head.innerHTML='<button type="button" class="current-scene">'+esc(label)+'</button>';
     }
-    const back=head.querySelector('.current-scene:not([data-stop-browse])');
+    const back=head.querySelector('.current-scene');
     if (back) back.onclick=resumeStudy;
-    const shelfVisible=book.browse || current==='cards' && state.view!=='catalog';
+    const shelfVisible=current==='cards' && state.flatCardIds.length>0;
     nav.hidden=!shelfVisible;
     if (shelfVisible) {
       const shelf=document.createElement('div');
       shelf.className='company-switch';
+      shelf.setAttribute('role','group');
       shelf.setAttribute('aria-label','快速切换公司');
       const shown=state.faqFilterCardId || state.activeCardId;
       for (const company of state.data.sidebar_companies) {
@@ -1174,10 +1383,9 @@
         button.type='button';
         button.dataset.company=company.id;
         button.textContent=companyLabel(company);
-        const selected=book.browse?company===state.data.sidebar_companies[0]:cards.some(c=>c.id===shown);
+        const selected=cards.some(c=>c.id===shown);
         button.setAttribute('aria-pressed',String(selected));
         button.onclick=()=>{
-          if (book.browse) return scrollDirectory(company.id);
           if (!canSwitchReading()) return;
           if (selected && state.view==='card') {
             ensureCardVisibleInSidebar(state.activeCardId);
@@ -1207,7 +1415,7 @@
     if (!page || item?.review_card || item?.review_home || !nav?.querySelector('[data-faq-toggle]')) return;
     // These answers are already listed in the directory. Keep the existing
     // answer controller for links, editing, outlines and legacy URLs.
-    nav.classList.add('side-indexed');
+    if (!caseQuestionOpen()) nav.classList.add('side-indexed');
     const title=header.querySelector('h1.faq-context');
     const trail=header.querySelector('.scene-trail');
     // The project-level introduction and its links are still available
@@ -1217,8 +1425,6 @@
     if (overview) overview.hidden=!state.faqReader?.outline;
     for (const el of context) el.hidden=!state.faqReader?.outline;
     if (title && trail && session) {
-      const group=page.group;
-      if (isPrepFaqGroup(group)) trail.lastChild.textContent=entryName(group,item);
       title.classList.add('context-only');
       title.replaceChildren(...trail.childNodes);
       trail.remove();
@@ -1228,11 +1434,13 @@
 
   function decorateDesktop() {
     if (isMob()) return;
+    scopeReadingLinks(appEl);
     placePeriodChecks();
     if (!appEl.querySelector('.reading-steps')) addReadingSteps();
     const heading=appEl.querySelector('h1');
-    document.title=(heading?.innerText.trim().split('\n')[0] || '面试工作台')+
-      (sessionGroup()?' · '+sessionTitle(book.current):' · 面试工作台');
+    const pageName=heading?.innerText.trim().split('\n')[0];
+    const sceneName=sessionGroup() ? sessionTitle(book.current) : '面试工作台';
+    document.title=pageName && pageName!==book.current?.name && pageName!==sceneName ? pageName+' · '+sceneName : sceneName;
     const header=appEl.querySelector(':scope > header');
     if (!header) return;
     const session=sessionGroup() && book.current;
@@ -1240,17 +1448,15 @@
     if (title && session) {
       const trail=document.createElement('div');
       trail.className='scene-trail';
-      trail.innerHTML=studyLink(studyUrl(session),sessionTitle(session))+'<span> / </span>'+
-        (studyLinks.applications?.[currentProject()?.id] || (currentProject()?.review_home?'备战笔记':isPrepFaqGroup(session)?'复习专题':currentProject()?.review_card?'项目复习':'本场问答'));
+      const item=currentProject();
+      const group=state.data.faq.groups.find(g=>g.id===state.activeFaqGroup);
+      const heading=caseQuestionOpen() ? (isTopicFaqGroup(group)?'通用方法':'常见问题')+' · '+(group.short || group.title) :
+        item?.review_home?'备战笔记':item?.review_card?'项目复习':
+        group && item ? questionHeading(group,item) : '本场问答';
+      trail.innerHTML=studyLink(studyUrl(session),sessionTitle(session))+'<span> / </span>'+esc(heading);
       header.prepend(trail);
       header.querySelector('.interview-home-link')?.remove();
     }
-    const back=book.detour;
-    if (back && session?.id===back.session && (caseProjectOpen() || currentProject()?.review_card) &&
-        back.hash!==location.hash && validStudyHash(session,back.hash)) {
-      header.querySelector('.top-actions')?.insertAdjacentHTML('afterbegin',
-        '<a class="text-action back-to-reading" data-workspace-link data-continue href="'+esc(back.hash)+'">← 回到'+esc(back.label)+'</a>');
-    } else book.detour=null;
     const tools=header.querySelector('.top-actions');
     if (!tools) return;
     streamlineReading(header,tools,session);
@@ -1308,6 +1514,9 @@
     if (hash.endsWith('/career')) return '早期经历与职业选择';
     const project=parseCaseProject(session,hash.split('?')[0]);
     if (project) return projectLabel(project.id);
+    const shared=caseQuestionAt(session,hash.split('?')[0]);
+    if (shared) return shared.question===shared.item ?
+      (shared.item.children?.length ? shared.group.short : questionName(shared.item)) : faqNavLabel(shared.question);
     const current=session.entries.find(e=>hash.startsWith(entryUrl(e.group,e.item)));
     if (!current) return '';
     const ask=new URLSearchParams(hash.split('?')[1]).get('ask');
@@ -1325,16 +1534,16 @@
     const rows=section=>book.sessions.filter(s=>book.archived.has(s.id)===section).map(s=>{
       const label=sessionTitle(s);
       const count=projectPlan(s).length;
-      const saved=desk.lastVisit.get(s.groups[0].id);
+      const resume=lastStudyPage(s)!==studyUrl(s);
+      const place=resume && whereStopped(s);
       return `<article class="case-row">
         <button type="button" data-open-session="${esc(s.id)}"><strong>${esc(label)}</strong>
         <span>${s.round?esc(s.role)+' · ':''}${count?count+' 个重点项目':'按问题复习'}</span>
-        ${whereStopped(s)?'<span class="reading-place">上次读到　'+esc(whereStopped(s))+'</span>':''}</button>
-        ${saved && saved!==studyUrl(s)?'<button type="button" class="text-action" data-open-session="'+esc(s.id)+'">继续阅读</button>':''}
-        ${studyLink(studyUrl(s),'面试背景','text-action')}
+        <span class="reading-place">${resume?'继续阅读'+(place?' · '+esc(place):''):'面试背景'}</span></button>
+        ${resume?studyLink(studyUrl(s),'面试背景','text-action'):''}
         <button type="button" class="text-action quiet" data-shelve="${esc(s.id)}" aria-label="${esc((section?'恢复 ':'归入历史 ')+label)}">${section?'恢复':'归入历史'}</button></article>`;
     }).join('');
-    viewMarkup(`<header class="study-header"><div><div class="eyebrow">面试备战</div><h1>全部场次</h1></div></header>
+    viewMarkup(`<header class="study-header"><h1>全部场次</h1></header>
       <section class="reading-list"><h2>我的场次</h2>${rows(false) || '<p>所有场次都在历史里，可随时恢复。</p>'}</section>
       <section class="reading-list"><h2>历史备战</h2>${rows(true) || '<p>还没有归入历史的场次。</p>'}</section>
       <p class="local-choice" role="status">归档只调整本浏览器的场次列表，原文、链接和搜索结果都会保留。</p>`,'sessions');
@@ -1428,14 +1637,12 @@
       reviewPages({review_card:key},state.data.cards).map(p=>({...p,id:key,short})));
     const tab=tabs.find(p=>p.id===(family.length===1?part:id)) || tabs[0];
     if (!tab) return renderCareer(session);
-    const extra=selectedCaseLink(session,projectPlan(session));
-    const label=extra?'简历备查':'全部项目';
     const title=projectLabel(family.length>1?family[0][0]:id);
     appEl.style.removeProperty('--review-jump-height');
     viewMarkup('','faq');
     const review=projectReader(item,tabs,tab,session);
     appEl.innerHTML='<header data-interview-title="'+esc(title)+'"><div class="scene-trail">'+
-      studyLink(studyUrl(session),sessionTitle(session))+'<span> / </span>'+label+'</div>'+
+      studyLink(studyUrl(session),sessionTitle(session))+'<span> / </span>项目复习</div>'+
       '<div class="top-meta"><h1 class="case-project-name">'+esc(title)+'</h1><div class="top-actions"></div></div></header>'+
       review.bar+review.body;
     projectControls(review);
@@ -1470,8 +1677,7 @@
     const rows=[];
     for (const {group,item} of entriesFor(session)) {
       if (topic && topic!==item) continue;
-      const label=item.review_card || isPrepFaqGroup(group) ? entryName(group,item) :
-        studyLinks.applications?.[item.id] || '高频问题';
+      const label=item.review_card ? entryName(group,item) : questionHeading(group,item);
       const linked=sectionQuestions(item,reviewPages(item,state.data.cards));
       for (const entry of linked) {
         const note=projectIssues(session,item).find(n=>n.question===entry.question.id);
@@ -1491,21 +1697,11 @@
     const links=rows.map(row=>{
       const title=row.label===last?'':'<h3>'+esc(row.label)+'</h3>';
       last=row.label;
-      return title+'<a class="res-item quick-question" href="'+esc(row.href)+'">'+esc(row.title)+
+      return title+'<a class="res-item quick-question" data-workspace-link data-reading-link href="'+esc(row.href)+'">'+esc(row.title)+
         (row.note ? discussionNote(row.note) : '')+'</a>';
     });
     sBody.innerHTML='<div class="lookup-controls"><strong>'+esc(session.name)+' · 本场问题</strong>'+
       '<span>'+rows.length+' 题</span></div><nav class="search-index" aria-label="本场问题">'+links.join('')+'</nav>';
-    sBody.querySelectorAll('.quick-question').forEach((link,index)=>{
-      link.onclick=e=>{
-        if (!isOrdinaryClick(e)) return;
-        const node=citationTarget(link);
-        if (!node) return;
-        e.preventDefault();
-        e.stopPropagation();
-        openLookupResult({kind:'faq',node,highlights:[]},index);
-      };
-    });
   }
 
   function sessionSources(session) {
@@ -1546,7 +1742,12 @@
     const sameProject=hit=>named.has(hit.node?.cid);
     const matchesQuestion=hit=>hit.full && terms.length>1 &&
       terms.every(t=>!t.numeric && termAt(hit.heading,t.word)>=0);
-    const direct=exact ? hit=>hit.titleHit : named.size ? sameProject : matchesQuestion;
+    // An exact title or directory short name wins over a label used for
+    // supporting evidence. Keep the supporting paragraph in the same search.
+    const directName=hit=>hit.kind==='faq' && !hit.node?.hint &&
+      (hit.alias===label || searchTitle(hit.title)===label);
+    const direct=label && hits.some(directName) ? directName :
+      exact ? hit=>hit.titleHit : named.size ? sameProject : matchesQuestion;
     // Keep a literal project or question ahead of incidental mentions in the
     // current interview. Partial matches are never promoted into this group.
     const literal=hits.some(direct);
@@ -1581,7 +1782,7 @@
       if (!node) return true;
       const originals=node.item?.review_source_only?originalAnswerSources(node.item):[];
       const ref=originals.length===1?originals[0]:node.answerSource || node;
-      const key=ref.id;
+      const key=row.route || ref.id;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -1591,7 +1792,7 @@
   function readingIndexCard(group,item,related) {
     const single=item.single_article && item.children?.[0];
     const title=single ? single.title : related && !item.review_card && book.byGroup.has(group.id) ?
-      (isPrepFaqGroup(group)?entryName(group,item):studyLinks.applications?.[item.id] || '本场问答') :
+      questionHeading(group,item) :
       related ? entryName(group,item) : item.title;
     const label=book.byGroup.has(group.id)?sourceLabel(group.id):isTopicFaqGroup(group)?
       (item.children?.length?item.children.length+' 节':'') : group.short || group.title;
@@ -1622,14 +1823,9 @@
       const items=buckets.get(name);
       return items ? '<section class="reading-list"><h2>'+name+' <small>'+items.length+'</small></h2>'+items.join('')+'</section>' : '';
     }).join('');
-    const back=related?'<button type="button" class="text-action" data-back-origin>← 返回原卡</button>':'';
     viewMarkup('<header class="study-header"><div><div class="eyebrow">'+(related?esc(compactCardName(related)):'个人资料库')+
-      '</div><h1>'+(related?'关联资料 <small>'+total+' 项</small>':'常见问题与通用方法')+'</h1></div>'+back+'</header>'+
+      '</div><h1>'+(related?'关联资料 <small>'+total+' 项</small>':'常见问题与通用方法')+'</h1></div></header>'+
       (rows || (related?'<p>暂未关联资料。</p>':'<p>还没有收录跨项目的问答或方法。</p>'+opener('我想把刚才聊到的判断整理成以后也能用的答法。先看看现有原文能不能直接回答，再决定是否需要新建。'))),'library');
-    if (related) appEl.querySelector('[data-back-origin]').onclick=()=>{
-      const address=desk.lastVisit.get('cards');
-      visit(address && address.split(/[/?]/)[0]==='#'+related.card_id ? address:'#'+related.card_id);
-    };
   }
 
   function renderResumeDirectory(doc) {
@@ -1696,31 +1892,28 @@
       }
       selectResume({id:e.target.value});
     };
-    const projects = new Map();
-    for (const {group,item} of book.byGroup.get(desk.group)?.entries || []) {
-      for (const tab of reviewPages(item,state.data.cards)) {
-        if (!projects.has(tab.sourcePage)) projects.set(tab.sourcePage,{group,item,tab});
-      }
-    }
+    const scene=book.current && desk.lastVisit.has(desk.group) ? book.current : null;
     appEl.querySelectorAll('.resume-jump-row').forEach(row=>{
-      const buttons=[...row.querySelectorAll('[data-jump-card]')];
-      let primary;
-      for (const button of buttons) {
+      const label=row.querySelector('.resume-jump-lbl');
+      if (label) label.textContent=scene ? '本场查看' : '查看项目';
+      const seen=new Set();
+      for (const button of row.querySelectorAll('[data-jump-card]')) {
         const {cardId,tabId}=resolveCardTarget(button.dataset.jumpCard,button.dataset.jumpTab || '');
-        const tab = tabId || state.cardMap.get(cardId)?.tabs?.[0].id || 'root';
-        const related=projects.get('card/'+cardId+'/'+tab);
-        if (related && !primary) primary=related;
-        button.onclick=()=>book.current && desk.lastVisit.has(desk.group)
-          ? visit(caseProjectUrl(book.current,cardId,tab==='root'?'':tab))
-          : selectCard(cardId,{tabId:tab,fromResume:true});
-      }
-      if (primary) {
-        const toProject = document.createElement('button');
-        toProject.className='resume-project';
-        toProject.type='button';
-        toProject.textContent='本场 · '+entryName(primary.group,primary.item);
-        toProject.onclick=()=>openInterviewItem(primary.group.id,primary.item.id,primary.tab.id);
-        row.prepend(toProject);
+        const tab=tabId || state.cardMap.get(cardId)?.tabs?.[0]?.id || '';
+        const href=scene ? caseProjectUrl(scene,cardId,tab) : '#'+cardId+(tab?'/tab/'+tab:'');
+        if (seen.has(href)) {
+          button.remove();
+          continue;
+        }
+        seen.add(href);
+        const link=document.createElement('a');
+        link.className=button.className;
+        link.setAttribute('href',href);
+        link.setAttribute('data-workspace-link','');
+        link.setAttribute('data-continue','');
+        link.textContent=button.textContent.trim().replace(/\s*↗$/, '');
+        if (scene && preparedPage(scene,cardId,tab)) link.classList.add('resume-project');
+        button.replaceWith(link);
       }
     });
     addResumeNotes(appEl.querySelector('.resume-view'));
@@ -1841,7 +2034,6 @@
   function syncHash(push = true) {
     let target = '#' + state.activeCardId;
     if (caseProjectOpen()) target=caseProjectUrl(book.current,book.project.id,book.project.tab);
-    else if (state.view === 'catalog') target='#library';
     else if (state.view === 'library') target='#questions';
     else if (state.view === 'resume') {
       target = '#resume'+(!isMob() && desk.resumeId ? '/'+desk.resumeId : '');
@@ -1867,11 +2059,12 @@
         target += '/tab/' + state.activeTabByCard[card.card_id];
       }
     }
+    if (caseQuestionOpen()) target=studyUrl(book.current)+'/'+target.slice(1);
     if (window.location.hash !== target) {
       if (push) history.pushState(null, '', target);
       else history.replaceState(null, '', target);
     }
-    desk.displayed=target;
+    markReadingEntry(target);
   }
 
   function ensureCardVisibleInSidebar(cardId) {
@@ -2080,7 +2273,7 @@
     } else if (state.view === 'faq') {
       state.faqScrollTop = mainWrap.scrollTop;
     }
-    if (opts.fromFaqJump && state.view === 'faq') {
+    if (isMob() && opts.fromFaqJump && state.view === 'faq') {
       state.cameFromFaq = {
         groupId: state.activeFaqGroup,
         filterCardId: state.faqFilterCardId,
@@ -2091,7 +2284,7 @@
       state.cameFromFaq = null;
     }
     const prevCardObj = state.cardMap.get(state.activeCardId);
-    if (opts.fromCardJump && state.view === 'card' && prevCardObj && prevCardObj.card_id !== targetId) {
+    if (isMob() && opts.fromCardJump && state.view === 'card' && prevCardObj && prevCardObj.card_id !== targetId) {
       const numMatch = String(prevCardObj.kicker || '').match(/(\d{2})$/);
       state.returnCardCtx = {
         cardId: prevCardObj.card_id,
@@ -2107,7 +2300,7 @@
     closeAllOverlays();
     state.view = 'card';
     state.activeCardId = targetId;
-    state.cameFromResume = Boolean(opts.fromResume);
+    state.cameFromResume = isMob() && Boolean(opts.fromResume);
     if (targetTab) state.activeTabByCard[targetId] = targetTab;
     ensureCardVisibleInSidebar(targetId);
     syncHash(opts.push !== false);
@@ -2168,7 +2361,7 @@
       state.resumeScrollTop = mainWrap.scrollTop;
     }
     const prevCardObj = state.cardMap.get(state.activeCardId);
-    if (opts.fromCard && state.view === 'card' && prevCardObj) {
+    if (isMob() && opts.fromCard && state.view === 'card' && prevCardObj) {
       const numMatch = String(prevCardObj.kicker || '').match(/(\d{2})$/);
       state.returnCardToFaqCtx = {
         cardId: prevCardObj.card_id,
@@ -2329,16 +2522,7 @@
             </button>
           </li>`;
         };
-        const segments = [];
-        for (const item of grp.cards) {
-          const sg = item.subgroup || '';
-          const last = segments[segments.length - 1];
-          if (sg && last && last.subgroup === sg) {
-            last.items.push(item);
-          } else {
-            segments.push({ subgroup: sg, items: [item] });
-          }
-        }
+        const segments=cardSegments(grp);
         const itemsHTML = segments.map(seg => {
           if (!seg.subgroup) {
             return seg.items.map(it => renderCardLi(it, false)).join('');
@@ -2492,22 +2676,17 @@
   }
 
   function renderSidebars() {
+    closeProjectPanel();
     const prevSbScroll = sbNav.scrollTop;
     const prevMobScroll = mobNav.scrollTop;
     const isFaq = state.view === 'faq';
     const wasFaq = Boolean(sbNav.querySelector('.faq-nav-wrap'));
     const navCoreHtml = isFaq ? buildFaqNavHTML() : buildNavHTML();
     const before=sbNav.dataset.navKey;
-    const key=book.browse?'browse':state.view==='catalog'?'catalog':area()+(area()==='prep'?'/'+book.current?.id+'/'+(book.route==='all'?'list':'scene'):'');
+    const key=area()+(area()==='prep'?'/'+book.current?.id+'/'+(book.route==='all'?'list':'scene'):'');
     sbNav.dataset.navKey=key;
-    sbNav.innerHTML=state.view==='catalog'?projectDirectoryIndex():area()==='prep'?studySide(book.current):area()==='faq'?questionDirectory():buildNavHTML();
-    if (book.browse) {
-      const tail=document.createElement('div');
-      tail.className='co-scroll-tail';
-      sbNav.append(tail);
-      const last=tail.previousElementSibling;
-      if (last) tail.append(last);
-    }
+    sbNav.innerHTML=area()==='prep'?studySide(book.current):area()==='faq'?questionDirectory():buildNavHTML();
+    bindProjectTrigger();
     if (state.view === 'card' && !isMob()) {
       // The last few companies together may be shorter than the viewport.
       // Reserve only the missing space below them, never between companies.
@@ -2519,7 +2698,7 @@
         while (tail.nextElementSibling) tail.append(tail.nextElementSibling);
       }
     }
-    sbNav.setAttribute('aria-label',book.browse?'全部项目':({prep:'面试备战目录',faq:'常见问题与通用方法',resume:'简历目录',cards:'公司与业务导航'})[area()]);
+    sbNav.setAttribute('aria-label',({prep:'面试备战目录',faq:'常见问题与通用方法',resume:'简历目录',cards:'公司与业务导航'})[area()]);
     mobNav.innerHTML = buildMobDirModesHTML() + navCoreHtml;
     sbNav.scrollTop = key!==before ? 0 : prevSbScroll;
     mobNav.scrollTop = isFaq && !wasFaq ? 0 : prevMobScroll;
@@ -3739,7 +3918,11 @@
     const { refGo, answerKey, jumpCard, jumpTab } = link.dataset;
     if (refGo) return refIndex.nodes.get(refGo);
     if (answerKey) return refIndex.byEdit.get(answerKey);
-    const hash = currentReviewAddress(link.getAttribute('href'));
+    const rawHref=link.tagName==='A' && link.origin===location.origin && link.pathname===location.pathname
+      ? link.hash : link.getAttribute('href');
+    const scope=sessionGroup() && studyUrl(book.current)+'/';
+    const hash=currentReviewAddress(scope && rawHref?.startsWith(scope+'faq/') ?
+      '#'+rawHref.slice(scope.length) : rawHref);
     if (!jumpCard && !hash?.startsWith('#')) return null;
     const [base, search] = (hash || '').slice(1).split('?');
     const params = new URLSearchParams(search);
@@ -3756,7 +3939,7 @@
         const hit = sectionQuestions(chapter, reviewPages(chapter, state.data.cards))
           .find(e => e.question.id === ask && (!tab || tab === e.tab.id));
         if (!hit) return null;
-        if (hit.answerSource) return hit.answerSource;
+        if (hit.answerSource) return {...hit.answerSource,href:questionUrl({id:group},chapter,hit)};
         const original = refIndex.byItem.get(hit.question);
         if (original) return {...original, href:questionUrl({id:group}, chapter, hit)};
         return {id:hash, href:questionUrl({id:group},chapter,hit), item:hit.question, title:hit.question.title,
@@ -3898,12 +4081,21 @@
     hintPop.classList.add('citation-peek');
     hpTitle.textContent = node.title;
     hpBody.replaceChildren(citationArticle(node));
+    scopeReadingLinks(hpBody);
     hpBody.scrollTop = 0;
-    const pin = document.createElement('button');
-    pin.type = 'button';
-    pin.className = 'citation-pin';
-    pin.textContent = '展开阅读';
-    pin.onclick = () => showCitationReader(link,node);
+    const full=isFullReading(node);
+    const pin=document.createElement(full?'a':'button');
+    pin.className='citation-pin';
+    if (full) {
+      pin.href=readingHref(node);
+      pin.textContent='查看原文';
+      pin.setAttribute('data-workspace-link','');
+      pin.setAttribute('data-reading-link','');
+    } else {
+      pin.type='button';
+      pin.textContent='展开阅读';
+      pin.onclick=()=>showCitationReader(link,node);
+    }
     hpPinTag.before(pin);
     const rect = link.getBoundingClientRect();
     const available = Math.max(rect.top,window.innerHeight-rect.bottom);
@@ -3964,10 +4156,10 @@
       dMeta.append(back);
     }
     const original = document.createElement('a');
-    original.href = node.href || referenceHref(node);
-    original.target = '_blank';
-    original.rel = 'noopener';
-    original.textContent = '在新标签打开原文 ↗';
+    original.href=readingHref(node);
+    original.setAttribute('data-workspace-link','');
+    original.setAttribute('data-reading-link','');
+    original.textContent='查看原文';
     dMeta.append(original);
 
     if (!isMob() && node.cid && node.page===node.id) {
@@ -4006,6 +4198,7 @@
       dMeta.append(box);
     }
     dBody.replaceChildren(article);
+    scopeReadingLinks(dBody);
     dBody.scrollTop = top;
     dBody.tabIndex = 0;
     dBody.focus({preventScroll:true});
@@ -4043,7 +4236,8 @@
     if (!node) return;
     e.preventDefault();
     e.stopPropagation();
-    showCitationReader(link,node);
+    if (isFullReading(node)) openReading(readingHref(node));
+    else showCitationReader(link,node);
   },true);
 
   function refBlock(edge) {
@@ -4118,6 +4312,61 @@
     return '#'+route+(key?'?ref='+encodeURIComponent(key):'');
   }
 
+  // Full answers, project questions and sources have one address regardless
+  // of whether the user arrived by directory, quick lookup or a reference.
+  function readingAddress(href) {
+    if (isMob() || !href?.startsWith('#')) return href;
+    const [path,query]=currentReviewAddress(href).split('?');
+    const session=sessionGroup() && book.current;
+    let target=path;
+    if (path.startsWith('#faq/group/')) {
+      const [, , gid, , itemId, kind, childId]=path.split('/');
+      const group=state.data.faq.groups.find(g=>g.id===gid);
+      const item=group?.items.find(t=>t.id===itemId);
+      if (kind==='question' && item?.review_card) {
+        const question=item.children?.find(q=>q.id===childId);
+        if (question) target=questionAddress(group,item,question);
+      }
+      if (session && group && item && !book.byGroup.has(gid)) {
+        target=studyUrl(session)+'/'+target.slice(1);
+      }
+    } else if (session) {
+      const [id,tab]=path.slice(1).split('/tab/');
+      if (state.cardMap.has(id)) target=caseProjectUrl(session,id,tab || '');
+    }
+    return target+(query?(target.includes('?')?'&':'?')+query:'');
+  }
+  function scopeReadingLinks(root) {
+    if (isMob()) return;
+    for (const link of root.querySelectorAll('a.wb-inline[href]')) {
+      const href=link.hash;
+      if (!href || link.origin!==location.origin || link.pathname!==location.pathname ||
+          href.startsWith('#prep/')) continue;
+      // Preserve the preview binding even when the native link now points
+      // at a reused project chapter instead of the standalone source card.
+      const node=refIndex.nodes.get(link.dataset.refGo) || citationTarget(link);
+      if (!node) continue;
+      if (!link.dataset.refGo && !node.href && refIndex.nodes.has(node.id)) link.dataset.refGo=node.id;
+      link.setAttribute('href',readingHref(node));
+    }
+  }
+  function readingHref(node) {
+    return readingAddress(node.href || referenceHref(node));
+  }
+  function isFullReading(node) {
+    return !node.hint && (!node.cid || node.id===node.page);
+  }
+  function openReading(href) {
+    if (!href || !leaveEditor()) return;
+    state.editMode=false;
+    closeAllOverlays();
+    if (location.hash===href) {
+      revealLinkedReference();
+      return;
+    }
+    visit(href,false);
+  }
+
   function revealLinkedReference() {
     if (state.view === 'faq' && state.faqReader?.locate && !state.editMode) {
       focusProjectQuestion(state.faqReader.locate);
@@ -4135,11 +4384,14 @@
       appEl.querySelector('[data-review-outline].review-find')?.click();
       return;
     }
-    if (params.has('ask')) { focusProjectQuestion(params.get('ask')); return; }
+    const ask=params.get('ask');
+    if (ask) focusProjectQuestion(ask);
     const key=params.get('uses') || params.get('ref');
     const page=refPage();
-    const node=key && page && refIndex.nodes.get(page.id+'/'+key);
-    if(node && node.page===page.id) revealReference(node,'',params.has('uses'));
+    const source=ask && page?.topic?.children?.find(q=>q.id===ask);
+    const id=refIndex.byItem.get(source)?.id || page?.sourcePage || page?.id;
+    const node=key && id && refIndex.nodes.get(id+'/'+key);
+    if (node) revealReference(node,'',params.has('uses'));
   }
 
   // Project reviews reuse the original objects without their editing controls.
@@ -4176,6 +4428,13 @@
         e.preventDefault();
         e.stopPropagation();
         closeHintOverlay(false);
+        const source=local && refIndex.nodes.get(link.dataset.refGo);
+        const href=source && !isMob() && readingHref(source);
+        if (href && href!==location.hash) {
+          rememberReading();
+          history.pushState(null,'',href);
+          markReadingEntry();
+        }
         const pending = target.closest('.sec-pending-body');
         const container = target.closest('.sec-block');
         if (pending?.hidden) container.querySelector('[data-toggle-pending-sec]')?.click();
@@ -4184,6 +4443,12 @@
           syncSectionToggleLabel(container);
         }
         appEl.querySelector('.review-return')?.remove();
+        if (href) {
+          const focus=target.querySelector('.leaf-btn,summary,button') || target;
+          if (focus===target) target.tabIndex=-1;
+          pointToReadingTarget(target,focus);
+          return;
+        }
         const back = document.createElement('button');
         back.type = 'button';
         back.className = 'review-return';
@@ -4204,6 +4469,16 @@
   function goToReference(id, origin='') {
     const n=refIndex.nodes.get(id);
     if(!n) return;
+    if (!isMob()) {
+      if (!leaveEditor()) return;
+      const href=readingHref(n);
+      state.editMode=false;
+      closeAllOverlays();
+      if (href!==location.hash) visit(href,false);
+      else revealLinkedReference();
+      if (origin || !href.includes('?')) revealReference(n,origin);
+      return;
+    }
     closeAllOverlays();
     if(n.cid) {
       selectCard(n.cid,{tabId:n.tid==='root'?'':n.tid,
@@ -4219,9 +4494,14 @@
 
   function revealReference(n,origin,openBacklinks=false) {
     requestAnimationFrame(()=>{
-      if(n.page!==refPage()?.id) return;
+      const page=refPage();
+      const parent=n.hint ? refIndex.nodes.get(n.parent) : n;
+      const question=page?.topic && page.topic===parent?.topic && parent?.item?.review_tab!==undefined;
+      if (!question && n.page!==page?.id && n.page!==page?.sourcePage) return;
       const key=n.editKey;
-      const block=key && appEl.querySelector('[data-edit-key="'+CSS.escape(key)+'"]');
+      const block=question ? appEl.querySelector('.section-questions [data-faq-id="'+CSS.escape(parent.item.id)+'"]') :
+        appEl.querySelector('[data-review-source="'+CSS.escape(parent.id)+'"]') ||
+        (key && appEl.querySelector('[data-edit-key="'+CSS.escape(key)+'"]'));
       const pending=block?.closest('.sec-pending-body');
       if(pending?.hidden) pending.closest('section').querySelector('[data-toggle-pending-sec]')?.click();
       if(block?.classList.contains('leaf') && n.cid && !n.hint && !block.classList.contains('is-open-static')){
@@ -4269,8 +4549,8 @@
         '<div class="wb-path">'+esc(n?.path || '来源不可用')+'</div>'+
         '<div class="wb-name">'+esc(n?.title || '原文已移动或删除')+'</div>'+
         (info?'<div class="wb-desc">'+(back?'引用了「'+esc(info)+'」':esc(info))+'</div>':'')+
-        '<div class="wb-ops">'+(n?'<button type="button" data-ref-go="'+esc(n.id)+'" data-ref-from="'+
-          esc(back?first.source:'')+'">'+action+' ↗</button>':'')+
+        '<div class="wb-ops">'+(n?'<a href="'+esc(readingHref(n))+'" data-ref-go="'+esc(n.id)+'" data-ref-from="'+
+          esc(back?first.source:'')+'">'+action+'</a>':'')+
         (personal?'<button type="button" data-ref-remove="'+esc(key)+'">移除引用</button>':'')+
         '<span>'+(first.personal?'本机':'共用')+(n?.hint?' · 问号详情':'')+'</span></div></div>';
     }).join('');
@@ -4303,7 +4583,7 @@
       if(exact) out+='<button class="wb-quiet" type="button" data-ref-all>← 查看本页全部引用</button>';
       out+=displayRefList(used.edges,true);
       if(used.whole.length) out+='<div class="wb-subtitle">随原卡一同展示</div>'+used.whole.map(t=>
-        '<div class="wb-item"><button type="button" class="wb-jump" data-ref-go="'+esc(t.id)+'">'+esc(t.path)+' · '+esc(t.title)+' ↗</button></div>').join('');
+        '<div class="wb-item"><a class="wb-jump" href="'+esc(readingHref(t))+'" data-ref-go="'+esc(t.id)+'">'+esc(t.path)+' · '+esc(t.title)+'</a></div>').join('');
       if(!used.whole.length&&!backCount) out+='<p class="wb-note">还没有其他页面引用这里的内容。</p>';
     } else if(mode==='current') {
       out+=displayRefList(active,false);
@@ -4343,7 +4623,7 @@
         '<button type="button" class="wb-primary" data-ref-add="'+esc(n.id)+'" data-part="full">引用本段</button>';
       return '<section class="wb-item"><div class="wb-path">'+esc(n.path)+' · '+esc(n.kind)+'</div>'+
         '<div class="wb-name">'+esc(n.title)+'</div><div class="wb-desc">'+esc(n.preview)+'</div>'+
-        '<div class="wb-ops">'+control+'<button type="button" data-ref-go="'+esc(n.id)+'">查看原文 ↗</button></div></section>';
+        '<div class="wb-ops">'+control+'<a href="'+esc(readingHref(n))+'" data-ref-go="'+esc(n.id)+'">查看原文</a></div></section>';
     });
     results.innerHTML='<div class="wb-subtitle" role="status">'+(matches.length?'找到 '+matches.length+' 处':'没有匹配的内容')+'</div>'+
       options.join('')+(limit<matches.length?'<button class="wb-quiet" type="button" data-ref-more="'+(limit+32)+'">显示更多</button>':'');
@@ -5435,7 +5715,6 @@
   }
 
   function openInterviewItem(groupId, itemId, tabId = '') {
-    if (currentProject()?.id!==itemId) book.detour=null;
     const group = state.data.faq.groups.find(g => g.id === groupId);
     const item = group?.items.find(it => it.id === itemId);
     if (!item) return;
@@ -5762,15 +6041,16 @@
 
   function gotoProjectQuestion(group, item, entry) {
     const href = questionUrl(group,item,entry);
+    if (!isMob()) return openReading(href);
     closeAllOverlays();
     if (refPage()?.topic===item && (refPage()?.reviewTab === entry.tab.id || appEl.querySelector('.section-questions .leaf[data-faq-id="'+CSS.escape(entry.question.id)+'"]'))) {
       if (location.hash !== href) history.replaceState(null,'',href);
-      desk.displayed=location.hash;
+      markReadingEntry();
       focusProjectQuestion(entry.question.id);
     } else {
       openInterviewItem(group.id,item.id,entry.tab.id);
       history.replaceState(null,'',href);
-      desk.displayed=location.hash;
+      markReadingEntry();
       focusProjectQuestion(entry.question.id);
     }
   }
@@ -5801,10 +6081,14 @@
       }
       const jump=document.createElement('a');
       jump.href=questionUrl(group,review.item,entry);
+      if (!isMob()) {
+        jump.setAttribute('data-workspace-link','');
+        jump.setAttribute('data-reading-link','');
+      }
       jump.innerHTML='<span>'+esc(entry.question.review_source_only ? '原卡定位' : entry.label)+'</span><strong>'+esc(entry.question.title)+'</strong>';
       const note=issues.find(n=>n.question===entry.question.id);
       if (note) jump.insertAdjacentHTML('beforeend',discussionNote(note));
-      jump.onclick = e => {
+      if (isMob()) jump.onclick = e => {
         if(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
         e.preventDefault();
         gotoProjectQuestion(group,review.item,entry);
@@ -6762,13 +7046,17 @@
         const leaf = btn.closest('.leaf');
         const opening = !leaf.classList.contains('is-open');
         if (!opening && leaf.contains(state.hintActiveTrigger)) closeHintOverlay(false);
+        const projectQuestion=leaf.closest('.section-questions');
+        if (projectQuestion && opening && !isMob()) rememberReading();
         setAnswerOpen(leaf, opening);
-        if (leaf.closest('.section-questions')) {
+        if (projectQuestion) {
           const url = location.hash.split('?')[0];
           const id = new URLSearchParams(location.hash.split('?')[1]).get('ask');
           if (opening || id === leaf.dataset.faqId) {
-            history.replaceState(null,'',url+(opening?'?ask='+encodeURIComponent(leaf.dataset.faqId):''));
-            desk.displayed=location.hash;
+            const href=url+(opening?'?ask='+encodeURIComponent(leaf.dataset.faqId):'');
+            if (!isMob() && opening && href!==location.hash) history.pushState(null,'',href);
+            else history.replaceState(null,'',href);
+            markReadingEntry();
           }
         }
         syncSectionToggleLabel(leaf.closest('.sec-block'));
@@ -6845,16 +7133,16 @@
 
   function renderAll() {
     if (desk.editOrigin && (!state.editMode || desk.editOrigin.topic!==currentProject()?.id)) desk.editOrigin=null;
-    book.browse=false;
     if (state.view==='faq' && !state.faqFilterCardId && book.byGroup.has(state.activeFaqGroup)) {
       chooseSession(book.byGroup.get(state.activeFaqGroup));
     }
+    if (!caseQuestionOpen()) book.materialGroup='';
     if (state.view!=='study') book.route='';
     if (state.view!=='card' && state.view!=='faq' && !state.activeEditKey) state.editMode=false;
-    desk.displayed=location.hash;
+    markReadingEntry();
     renderSidebars();
     if (state.view === 'study') renderStudyPage();
-    else if (state.view === 'catalog') renderProjectLibrary();
+    else if (state.view === 'catalog') renderEmptyLibrary();
     else if (state.view === 'library') renderLibrary();
     else if (state.view === 'resume') renderResumeView();
     else if (state.view === 'faq' && state.faqFilterCardId && !isMob() && !state.editMode)
@@ -6862,14 +7150,21 @@
     else if (state.view === 'faq') renderFaqView();
     else renderCardView(state.cardMap.get(state.activeCardId));
     decorateDesktop();
-    if (!isMob() && !book.browse && (area()==='prep' || area()==='faq')) {
+    if (!isMob() && (area()==='prep' || area()==='faq')) {
       const key=location.hash;
       requestAnimationFrame(()=>{
         if (key!==location.hash) return;
         const current=sbNav.querySelector('[aria-current="page"]');
         if (!current) return;
         const rect=current.getBoundingClientRect(), limits=sbNav.getBoundingClientRect();
-        if (rect.bottom>limits.bottom || rect.top<limits.top) current.scrollIntoView({block:'nearest'});
+        // When a deep link opens a question, keep its heading visible above
+        // the active row, below the sticky project switcher on short screens.
+        const section=current.closest('.question-group');
+        const top=limits.top+(sbNav.querySelector('.project-heading')?.offsetHeight || 0);
+        const start=section?.querySelector('h2').getBoundingClientRect().top ?? rect.top;
+        const first=rect.bottom-start<=limits.bottom-top ? start : rect.top;
+        if (section && first<top) sbNav.scrollTop-=top-first;
+        else if (rect.bottom>limits.bottom || rect.top<limits.top) current.scrollIntoView({block:'nearest'});
       });
     }
     trackStudy();
@@ -6906,6 +7201,10 @@
       };
     });
     dBody.querySelectorAll('a[href$=".html"]').forEach(a => {
+      if (!isMob() && a.origin===location.origin) {
+        a.removeAttribute('target');
+        return;
+      }
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener');
     });
@@ -7254,7 +7553,7 @@
       record.evidenceLabels=[...(sourceNames.get(node?.id) || []),
         ...(node?.item?.references || []).filter(r=>r?.label).map(r=>searchTitle(r.label))];
       if (node?.group && !node.hint && node.item?.id) {
-        const label=node.item.nav_label || libraryLinks.questionLabels?.[node.item.id] ||
+        const label=node.item.nav_label || studyLinks.questionLabels?.[node.item.id] ||
           (!book.byGroup.has(node.group.id) && isTopicFaqGroup(node.group) ? faqNavLabel(node.item) : '');
         if (label) {
           record.alias=searchTitle(label);
@@ -7283,7 +7582,8 @@
           const target=entry.answerSource || {id,href:id,path:node.path,item:part,title:part.title,cue:part.cue};
           const text=[part.cue,refText(applyReferenceSlots(part.body_html,target,true))].filter(Boolean).join('　');
           if (!split.has(original)) split.set(original,[]);
-          split.get(original).push({kind:'faq',node:target,path:node.path,title:part.title,text,groupId:group.id});
+          split.get(original).push({kind:'faq',route:id,node:target,path:node.path,title:part.title,
+            text,groupId:group.id,projectName:entryName(group,topic)});
         }
       }
     }
@@ -7492,7 +7792,7 @@
 
   function openLookupResult(row,index) {
     const origin=state.lastFocused;
-    const back={scroll:sBody.scrollTop,index,origin,filter:desk.scope};
+    state.searchSelectedIdx=index;
     closeSearch(false);
     if (row.kind==='detail') {
       const detail=row.detail;
@@ -7526,19 +7826,6 @@
       }
     }
     state.lastFocused=origin;
-    const ret=document.createElement('button');
-    ret.type='button';ret.className='lookup-return';
-    ret.textContent=sInput.value.trim()?'← 返回搜索结果':'← 返回本场问题';
-    ret.onclick=()=>{
-      closeDrawer(false);
-      desk.scope=back.filter;
-      openSearch(true);
-      state.lastFocused=back.origin;
-      state.searchSelectedIdx=back.index;
-      updateSearchSelection();
-      sBody.scrollTop=back.scroll;
-    };
-    drawer.querySelector('.drawer-head-main').append(ret);
     if (row.kind!=='doc') {
       const terms=row.highlights;
       const blocks=[...dBody.querySelectorAll('p,li,td,h3')];
@@ -7552,6 +7839,79 @@
         }
       }
     }
+  }
+
+  // Only a project name should take Enter away from an answer. Match the
+  // current interview's labels and the same card names as the flyout, not
+  // mentions in other interviews, full-text matches or numeric evidence.
+  function searchProjects(query) {
+    const session=sessionGroup() && book.current;
+    if (desk.chip || !canSwitchReading() || !session && !['cards','faq'].includes(area())) return [];
+    const key=name=>normalizeSearch(name).replace(/[·.、|:]/g,'').replace(/从(?=\d+-\d)/g,'');
+    const q=key(query);
+    if (q.length<2 || !/[a-z\p{Script=Han}]/u.test(q) || q==='ai' || /[?？%]/.test(q)) return [];
+    // A short name may omit a modifier in the middle of the title. Keep
+    // all typed words, in order, with no expansion from the answer index.
+    const words=wordSplit ? [...wordSplit.segment(q)].map(s=>s.segment) : [];
+    const match=names=>Math.max(0,...names.filter(Boolean).map(name=>{
+      const title=key(name);
+      if (title===q) return 3;
+      if (title.startsWith(q)) return 2;
+      if (title.includes(q)) return 1;
+      if (words.length<2 || words.some(w=>w.length<2)) return 0;
+      let from=0;
+      for (const word of words) {
+        const at=title.indexOf(word,from);
+        if (at<0) return 0;
+        from=at+word.length;
+      }
+      return 1;
+    }));
+    const results=[];
+    const add=(score,id,title,part='')=>{
+      if (!score) return;
+      const prepared=preparedPage(session,id);
+      results.push({kind:'project',href:session?caseProjectUrl(session,id):'#'+id,title,part,local:!!session,
+        prepared:!!prepared,full:true,score,topic:prepared?.entry.item.id || id});
+    };
+    for (const {entry:{item},label} of session ? projectPlan(session) : []) {
+      const first=studyLinks.projects[item.id]?.find(p=>!p.alternate);
+      add(match([label,item.short]),first?.card || item.review_card,label);
+    }
+    for (const company of state.data.sidebar_companies) {
+      for (const {id,short} of groupDirectory(company)) {
+        const prepared=preparedPage(session,id);
+        const names=[short,projectLabel(id),studyLinks.mentionedProjects?.[id],prepared?.page.short];
+        const score=match(names);
+        if (!score) continue;
+        const title=prepared ? entryName(prepared.entry.group,prepared.entry.item) : short;
+        const part=prepared && key(title)!==key(short) ? short : '';
+        add(score,id,title,part);
+      }
+    }
+    // For a shared prefix prefer the prepared project over a general history card.
+    const exact=results.some(r=>r.score===3);
+    const pool=results.filter(r=>!exact || r.score===3);
+    pool.sort((a,b)=>Number(b.prepared)-Number(a.prepared) || b.score-a.score);
+    const seen=new Set();
+    return pool.filter(row=>{
+      if (seen.has(row.topic) || row.prepared!==pool[0].prepared) return false;
+      seen.add(row.topic);
+      return true;
+    }).slice(0,3);
+  }
+
+  function searchMethods(query) {
+    const name=searchTitle(query);
+    if (desk.chip || !name) return [];
+    return state.data.faq.groups.flatMap(group=>{
+      if (book.byGroup.has(group.id) || !isTopicFaqGroup(group)) return [];
+      return group.items.flatMap(item=>{
+        if (![group.title,group.short,item.title,item.short].some(t=>t && searchTitle(t)===name)) return [];
+        return [{kind:'method',title:group.short || group.title,full:true,local:!!sessionGroup(),
+          href:readingAddress(entryUrl(group,item))}];
+      });
+    });
   }
 
   function renderDeskResults(q,keepPosition=false) {
@@ -7569,12 +7929,15 @@
       desk.matches=organizeResults(rankedResults(q),q);
       desk.query=q;
     }
-    const hits=desk.matches;
+    const exactAnswer=desk.matches[0]?.kind==='faq' && desk.matches[0].titleHit;
+    const projects=searchProjects(q).filter(row=>!exactAnswer || row.score===3);
+    const hits=projects.concat(searchMethods(q),desk.matches);
     const docs=state.draftSearchHits.map(hit=>({kind:'doc',title:hit.title,path:'关联底稿 · '+hit.tag,
       text:hit.snippet,docHit:hit,highlights:q.split(/\s+/),full:true,exact:true}));
     const all=hits.concat(docs);
     const categories=[['all','全部'],['card','工作总表'],['faq','问答与方法'],['study','面试备战'],['detail','详情'],['resume','简历'],['doc','底稿']];
-    const type=r=>r.kind==='faq' && book.byGroup.has(r.groupId || r.node?.group?.id)?'study':r.kind;
+    const type=r=>r.kind==='method' ? 'faq' : r.kind==='project' ? (r.prepared?'study':'card') :
+      r.kind==='faq' && book.byGroup.has(r.groupId || r.node?.group?.id)?'study':r.kind;
     const visible=desk.scope==='all'?all:all.filter(hit=>type(hit)===desk.scope);
     const options=categories.map(([id,name])=>{
       const count=id==='all'?all.length:all.filter(hit=>type(hit)===id).length;
@@ -7597,6 +7960,20 @@
     visible.slice(0,desk.limit).forEach((row,index)=>{
       if (index && index===nearby) html+='<h3 class="other-hits">其他资料</h3>';
       const {kind,node,title,path,text,highlights}=row;
+      if (kind==='method') {
+        html+='<a class="res-item search-project" data-workspace-link data-reading-link data-result="'+index+
+          '" href="'+esc(row.href)+'"><span class="res-item-head"><span class="res-tag">通用方法</span>'+
+          '<span class="res-title">'+esc(row.title)+'</span><span class="project-go">打开专题 ›</span></span></a>';
+        return;
+      }
+      if (kind==='project') {
+        html+='<a class="res-item search-project" href="'+esc(row.href)+'" data-result="'+index+
+          '" data-case-project data-workspace-link data-continue><span class="res-item-head">'+
+          '<span class="res-tag">'+(row.prepared?'本场项目':row.local?'本场原卡':'工作总表')+'</span><span class="res-title">'+
+          esc(title)+(row.part?' <span class="project-part">· '+esc(row.part)+'</span>':'')+
+          '</span><span class="project-go">打开项目 <span aria-hidden="true">›</span></span></span></a>';
+        return;
+      }
       if (kind!==lastKind && (kind==='doc' || kind==='resume')) {
         html+='<div class="lookup-caution">'+(kind==='doc'?'原始底稿 · 历史记录，口径以现行原卡为准':'简历原句 · 点击核对工作台依据')+'</div>';
       }
@@ -7606,7 +7983,8 @@
           :sourceLabel(row.groupId || node.group?.id)):node.hint?'问号':row.role?'职责':node.kind;
       const signal=row.checkComparison?'核对比较对象':!row.full?'部分命中':!row.exact?'相关词':'';
       const pathLabel=row.local && kind==='faq' ?
-        (node.topic?.review_card ? entryName(node.group,node.topic) : node.hint?node.topic?.title:'') :
+        row.projectName || (node.topic?.review_card ? entryName(node.group,node.topic) : node.hint ? node.topic?.title :
+          node.group && node.topic ? questionHeading(node.group,node.topic) : '') :
         node?.group ? evidencePath(node,path).replace(label+' · ','') : path;
       const stage=(refIndex.outgoing.get(node?.id)||[]).find(edge=>edge.slot?.contextAfter);
       const status=stage && refIndex.nodes.get(stage.source)?.cue;
@@ -7619,14 +7997,21 @@
       const boundary=lookupBoundary(node,text);
       const showStatus=status && !snippet.includes(esc(status))
         && (node.hint || /超纲|二次排查|自动选题/.test(snippet.replace(/<\/?mark>/g,'')));
-      html+=`<button type="button" class="res-item" data-result="${index}">
+      const href=kind==='faq' && !node.hint ? (row.route || readingHref(node)) : '';
+      const owner=href && book.byGroup.get(row.groupId || node?.group?.id);
+      const action=href ? (owner && owner!==book.current && sessionGroup() ? '进入'+owner.name+'面试' : '打开题目') :
+        kind==='card' || node?.hint ? '预览' : '';
+      const tag=href?'a':'button';
+      const attrs=href?'href="'+esc(href)+'" data-workspace-link data-reading-link':'type="button"';
+      html+=`<${tag} ${attrs} class="res-item" data-result="${index}">
         <div class="res-item-head"><span class="res-tag">${esc(label)}</span>
         <span class="res-title">${markLookup(title,highlights)}</span>
-        ${signal?'<span class="lookup-signal">'+signal+'</span>':''}</div>
+        ${signal?'<span class="lookup-signal">'+signal+'</span>':''}
+        ${action?'<span class="lookup-action" aria-hidden="true">'+esc(action)+'</span>':''}</div>
         ${pathLabel && pathLabel!==label?'<div class="lookup-path">'+esc(pathLabel)+'</div>':''}
         <div class="res-snip">${snippet}</div>
         ${showStatus?'<span class="source-status">实施阶段　'+esc(status)+'</span>':''}
-        ${boundary?'<span class="source-status">'+esc(refText(boundary))+'</span>':''}</button>`;
+        ${boundary?'<span class="source-status">'+esc(refText(boundary))+'</span>':''}</${tag}>`;
     });
     if (visible.length>desk.limit) html+='<button type="button" class="lookup-more">继续查看 '+(visible.length-desk.limit)+' 条</button>';
     if (!visible.length && !state.draftSearchPending) {
@@ -7644,17 +8029,20 @@
         const old=sBody.children[i];
         if (!old) sBody.append(row);
         else if (row.hasAttribute('data-result') && old.dataset.result===row.dataset.result &&
-                 old.innerHTML===row.innerHTML) return;
+                 old.getAttribute('href')===row.getAttribute('href') && old.innerHTML===row.innerHTML) return;
         else if (!old.isEqualNode(row)) old.replaceWith(row);
       });
       while (sBody.children.length>rows.length) sBody.lastElementChild.remove();
     } else sBody.innerHTML=html;
     const items=[...sBody.querySelectorAll('[data-result]')];
-    items.forEach((button,i)=>button.onclick=()=>openLookupResult(visible[i],i));
+    items.forEach((button,i)=>{
+      if (button.tagName==='BUTTON') button.onclick=()=>openLookupResult(visible[i],i);
+    });
     const resume=sBody.querySelector('[data-resume-link]');
     if (resume) resume.onclick=()=>{
-      if (canSwitchReading()) selectResume({restoreScroll:true});
-      else window.open('#resume/'+(selectedResume()?.id || ''),'_blank','noopener');
+      if (!leaveEditor()) return;
+      closeSearch(false);
+      selectResume({restoreScroll:true});
     };
     sBody.querySelectorAll('[data-career]').forEach(button=>button.onclick=()=>{
       const row=desk.index.find(r=>r.node?.cid===button.dataset.career && r.role);
@@ -7683,19 +8071,9 @@
     return `${pre}<mark>${hit}</mark>${post}`;
   }
 
-  function openSearch(resume=false) {
+  function openSearch() {
     if (!state.data) return;
     if (!isMob() && !desk.index) buildDeskSearch();
-    if (resume!==true) {
-      if (!isMob()) {
-        dismissPicker();
-        sInput.value='';
-        desk.chip=null;
-      }
-      desk.scope='all';
-      desk.matches=null;
-      desk.limit=24;
-    }
     const origin=(!drawer.hidden || !hintPop.hidden) && state.lastFocused?.isConnected ? state.lastFocused : null;
     closeAllOverlays();
     if (origin) state.lastFocused=origin;
@@ -7704,11 +8082,23 @@
     sBg.hidden = false;
     sModal.hidden = false;
     if (!isMob()) {
+      dismissPicker();
+      desk.searchArea=searchArea();
+      const saved=lastSearches.get(desk.searchArea);
       sInput.placeholder='搜项目、数字或问法，可用空格分词';
-      if (resume===true && !state.draftSearchPending) renderSearchBody();
-      else triggerSearch();
+      sInput.value=saved?.query || '';
+      desk.scope=saved?.scope || 'all';
+      desk.chip=saved?.chip || null;
+      desk.matches=null;
+      triggerSearch(saved?.limit);
       sInput.focus({preventScroll:true});
       sInput.select();
+      if (saved) {
+        const items=sBody.querySelectorAll('.res-item');
+        state.searchSelectedIdx=Math.min(saved.index,items.length-1);
+        items.forEach((el,i)=>el.classList.toggle('is-selected',i===state.searchSelectedIdx));
+        sBody.scrollTop=saved.scroll;
+      }
     } else {
       renderSearchBody();
       setTimeout(() => sInput.focus(), 30);
@@ -7896,8 +8286,9 @@
     });
   }
 
-  function triggerSearch() {
-    desk.limit=24;
+  function triggerSearch(limit) {
+    desk.limit=Number.isInteger(limit) ? limit : 24;
+    if (!Number.isInteger(limit) && !isMob()) desk.scope='all';
     const q = sInput.value.trim();
     if (desk.chip && q!==desk.chip.query) desk.chip=null;
     clearTimeout(state.searchTimer);
@@ -7982,8 +8373,10 @@
     document.body.classList.remove('is-mobile-sim');
   };
   document.getElementById('sb-search-btn').onclick = openSearch;
-  modeCardsBtn.onclick = () => visit('#library');
-  modeFaqBtn.onclick = () => visit(area()==='faq'?'#questions':desk.lastVisit.get('questions') || '#questions');
+  // Switching workspaces and navigating within them are separate actions.
+  // A second click on the active tab must not navigate or drop an edit.
+  modeCardsBtn.onclick = () => { if (area()!=='cards') visit('#library'); };
+  modeFaqBtn.onclick = () => { if (area()!=='faq') visit(desk.lastVisit.get('questions') || '#questions'); };
 
   mobBtnDir.onclick = openDirSheet;
   if (mobBtnFaq) mobBtnFaq.onclick = () => selectFaq({ groupId: 'all' });
@@ -8049,13 +8442,14 @@
       return;
     }
     if (e.key === 'Escape') {
+      clearTimeout(projectTimer);
       if (!lightbox.hidden) closeLightbox(true);
       else if (!sModal.hidden) closeSearch(true);
       else if (!hintSheet.hidden || !hintPop.hidden) closeHintOverlay(true);
       else if (!drawer.hidden) closeDrawer(true);
       else if (!dirSheet.hidden) closeDirSheet(true);
       else if (dismissPicker(true)) return;
-      else if (book.browse) browseProjects(false);
+      else if (!projectPanel.hidden) closeProjectPanel(true);
       else if (state.activeEditKey && (state.view === 'card' || state.view === 'faq')) {
         if (!isMob() && !leaveEditor()) return;
         state.activeEditKey = null;
@@ -8246,7 +8640,17 @@
   // Remember only UI state. The content itself always comes from the current payload.
   function displayRoute(resumePosition) {
     closeAllOverlays();
-    const place=resumePosition && !isMob() ? desk.places.get(location.hash) : null;
+    // #library is the stable entry URL. Resolve it before looking up the
+    // saved card position, without inserting a separate index in history.
+    if (!isMob() && state.flatCardIds.length && location.hash.split('?')[0]==='#library') {
+      const recent=desk.lastVisit.get('cards');
+      const first=state.flatCardIds[0];
+      const valid=recent && state.cardMap.has(recent.slice(1).split(/[/?]/)[0]);
+      history.replaceState(null,'',valid?recent:'#'+first);
+    }
+    const prior=history.state?.readingId && desk.historyPlaces.get(history.state.readingId);
+    const place=resumePosition && !isMob() ?
+      (prior?.hash===location.hash ? prior.place : desk.places.get(location.hash)) : null;
     const restore=place && place.version===state.data.built_at;
     state.faqReader=null;
     if (restore && book.byGroup.has(place.group) && place.view==='resume') chooseSession(book.byGroup.get(place.group));
@@ -8254,10 +8658,11 @@
     state.cameFromFaq=null;
     state.returnCardCtx=state.returnCardToFaqCtx=null;
     parseHash();
-    if (restore && place.reader && state.view==='faq' && desk.places.get(location.hash)===place) state.faqReader=place.reader;
+    if (restore && place.reader && state.view==='faq' &&
+        (prior?.hash===location.hash || desk.places.get(location.hash)===place)) state.faqReader={...place.reader};
     if (state.view==='card') ensureCardVisibleInSidebar(state.activeCardId);
     renderAll();
-    if (restore && desk.places.get(location.hash)===place && restoreReading(place)) return;
+    if (restore && (prior?.hash===location.hash || desk.places.get(location.hash)===place) && restoreReading(place)) return;
     if (resumePosition && state.view==='resume' && !isMob() && !location.hash.includes('?section=')) {
       const bookmark=readPreference('resume.'+desk.group+'.'+desk.resumeId);
       if (bookmark?.version===state.data.built_at && Number.isFinite(bookmark.top)) {
@@ -8274,9 +8679,9 @@
   }
 
   function onLocationNav() {
-    if (!state.data || desk.displayed===location.hash) return;
+    if (!state.data || (desk.displayed===location.hash && (isMob() || history.state?.readingId===desk.historyId))) return;
     if (!isMob() && state.activeEditKey && !leaveEditor()) {
-      history.pushState(null,'',desk.displayed);
+      history.pushState({readingId:desk.historyId},'',desk.displayed);
       return;
     }
     if (desk.displayed) rememberReading(desk.displayed);
@@ -8327,7 +8732,7 @@
   }
 
   async function checkFreshness(force = false) {
-    if (!state.data || state.freshChecking || state.activeEditKey || !sModal.hidden || !drawer.hidden) return;
+    if (!state.data || state.freshChecking || state.activeEditKey || !sModal.hidden || !drawer.hidden || !projectPanel.hidden) return;
     const now = Date.now();
     if (!force && now - state.freshCheckAt < 2000) return;
     state.freshCheckAt = now;
@@ -8341,7 +8746,7 @@
       const wResp = await deskFetch('/api/workbench', { cache: 'no-store' });
       if (!wResp.ok) return;
       const payload = await wResp.json();
-      if (state.activeEditKey || state.editMode || refPanel || citationReader || !sModal.hidden || !drawer.hidden) return;
+      if (state.activeEditKey || state.editMode || refPanel || citationReader || !sModal.hidden || !drawer.hidden || !projectPanel.hidden) return;
       const openQuotes = new Set([...appEl.querySelectorAll('.wb-quote > details[open]')]
         .map(el => el.parentElement.dataset.refSource));
       const prevScroll = mainWrap.scrollTop;

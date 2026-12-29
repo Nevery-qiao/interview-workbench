@@ -4,7 +4,9 @@ NOTES 使用技能开头安装器写入的完整命令，保留引号。带输�
 
 ## 先读源
 
-`NOTES list` 列出正式资料和未结记录。`NOTES get 编号` 取一条，`NOTES library` 读全库，`NOTES sources 编号` 列出原段定位。点击 `NOTES start --project 编号 --ref 条目ID` 核对实际呈现。`NOTES drafts`、`NOTES locks` 和 `NOTES outline-show 编号` 检查手改、冻结与大纲。单纯讨论不落库。`NOTES inbox` 列出本人放进材料箱的副本，本轮只读指定项。按页码、时间、谁做的、可使用范围留来源。图片看不清就指出哪一处，禁止假装读完或自动转给其他服务。
+查某场面试时，先按[本场入口](study-contract.md#reading)获取直达链接。只读查找不用创建候选、总账或复制原文。
+
+`NOTES list` 的 sessions 列出已收录场次，ledgers 只列有讨论总账的记录，两者可独立存在。`NOTES get 编号` 取一条，`NOTES library` 读全库，`NOTES sources 编号` 列出原段定位。点击 `NOTES start --project 编号 --ref 条目ID` 核对实际呈现。`NOTES drafts`、`NOTES locks` 和 `NOTES outline-show 编号` 检查手改、冻结与大纲。单纯讨论不落库。`NOTES inbox` 列出本人放进材料箱的副本，本轮只读指定项。按页码、时间、谁做的、可使用范围留来源。图片看不清就指出哪一处，禁止假装读完或自动转给其他服务。
 
 ## 确定架构，分块写入
 

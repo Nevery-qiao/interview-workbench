@@ -38,11 +38,23 @@
 
     <div id="study-nav" class="study-nav" hidden></div>
     <nav class="sb-nav" id="sb-nav" aria-label="公司与业务导航"></nav>
-    <a id="open-catalog" href="#library" data-workspace-link>
+    <a id="open-catalog" href="#library" data-workspace-link data-continue>
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h4v16H3zM10 4h3v16h-3zM16 5l4-1 3 15-4 1z"/></svg>
       个人资料库
     </a>
   </aside>
+
+  <nav id="project-flyout" aria-label="全部资料" hidden>
+    <div class="material-tabs" role="tablist" aria-label="资料类型">
+      <button type="button" id="materials-work" role="tab" aria-selected="true" aria-controls="materials-cards">工作总表</button>
+      <button type="button" id="materials-faq" role="tab" aria-selected="false" aria-controls="materials-questions" tabindex="-1">常见问题</button>
+    </div>
+    <div id="materials-cards" role="tabpanel" aria-labelledby="materials-work">
+      <div class="flyout-companies" role="group" aria-label="按公司查看"></div>
+      <div class="flyout-projects"></div>
+    </div>
+    <div id="materials-questions" role="tabpanel" aria-labelledby="materials-faq" hidden></div>
+  </nav>
 
   <!-- Mobile Scroll-Aware Slim Context Header (Out-of-flow: zero layout jump!) -->
   <header class="mob-head" id="mob-head" aria-hidden="true">

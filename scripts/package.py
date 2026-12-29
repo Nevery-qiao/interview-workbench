@@ -12,7 +12,11 @@ from notes import RUNTIME, SKILLS, source_for
 for script, args in [("build", ["--check"]), ("check_demo", [])]:
     subprocess.run([sys.executable, str(root / f"scripts/{script}.py"), *args], check=True)
 target = root / "interview-notes.zip"
-files = {"START.txt": root / "docs/start.txt", "AGENTS.md": root / "AGENTS.md"}
+files = {
+    "README.md": root / "README.md",
+    "START.txt": root / "docs/start.txt",
+    "AGENTS.md": root / "AGENTS.md",
+}
 for name in RUNTIME:
     path = source_for(name)
     files[path.relative_to(root).as_posix()] = path
@@ -35,6 +39,10 @@ for name in (
     "empty.png",
     "flow.png",
     "method.png",
+    "materials.png",
+    "in-session.png",
+    "source.png",
+    "tour.gif",
     "paragraph.png",
     "session.png",
     "table.png",

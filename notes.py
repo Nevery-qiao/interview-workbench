@@ -162,6 +162,70 @@ def route_for(kind, target, record=None):
     )
 
 
+def session_route(library, session_id, *, ask=None, material=None):
+    """Resolve the same session, original chapter and shared material as the desktop reader."""
+    from urllib.parse import quote
+
+    plan = lib.compile_library(library)["study"]
+    scene = lib.find(plan["sessions"], session_id)
+    store.require(scene, "场次未发布，讨论进度请看总账。")
+    prefix = "prep/" + session_id
+    if not (ask or material):
+        return prefix
+    groups = {g["id"]: g for g in library["groups"]}
+    entries = [(gid, item) for gid in scene["groups"] for item in groups[gid]["items"]]
+
+    def page(gid, item):
+        return f"faq/group/{gid}/item/{item['id']}"
+
+    def followup(gid, item, qid):
+        for q in item.get("children", []):
+            if qid == q["id"]:
+                return page(gid, item) + "/tab/" + q["review_tab"] + "?ask=" + qid
+            part = q.get("review_part")
+            if part and qid == q["id"] + "-more":
+                return page(gid, item) + "/tab/" + part.get("tab", q["review_tab"]) + "?ask=" + qid
+        raise ValueError("没有该项目追问。")
+
+    if ask:
+        iid, _, qid = ask.partition("/")
+        choices = [(g, x) for g, x in entries if x.get("review_card")]
+        matches = [(g, x) for g, x in choices if x["id"] == iid] or [
+            (g, x) for g, x in choices if x["review_card"] == iid
+        ]
+        store.require(qid and len(matches) == 1, "请使用本场唯一的项目条目ID/追问ID。")
+        return followup(*matches[0], qid)
+    parts = material.split("/")
+    store.require(len(parts) >= 2, "使用 card/项目ID 或 faq/组ID/条目ID。")
+    kind, uid, *tail = parts
+    if kind == "faq":
+        store.require(uid in groups and 1 <= len(tail) <= 2, "请核对问答组、条目和小节。")
+        owners = [s["id"] for s in plan["sessions"] if uid in s["groups"]]
+        store.require(not owners or session_id in owners, "其他场次专属内容不能挂在本场。")
+        item = lib.find(groups[uid]["items"], tail[0])
+        store.require(item, "找不到该条问答。")
+        route = ("" if owners else prefix + "/") + page(uid, item)
+        if len(tail) == 1:
+            return route
+        if item.get("review_card"):
+            return followup(uid, item, tail[1])
+        store.require(lib.find(item.get("children", []), tail[1]), "找不到该小节。")
+        return route + "/question/" + tail[1]
+    store.require(kind == "card" and lib.find(library["cards"], uid), "请核对材料类型及项目编号。")
+    if tail:
+        sources = lib.contract._sources(flow.mapping(library), groups)
+        store.require(sources.get(material), "原段不存在或标识不唯一。")
+    tid = tail[0] if tail and tail[0] != "root" else ""
+    suffix = "?ref=" + quote("/".join(tail[1:]), safe="") if len(tail) > 1 else ""
+    for gid, item in entries:
+        if not item.get("review_card"):
+            continue
+        for tab in plan["projects"].get(item["id"], []):
+            if tab["card"] == uid and (tab["tab"] == tid if tid else not tab["alternate"]):
+                return page(gid, item) + "/tab/" + tab["id"] + suffix
+    return prefix + "/project/" + uid + ("/tab/" + tid if tid else "") + suffix
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -182,7 +246,11 @@ def main():
     reopen.add_argument("--resume")
     reopen.add_argument("--preview")
     sub.choices["start"].add_argument("--ref", help="Open a project paragraph")
-    sub.choices["start"].add_argument("--ask", help="Open a session follow-up by project/question")
+    target = sub.choices["start"].add_mutually_exclusive_group()
+    target.add_argument("--ask", help="Open a session follow-up by project/question")
+    target.add_argument(
+        "--material", help="Keep the session active when reading a card, FAQ or method section"
+    )
     sub.add_parser("get").add_argument("id")
     queue = sub.add_parser("inbox")
     queue.add_argument("--all", action="store_true")
@@ -239,6 +307,13 @@ def main():
         if a == "start":
             from urllib.parse import quote
 
+            store.require(
+                not (args.material or args.ask) or args.session,
+                "--material 和 --ask 需要 --session。",
+            )
+            store.require(
+                not args.ref or args.project, "--ref 需要 --project。本场定位用 --material。"
+            )
             route = ""
             if args.preview:
                 result = flow.client_payload(v, args.preview)
@@ -268,33 +343,7 @@ def main():
                         )
                     )
             elif args.session:
-                group = next(
-                    (
-                        g
-                        for g in library["groups"]
-                        if g.get("prep_plan", {}).get("id") == args.session
-                    ),
-                    None,
-                )
-                store.require(group, "场次未发布，讨论进度请看总账。")
-                route = "prep/" + args.session
-                if args.ask:
-                    iid, qid = args.ask.split("/")
-                    item = lib.find(group["items"], iid) or next(
-                        (x for x in group["items"] if x.get("review_card") == iid), None
-                    )
-                    q = lib.find(item.get("children", []), qid) if item else None
-                    store.require(q, "没有该项目追问。")
-                    route = (
-                        "faq/group/"
-                        + group["id"]
-                        + "/item/"
-                        + item["id"]
-                        + "/tab/"
-                        + q["review_tab"]
-                        + "?ask="
-                        + qid
-                    )
+                route = session_route(library, args.session, ask=args.ask, material=args.material)
             elif args.resume:
                 store.require(lib.find(library["resumes"], args.resume), "简历版本不存在。")
                 route = "resume/" + args.resume
@@ -367,6 +416,14 @@ def main():
             return emit({k: v[k] for k in ("frozen", "locks")})
         if a in ("drafts", "history", "library"):
             return emit(v[a])
+        if a in ("plan-text", "ledger-show") and args.id not in v["ledgers"]:
+            published = next(
+                (s for s in flow.public_read(v)["sessions"] if s["id"] == args.id), None
+            )
+            store.require(published, "没有这份总账。请用 list 核对已收录的场次和独立保存的进度。")
+            raise ValueError(
+                f"场次已收录，尚无讨论总账。用 get {published['group']} 查本场安排，或 start --session {published['id']} 打开面试。"
+            )
         if a == "plan-text":
             print(flow.report(v["ledgers"][args.id]))
             return

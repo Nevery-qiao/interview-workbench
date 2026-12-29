@@ -34,6 +34,8 @@ Windows 可将 python3 换成 py -3。需要自选位置时，在 install 之前
 - 如果状态码为 3 且 stored 为 true，写入已经完成。按当前环境授权要求排查本机回环权限，只执行返回的 retry，不重复提交。后台进程无法保留时，在持久终端 `NOTES serve`，另一个终端取 status。
 - 以后使用 `NOTES start` 取得本次入口。`NOTES stop` 只关闭这份安装的服务。原件副本用 `NOTES inbox` 读取。本机助手决定能否读图、PDF 和办公文件。网页不会自动唤起它。
 
+发布过的场次和保存过的讨论进度分开查看。`NOTES list` 的 sessions 会列出已收录的场次、对应内容组和总账状态。没有总账也能读原题。面试中打开其他材料，按[本场入口](../.agents/skills/notes-project-review/references/study-contract.md#reading)给出保留场次的链接。
+
 ## 4　升级、恢复与移除
 
 1. 停止当前安装。将完整个人目录、技能目录及改过的本地规则复制到用户私有备份目录。保留 notes.sqlite3 及其配套文件、inbox/ 原件。浏览器的临时引用和阅读偏好另行保留。不要把备份放在 Git 仓库或共享会话。

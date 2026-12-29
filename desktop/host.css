@@ -128,3 +128,7 @@
 #notes-dialog input[type='file'] {
   max-width: 100%;
 }
+@media (min-width: 900px) and (max-width: 1180px) {
+  .local-tools {gap: 1px 4px; padding-inline: 10px;}
+  .local-tools button {padding-inline:4px;}
+}

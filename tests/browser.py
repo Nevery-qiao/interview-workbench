@@ -39,7 +39,7 @@ def tests(browser, url, out=None):
         p.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw Error()}}")
         p.locator("#notes-dialog [data-copy]").nth(1).click()
         assert "我想整理" in p.evaluate("String(getSelection())")
-        p.locator("#notes-dialog [data-go]").click()
+        p.locator("#notes-dialog [data-go]").first.click()
         expect(p.locator('#app [data-hint-key="首借"]:visible').first).to_be_visible(timeout=2200)
         p.wait_for_timeout(360)
         shot("paragraph")
@@ -61,8 +61,8 @@ def tests(browser, url, out=None):
         p.keyboard.press("Escape")
         visit("prep/first", "增长产品经理")
         shot("session")
-        expect(p.locator(".resume-shortcut:visible").first).to_contain_text("读书会")
-        p.locator(".resume-shortcut:visible").first.click()
+        p.locator("[data-all-projects]").click()
+        p.locator("#materials-cards a").filter(has_text="读书会").first.click()
         expect(app).to_contain_text("读书会报名与候补")
         expect(p.locator("#sidebar")).to_contain_text("初禾阅读")
         visit(
@@ -77,6 +77,7 @@ def tests(browser, url, out=None):
         if p.locator("#drawer").is_visible():
             p.keyboard.press("Escape")
         p.keyboard.press("/")
+        p.locator("#s-input").fill("")
         expect(p.locator("#s-body")).to_contain_text("为什么还不推广")
         p.keyboard.press("Escape")
         visit("faq/group/method/item/reasoning", "项目实例")
@@ -102,7 +103,7 @@ def tests(browser, url, out=None):
         p.keyboard.press("ArrowRight")
         expect(p.locator("#hw-note")).to_contain_text("查版本编码")
         p.keyboard.press("End")
-        expect(p.locator("#hw-publish")).to_have_class(__import__("re").compile("hw-active"))
+        expect(p.locator("#hw-publish")).to_have_class(re.compile("hw-active"))
         shot("flow")
         p.keyboard.press("Escape")
         p.locator('.trial-flow-line:visible [data-jump-card="hold"]').first.click()
@@ -129,6 +130,10 @@ if __name__ == "__main__":
     parser.add_argument("--channel", default="chrome")
     args = parser.parse_args()
     with sync_playwright() as w:
-        b = w.chromium.launch(channel=args.channel, headless=True)
+        b = (
+            w.webkit.launch(headless=True)
+            if args.channel == "webkit"
+            else w.chromium.launch(channel=args.channel, headless=True)
+        )
         tests(b, args.page.resolve().as_uri(), args.screens)
         b.close()

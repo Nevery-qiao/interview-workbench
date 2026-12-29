@@ -30,12 +30,15 @@ node --test tests/core.test.js
 python3 scripts/package.py
 ```
 
-交互验收用 Python Playwright 和独立临时浏览器配置。默认桌面 Chrome，也可以加 --channel chromium。只使用临时资料与临时技能位置。命令行的模拟意见只用于检查程序，不能当成真人或独立审阅结论。
+交互验收用 Python Playwright 和独立临时配置。下面使用 WebKit，其他可选参数包括 --channel chrome 和 --channel chromium。只使用临时资料与临时技能位置。命令行的模拟意见只用于检查程序，不能当成真人或独立审阅结论。
 
 ```sh
-python3 tests/browser.py
-python3 tests/agent_browser.py
+python3 tests/browser.py --channel webkit
+python3 tests/agent_browser.py --channel webkit
+python3 tests/navigation.py --channel webkit
 ```
+
+导航验收核对两场的原文、全部资料浮层、查题、查项目、拆分追问、来源预览、阅读位置、后退、重复入口和跨区返回。测试生成截图时加 --screens 指定临时输出目录。README 动图只用虚构项目录制，步骤标题和鼠标提示为演示标注。
 
 发布前用干净环境解压包和克隆源码各走一次。验证命令、技能实际路径、材料字节、只讨论、先看候选、网页手改、独立双审、回看原段、同项目跨场和恢复。另用真实独立 Agent 测试两份技能。审阅反馈需回原人复验。公开仓库与下载包只含通用逻辑与虚构材料，发布前核查链接、路径、图片元数据和文件清单。
 

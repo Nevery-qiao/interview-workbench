@@ -444,7 +444,7 @@
     {
       "id": "common",
       "kind": "regular",
-      "title": "常见问题",
+      "title": "项目复盘",
       "items": [
         {
           "id": "faq-proof",
@@ -494,7 +494,8 @@
             "book"
           ]
         }
-      ]
+      ],
+      "short": "项目复盘"
     },
     {
       "id": "case-first",
@@ -605,6 +606,44 @@
           "card_ids": [
             "book"
           ]
+        },
+        {
+          "id": "interviews",
+          "num": "03",
+          "title": "怎样找到读者退出的原因？",
+          "short": "读者访谈",
+          "study_role": "question",
+          "goal": "结合退出记录和读者回访，区分观察到的行为和自己的猜测。",
+          "children": [
+            {
+              "id": "who-to-call",
+              "num": "01",
+              "title": "为什么要回访中途退出的读者？",
+              "nav_label": "该回访哪些读者？",
+              "cue": "操作记录只能说明停在哪一步，回访才能知道他们为什么停下。",
+              "body_html": "<p>两家门店都有读者选好书后退出。先找走到取书信息页却没有提交的读者，听他们回忆当时的情况。只问已经取到书的人，容易漏掉没能到店的顾虑。</p>",
+              "references": [
+                {
+                  "source": "card/book/root/role/research",
+                  "part": "full"
+                }
+              ]
+            },
+            {
+              "id": "ask-method",
+              "num": "02",
+              "title": "怎么避免把自己的猜测带进访谈？",
+              "nav_label": "如何避免诱导提问？",
+              "cue": "请读者还原上一次选书和取书的经过，再对照操作记录。",
+              "body_html": "<p>先请读者回忆准备去哪家店、当时有什么安排、看到哪一页决定退出。等对方说完，再和操作记录对照。如果一开始就问“是不是担心白跑”，很容易只听到附和。</p>",
+              "references": [
+                {
+                  "source": "card/book/root/role/research",
+                  "part": "full"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -683,6 +722,29 @@
       ]
     },
     {
+      "id": "fulfillment",
+      "kind": "faq",
+      "title": "门店履约",
+      "items": [
+        {
+          "id": "allocation",
+          "num": "Q1",
+          "title": "读者提交预约时还需要再查库存吗？",
+          "cue": "门店库存随借阅变化，最终提交时要用最新可借数量判断。",
+          "body_html": "<p>读者选书时看到的库存可能在填写信息时变化。提交时再查一次，最后一本已被借出就保留版本并列出其他门店。门店在盘点时，提示稍后再查。</p>",
+          "card_ids": [
+            "catalog"
+          ],
+          "references": [
+            {
+              "source": "card/catalog/check/work/stock",
+              "part": "full"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "case-second",
       "title": "初禾阅读 · 业务复试",
       "kind": "topic",
@@ -723,6 +785,21 @@
                   "part": "full"
                 }
               ]
+            },
+            {
+              "id": "measure",
+              "num": "Q2",
+              "title": "为什么按实际取书统计？",
+              "review_tab": "root",
+              "review_section": "background",
+              "cue": "预约后仍可能未到店，只有实际取书才能证明完成首次借阅。",
+              "body_html": "<p>预约完成说明读者提交了信息。要判断第一次借阅是否完成，还要看读者最终有没有到店取书。</p><p data-review-part=\"more\">按注册周分组，每名新读者都看注册后的七天。跨店取书仍只算一个人，两批读者都按同一口径统计。</p>",
+              "review_part": {
+                "tab": "root",
+                "section": "result",
+                "title": "两个时间段的分母怎么对齐？",
+                "cue": "用同样的观察期统计两批新读者，按人去重。"
+              }
             }
           ]
         }

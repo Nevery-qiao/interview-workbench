@@ -130,7 +130,19 @@ def run(folder, channel, shots):
             p.locator('[data-start-edit="' + key + '"]').first.click()
             sentence = "活动与新版同时上线，门店的变化不能单独算作新版的效果。"
             p.locator('textarea[name="cue"],input[name="cue"]').first.fill(sentence)
-            p.wait_for_timeout(380)
+            dialogs = []
+
+            def preserve(dialog):
+                dialogs.append(dialog.type)
+                dialog.dismiss()
+
+            p.on("dialog", preserve)
+            for dest in ("#mode-faq", '[data-go="prep"]'):
+                p.locator(dest).click()
+                expect(p.locator('[name="cue"]').first).to_have_value(sentence)
+                assert not call("drafts")
+            assert dialogs == ["confirm", "confirm"], dialogs
+            p.remove_listener("dialog", preserve)
             with p.expect_response(
                 lambda r: "/api/drafts" in r.url and r.request.method == "POST"
             ) as response:
@@ -191,6 +203,22 @@ def run(folder, channel, shots):
             assert call("ledger-show", "first")["modules"]["本场"]["status"] == "已落台"
             assert not call("inbox") and len(call("inbox", "--all")) == 2
             assert "待讨论" in app.inner_text()
+            for material, phrase in [
+                ("card/book/root/work/stage3/child/w32", "试点见效后暂缓推广"),
+                ("faq/method/reasoning/step-4", "决定是否扩大试点"),
+                ("faq/common/faq-proof", "如何判断一次改版值不值得推广"),
+                ("card/wait/root/work/queue", "读书会报名与候补"),
+            ]:
+                visit(call("start", "--session", "first", "--material", material)["url"], phrase)
+                expect(p.locator("#sidebar")).to_contain_text("初禾阅读")
+                if material.endswith("/w32"):
+                    expect(p.locator('[data-hint-key="首借"]:visible').first).to_be_visible()
+            visit(
+                call("start", "--session", "first", "--ask", "book/first-item-0-q-0")["url"],
+                "两批读者的活动条件不同",
+            )
+            assert call("list")["sessions"][0]["has_ledger"]
+
             p.wait_for_timeout(350)
             shot("connected")
             old = call("backup")
@@ -211,7 +239,11 @@ def run(folder, channel, shots):
 
     try:
         with sync_playwright() as browser:
-            b = browser.chromium.launch(channel=channel, headless=True)
+            b = (
+                browser.webkit.launch(headless=True)
+                if channel == "webkit"
+                else browser.chromium.launch(channel=channel, headless=True)
+            )
             test(b)
             b.close()
     finally:

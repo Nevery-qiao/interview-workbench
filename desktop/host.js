@@ -165,6 +165,7 @@ function guide() {
       (demo
         ? '<button data-go="book?ref=work%2Fstage3%2Fchild%2Fw32">打开示例 3.2 →</button>'
         : '<button data-sample>打开独立示例 →</button>') +
+      (demo ? '<button data-go="prep/first">试读一面 · 全部资料 →</button>' : '') +
       '<h3>在自己的 Agent 中讨论</h3><p>先提供你愿意交给助手的原始材料。已有经历以工作台的正式阅读页和你最新的更正为准。</p>' +
       (demo ? opener(install) : '') +
       opener(
@@ -173,8 +174,8 @@ function guide() {
       opener(
         '这是我实际投递的简历和岗位描述。请先跟我聊清楚业务和岗位，再逐步选项目、定追问和优先级。',
       ) +
-      '<h3>讨论清楚后再收录</h3><p>先看当前一小段候选。确认范围后，由助手做机检、事实审阅和独立裸读。验收后再正式发布。网页改稿只进草稿箱，定稿保留原字，整卡冻结后不能直接改。</p>' +
-      '<h3>准备这次面试</h3><p>左栏选场次，从背景或履历打开参考简历。切换只改变复习视角。重点和备查都在本场读。点项目旁的题数，直接查原文、回答和本场追问。</p>' +
+      '<h3>讨论清楚后再收录</h3><p>助手先给你看草稿。确认收录范围后，它会检查格式与引用，分别请两位独立读者核对事实和表达。审阅通过后，助手写入资料库。网页改稿先暂存，接收后保留原字并上锁。</p>' +
+      '<h3>准备这次面试</h3><p>从「全部面试」选一场，面试中可点左上角的场次名切换。左栏列出重点项目和本场问题。当前项目点正文上方的「追问速查」，其他项目点左栏题数。临时查其他经历、问答或方法时，悬停「全部资料」，点击可固定。查完仍在这场面试里。</p><h3>找原文，再回到原题</h3><p>按 / 或 ⌘K 搜题名或数字。整题在正文里读，浏览器后退回原处。数字、段落可先预览，按 Esc 关闭，或点「查看原文」。再按 / 接着搜，清空关键词可看本场问题。要离开这一场，点「个人资料库」，从左上角返回面试。</p>' +
       '<p>保管好本机链接。升级前先备份，原件副本在本机材料箱中单独保管。</p>',
   )
 }
@@ -298,7 +299,7 @@ function installTools() {
   const nav = document.createElement('div')
   nav.className = 'local-tools'
   nav.innerHTML =
-    '<button data-go="library">工作总表</button><button data-go="questions">常见问题</button><button data-go="prep">全部面试</button><button data-resumes>简历</button>' +
+    '<button data-go="prep">全部面试</button><button data-resumes>简历</button>' +
     '<button data-conversation>和 Agent 聊</button><button data-progress>备战总账</button>' +
     (!demo ? '<button data-materials>材料箱</button>' : '') +
     '<button data-guide>使用说明</button>' +

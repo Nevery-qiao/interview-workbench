@@ -108,6 +108,63 @@ class Workflow(unittest.TestCase):
                 if anchor:
                     self.assertIn('id="' + anchor + '"', real.read_text(encoding="utf8"), link)
 
+    def test_distinct_published_sessions_and_discussion_ledgers(self):
+        self.seed()
+        self.op("ledger", id="first", step=1, conclusion="仅记录判断")
+        self.op("ledger", id="third", step=1, conclusion="讨论中")
+        directory = w.public_read(self.read())
+        self.assertEqual(
+            [(s["id"], s["group"], s["has_ledger"]) for s in directory["sessions"]],
+            [("first", "case-first", True), ("second", "case-second", False)],
+        )
+        self.assertEqual(directory["ledgers"], ["first", "third"])
+
+    def test_scene_routes_resolve_materials_and_split_questions(self):
+        def link(scene, material):
+            return notes.session_route(self.demo, scene, material=material)
+
+        self.assertEqual(link("first", "card/wait"), "prep/first/project/wait")
+        self.assertEqual(
+            link("first", "card/book"), "faq/group/case-first/item/first-item-0/tab/root"
+        )
+        self.assertEqual(
+            link("second", "card/book"), "faq/group/case-second/item/second-book/tab/root"
+        )
+        self.assertEqual(
+            link("second", "card/catalog/check"),
+            "faq/group/case-second/item/stock-project/tab/check",
+        )
+        self.assertEqual(
+            link("first", "card/book/root/work/stage3/child/w32"),
+            link("first", "card/book") + "?ref=work%2Fstage3%2Fchild%2Fw32",
+        )
+        self.assertEqual(
+            link("first", "faq/method/reasoning/step-4"),
+            "prep/first/faq/group/method/item/reasoning/question/step-4",
+        )
+        self.assertEqual(
+            link("first", "faq/case-first/interviews/who-to-call"),
+            "faq/group/case-first/item/interviews/question/who-to-call",
+        )
+        self.assertEqual(
+            notes.session_route(self.demo, "second", ask="book/measure-more"),
+            link("second", "card/book") + "?ask=measure-more",
+        )
+        for bad in [
+            "faq/case-second/second-book",
+            "faq/method/reasoning/nonexistent",
+            "card/missing",
+            "card/book/root/work/missing",
+            "card/book/tab/not-a-tab",
+            "faq/none/invalid",
+        ]:
+            with self.assertRaises(ValueError):
+                link("first", bad)
+        with self.assertRaises(ValueError):
+            notes.session_route(self.demo, "first", ask="book/measure-more")
+        with self.assertRaises(ValueError):
+            notes.session_route(self.demo, "first", ask="book/first-item-0-q-0-more")
+
     def test_no_bypass_and_reviews_are_distinct(self):
         self.rejected("propose", **self.build)
         t = self.begin()
