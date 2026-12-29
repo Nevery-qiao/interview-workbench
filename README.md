@@ -55,7 +55,7 @@ https://github.com/Nevery-qiao/interview-workbench
 
 ## 更多资料
 
-- [图文导览](docs/tour.md) · [12 道补充练习](docs/practice.md) · [打印自测单](docs/project-review.pdf) · [可编辑模板](docs/project.md) · [双语题卡包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.zip)
+- [图文导览](docs/tour.md) · [30 秒追问练习](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.mp4) · [12 道补充练习](docs/practice.md) · [打印自测单](docs/project-review.pdf) · [可编辑模板](docs/project.md) · [双语题卡包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.zip)
 - [产品需求文档](docs/prd.md) · [项目整理 Skill](.agents/skills/notes-project-review/SKILL.md) · [面试备战 Skill](.agents/skills/notes-interview-prep/SKILL.md) · [开发与验收](docs/develop.md)
 - [参与贡献](CONTRIBUTING.md) · [反馈问题](https://github.com/Nevery-qiao/interview-workbench/issues/new/choose) · [隐私与安全](SECURITY.md) · [更新记录](CHANGELOG.md) · [MIT](LICENSE)
 

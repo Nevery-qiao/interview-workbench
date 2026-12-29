@@ -1,0 +1,120 @@
+<!doctype html><html lang="zh-CN">
+<meta charset="UTF-8">
+<title>从 32% 到 41% · 面试手记练习短片</title>
+<style>
+*{box-sizing:border-box}body{margin:0;width:540px;height:960px;background:#faf8f3;color:#133f51;font-family:-apple-system,"PingFang SC",sans-serif;overflow:hidden}
+:root{--green:#146653;--navy:#133f51;--gold:#ffbf60;--ink:#153742;--serif:"Songti SC",STSong,serif}
+#page{position:relative;padding:0 43px;height:100%;background:radial-gradient(ellipse at right top,#e2f2e8,transparent 60%);isolation:isolate}
+#page:before{content:'';position:absolute;top:0;right:0;background:radial-gradient(#95b4aa 1px,transparent 1.2px) 5px 5px/15px 15px;height:250px;width:250px;opacity:.45;mask-image:linear-gradient(45deg,transparent 18%,black 95%);z-index:-1}
+header,footer{display:flex;align-items:center;justify-content:space-between;height:86px;border-bottom:1px solid #b9ccc5}
+header span{display:flex;align-items:center;gap:9px;font:700 22px var(--serif)}
+img{width:34px;height:34px}
+header small{letter-spacing:.08em;font-size:13px;color:#426269;font-weight:550}
+footer{position:absolute;bottom:46px;width:454px;border-top:1px solid #b9ccc5;border-bottom:0;height:65px;color:#577177;font-size:13px;letter-spacing:.055em}
+main{position:relative}
+section{position:absolute;inset:61px 0 auto 0;visibility:hidden}
+h1,h2,p{margin:0}
+.eyebrow{display:flex;color:var(--green);font-weight:650;font-size:16px;align-items:center;gap:10px;letter-spacing:.07em}
+.eyebrow:before{content:'';width:25px;height:2px;background:var(--green)}
+h1{font:700 46px/1.35 var(--serif);letter-spacing:-1px;margin-top:22px}
+em{font-style:normal;background:linear-gradient(transparent 73%,#ffda97 73%,#ffda97 92%,transparent 92%);color:var(--green)}
+.sheet{border:1px solid #d4ded7;border-radius:15px;background:#fff;padding:29px;margin-top:37px;box-shadow:0px 5px 0 #fff,0 6px 0 #d8e4de,0 11px 0 -1px #fafaf7,0 12px 0 -1px #d7dfda,0 17px 30px #102d3610}
+.sheet p{font-size:24px;line-height:1.65;letter-spacing:-.4px}
+.sheet small{display:block;color:#486d68;font-size:16px;font-weight:550;margin-bottom:14px}
+.chart{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.chart div{display:flex;flex-direction:column;align-items:flex-start}
+.chart strong{display:block;font-size:47px;font-weight:650;letter-spacing:-1px}
+.chart div+div strong{color:var(--green)}
+.chart span{display:block;font-size:18px;line-height:1.55}
+.scale{position:relative;height:10px;border-radius:3px;background:#ecf1ee;margin:12px 0 19px;width:166px}
+.scale i{position:absolute;height:100%;display:block;border-radius:3px;background:#678898;transform-origin:left center}
+.chart div+div i{background:#289277}
+.sweep{width:100%;height:4px;background:#dbe5e1;position:absolute;left:0;top:0}
+.sweep i{background:#1c7f6d;height:100%;display:block;transform-origin:left center}
+.note{margin-top:47px;font-size:22px;line-height:1.65;color:#355963}
+.note b{color:var(--green);font-weight:650}
+.confound{display:grid;grid-template-columns:128px 1fr;gap:17px;align-items:center}
+.confound span{font-size:17px;color:#456669}
+.confound b{font-size:20px;background:#e1f1ed;color:var(--green);padding:14px 17px;border-radius:7px}
+.confound b:last-child{background:#fff0d0;color:#764e0b}
+.band{background:var(--navy);color:white;padding:24px;border-radius:12px;margin-top:37px;font-size:23px;line-height:1.6}
+.band strong{color:#ffcf83}
+#page.dark{background:var(--navy);color:#fffdf9}
+.dark header,.dark footer{border-color:#4f7887}
+.dark header small,.dark footer,.dark .note,.dark .eyebrow{color:#c3dfdf}
+.dark .eyebrow:before{background:#a4d6c9}.dark em{color:#ffce7b;background:none}
+.dark .sheet{background:#f8f6f1;color:var(--ink);box-shadow:0 9px 0 -2px #aacdc4}
+.dark img{outline:1px solid #76a6ad;border-radius:7px}
+#timeline{display:flex;gap:5px}#timeline i{width:23px;height:4px;border-radius:2px;background:#afc5c3}#timeline i.past{background:#1d765f}.dark #timeline i.past{background:var(--gold)}
+.qrbox{display:flex;align-items:center;gap:18px;margin-top:28px}
+.qrbox div{width:123px;height:123px;background:white;border-radius:8px;display:flex;flex:none;padding:5px}
+.qrbox svg{height:100%;width:100%}
+.qrbox p{font-size:18px;line-height:1.55}
+.qrbox small{font-size:14px;color:#b6d7d6}
+.hints{border-top:1px dashed #ceded6;margin-top:20px;padding-top:19px;font-size:19px;line-height:1.6;color:var(--green)}
+</style>
+<div id="page"><div class="sweep"><i></i></div><header><span><img alt="" src="mark.svg">面试手记</span><small>项目面试　/　书屋示例</small></header>
+<main>
+<section>
+<div class="eyebrow">面试官追问</div>
+<h1>从 32% 涨到 41%，<br>为什么<em>没全面推广</em>？</h1>
+<div class="sheet"><small>你的简历上写着</small><p>我调整了取书预约流程。两家试点门店的首次借阅率提高了 <b style="white-space:nowrap">9 个百分点。</b></p><div class="hints">先说说你当时的决定。</div></div>
+<p class="note">如果你说是改版带来的增长，<br>面试官可能会接着问。</p>
+</section>
+<section>
+<div class="eyebrow">第一问　/　核对数字</div>
+<h1>预约了，没取书，<br>也算<em>借阅成功</em>吗？</h1>
+<div class="sheet chart"><div><small>改版前</small><strong>32%</strong><span class="scale"><i style="width:32%"></i></span><span>500 名新读者<br>160 人取书</span></div>
+<div><small>改版后</small><strong>41%</strong><span class="scale"><i style="width:41%"></i></span><span>600 名新读者<br>246 人取书</span></div></div>
+<p class="note">两批新读者都从注册日算起。<br><b>7 天内实际取书</b>，才算首次借阅。</p>
+</section>
+<section>
+<div class="eyebrow">第二问　/　核对原因</div>
+<h1>两家门店当时<br><em>还做了什么</em>？</h1>
+<div class="sheet"><div class="confound"><span>产品改动</span><b>先选取书时段</b><span>同期活动</span><b>开学季借阅活动</b></div></div>
+<div class="band">两件事同时发生。<br>这 <strong>9 个百分点</strong>里，有多少是改版带来的，还分不清。</div>
+</section>
+<section>
+<div class="eyebrow">第三问　/　解释决定</div>
+<h1>为什么要<em>继续试点</em>？</h1>
+<div class="sheet"><small>先说决定，再说依据</small>
+<p>“我建议暂缓推广。两家店都在做活动，换一家没做活动的门店，借阅率未必也会涨。”</p></div>
+<p class="note"><b>下一步我会怎么验证？</b><br>同一家店、同一时段、相同活动。<br>随机给读者看新旧页面，再比较注册后 7 天内实际取书的比例。</p>
+</section>
+<section>
+<div class="eyebrow">回到自己的项目</div>
+<h1>把你做过的决定<br>讲给<em>自己的 AI 助手</em></h1>
+<div class="sheet"><small>试着这样开口</small><p>“从我们刚聊的项目里，挑一个我做过的决定。你来当面试官，先问我为什么这么做。”</p></div>
+<div class="qrbox"><div>{{QR}}</div><p>扫码打开工作台示例<br><small>看同一个项目怎样准备两轮面试</small></p></div>
+<p style="font-size:16px;margin-top:20px;color:#cbebe5">GitHub　Nevery-qiao / interview-workbench</p>
+</section>
+</main><footer><span>虚构案例　·　面试前自测</span><div id="timeline"><i></i><i></i><i></i><i></i><i></i></div></footer></div>
+<script>
+const bar=document.querySelector('.sweep i')
+const steps=[...document.querySelectorAll('section')]
+const part=[0,5.4,11.0,16.2,24.0,30.0]
+const fit=t=>Math.min(1,Math.max(0,t))
+window.tick=t=>{
+ const n=Math.min(4,part.findIndex(x=>x>t)-1)
+ const elapsed=t-part[n],left=part[n+1]-t
+ document.getElementById('page').classList.toggle('dark',n===4)
+ bar.style.transform='scaleX('+t/30+')'
+ steps.forEach((s,i)=>{
+   s.style.visibility=n===i?'visible':'hidden'
+   if(n!==i)return
+   const items=[...s.children]
+   items.forEach((e,j)=>{
+     const wait=(i===4?0.09:0.16)*j
+     const v=1-Math.pow(1-fit((elapsed-wait+(i===0 ? .17 : 0))/.35),3)
+     e.style.opacity=(i===4?1:fit(left/.16))*v
+     e.style.transform='translateY('+((1-v)*18)+'px)'
+   })
+   s.querySelectorAll('.scale i').forEach((m,j)=>m.style.transform='scaleX('+(1-Math.pow(1-fit((elapsed-.5-j*.16)/.72),3))+')')
+ })
+ document.querySelectorAll('#timeline i').forEach((m,i)=>m.classList.toggle('past',i<=n))
+}
+window.clipDuration=part[part.length-1]
+window.clipCues=part.slice(0,-1)
+window.tick(3)
+</script>
+</html>

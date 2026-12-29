@@ -72,5 +72,6 @@ python3 tests/practice_browser.py
 - `python3 scripts/build_pages.py <空目录>` 以明确的发布清单生成静态页面、原文示例、打印材料与站点地图。它不会访问个人安装目录。使用预览服务器时只把这个输出放到 `/interview-workbench/` 下，禁止把父目录或个人库作为站点目录。
 - `python3 tests/test_pages.py` 检查每道题的语言切换、预览图、链接与发布文件边界。浏览器检查另需安装 Playwright WebKit。`python3 tests/practice_browser.py --live` 只读核对公开站点。
 - 题卡源是 `showcase/poster.html`，更新题目后可在安装了 Playwright WebKit 和 qrcode 的开发环境运行 `python3 scripts/render_cards.py`。核对排版、二维码和题目后再提交。两份 A4 PDF 内嵌 Noto Sans SC 字形子集，字体采用 [SIL OFL 1.1](https://github.com/google/fonts/blob/main/ofl/notosanssc/OFL.txt)。
+- 练习短片源是 `showcase/clip.html`。在上述开发环境另装带 libx264 的 FFmpeg 和中文字体，运行 `python3 scripts/render_clip.py /tmp/interview-practice.mp4`。可用 `--ffmpeg` 指定路径。逐段核对数字、断行和片尾二维码，视频单独放在版本附件里。这些工具只在制作演示材料时需要。
 - 站点由独立 gh-pages 分支的根目录发布。发布时先在干净副本重新生成空目录，将输出与该分支逐文件对照，确认只有静态公开材料，再以普通提交发布。发布后检查 Pages 状态并重走访客路径。不要将个人库、原始文件、测试输出或本地凭据带入站点。
 - 下载包从受控文件清单构建。全套分享图片和自测单另有独立下载，不要求用户先安装任何软件。

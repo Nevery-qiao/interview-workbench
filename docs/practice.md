@@ -6,6 +6,8 @@
 
 ## 产品增长 · 一项结果能证明什么
 
+[看 30 秒竖屏短片](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.mp4)　先用一句话解释，为什么数字涨了还要继续试点。短片依次给出两批读者的取书人数、同期活动和推广决定。片尾二维码打开同一项目的工作台示例。
+
 [![首次借阅率从 32% 提高到 41%，为什么没有全面推广？](media/growth-zh.png)](https://nevery-qiao.github.io/interview-workbench/practice/growth/)
 
 | 练习 | 中文 | English |
