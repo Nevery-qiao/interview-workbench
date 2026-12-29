@@ -395,6 +395,15 @@ def reader_keys(s):
     doc.press("ArrowRight")
     expect(loc("#d-doc-tabs [data-switch-doc]").nth(1)).to_be_focused()
     expect(loc("#d-title")).to_contain_text("试点复盘")
+    expect(loc("#d-kicker")).to_contain_text("2 / 6")
+    expect(loc("#d-body .summary-row")).to_have_count(2)
+    expect(loc("#d-body .summary-row .numeric-cell").last).to_have_text("41%")
+    if s.width <= 900:
+        loc('[data-doc-step="1"]').click()
+        expect(loc("#d-kicker")).to_contain_text("3 / 6")
+    loc("#d-doc-tabs [aria-pressed=true]").press("End")
+    expect(loc("#d-kicker")).to_contain_text("6 / 6")
+    expect(loc("#d-doc-tabs [data-switch-doc]").last).to_be_in_viewport()
     p.keyboard.press("Escape")
     expect(op).to_be_focused()
     targets = [("#sb-search-btn", "#s-modal")] if s.width > 900 else [

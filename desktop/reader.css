@@ -782,3 +782,43 @@
   .search-modal .res-item .res-snip { font-size:var(--text-ui); }
   .search-modal [data-mobile-more] { min-height:40px; margin-top:6px; }
 }
+
+/* Document names can run to several lines. Keep the selected source and the
+   totals visible when comparing tables on a narrower screen. */
+.drawer .drawer-title { overflow-wrap:anywhere; }
+.drawer .drawer-head-main { flex:1 1 auto; max-height:30dvh; overflow:auto; }
+.drawer .drawer-doc-tabs { align-items:center; gap:0; padding:0 16px; background:var(--surface); }
+.doc-rail {
+  display:flex; min-width:0; flex:1; overflow-x:auto; scrollbar-width:none; overscroll-behavior-inline:contain;
+}
+.doc-rail::-webkit-scrollbar { display:none; }
+.doc-rail .doc-tab-btn {
+  flex:none; min-height:43px; max-width:min(320px,70vw); padding:8px 9px; background:none;
+  border:0; border-bottom:2px solid transparent; color:var(--muted); font-size:var(--text-sm);
+  border-radius:0; font-weight:540; overflow:hidden; text-overflow:ellipsis;
+}
+.doc-rail .doc-tab-btn[aria-pressed=true] { color:var(--accent); border-bottom-color:var(--accent); font-weight:640; }
+.doc-rail .doc-tab-btn:focus-visible { outline-offset:-3px; }
+.drawer-doc-tabs [data-doc-step] {
+  flex:none; display:grid; place-items:center; width:38px; height:40px;
+  border:0; background:none; color:var(--accent); border-radius:6px; cursor:pointer;
+}
+.drawer-doc-tabs [data-doc-step]:disabled { opacity:.45; cursor:default; }
+.drawer-doc-tabs [data-doc-step]:not(:disabled):hover,.doc-rail .doc-tab-btn:hover { background:var(--hover-bg); }
+.drawer .doc-error { padding:12px 0; }
+.drawer .doc-error h3 { font-size:16px; color:var(--ink); }
+.drawer .doc-error [data-retry-doc],.drawer .drawer-body [data-raw] { font-weight:560; color:var(--accent); background:var(--accent-soft); padding:9px 15px; }
+.drawer .doc-error [data-retry-doc]:hover,.drawer .drawer-body [data-raw]:hover { background:#dcecf2; }
+:is(.page,.drawer) .tbl-wrap .summary-row td { background:#f0f4f3; color:var(--ink); font-weight:630; }
+:is(.page,.drawer) .tbl-wrap tr :is(td,th).numeric-cell { text-align:right; font-variant-numeric:tabular-nums; }
+:is(.page,.drawer) .tbl-wrap td.numeric-cell { white-space:nowrap; }
+:is(.page,.drawer) .tbl-wrap tr .draft-hit-flash { background:#ffedba; }
+@media (max-width:900px) {
+  .drawer .drawer-doc-tabs { padding:0 6px; }
+  .doc-rail .doc-tab-btn { font-size:var(--text-ui); padding-inline:9px; }
+  .drawer .drawer-body .tbl-wrap .short-table:has(tr > :nth-child(3)) { min-width:100%; width:max-content; }
+  .drawer .drawer-body .tbl-wrap .short-table :is(th,td) { font-size:13px; padding:9px 7px; }
+  .drawer .drawer-body .tbl-wrap .numeric-table tr > :first-child { position:sticky; left:0; background-color:var(--surface); }
+  .drawer .drawer-body .tbl-wrap .numeric-table .summary-row td:first-child { background-color:#f0f4f3; }
+  .drawer .drawer-body .tbl-wrap .numeric-table tr th:first-child { background-color:var(--accent-soft); }
+}

@@ -8,14 +8,14 @@
 
     if (!workflow) return;
     const stages = workflow.stages.map(([caption,note],index)=>[index?String(index):'overview',caption,note]);
-    const values = workflow.fields.map(([label],index)=>['hw-slot-'+index,index===0?'ai':'question','等待核对'+label]);
-    for (const [id, kind, label] of values) {
+    const values = workflow.fields.map((_,index)=>['hw-slot-'+index,index===0?'ai':'question']);
+    for (const [id, kind] of values) {
       const slot = root.querySelector('#' + id);
       if (!slot) continue;
       slot.classList.add('hw-slot', 'hw-' + kind);
       const placeholder = document.createElement('span');
       placeholder.className = 'hw-placeholder';
-      placeholder.textContent = label;
+      placeholder.textContent = '等待核对';
       placeholder.hidden = true;
       slot.append(placeholder);
     }
@@ -30,7 +30,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.stage = stage;
-      button.setAttribute('aria-controls', 'hw-layout hw-outputs');
+      button.setAttribute('aria-controls', 'hw-note hw-layout hw-outputs');
       const number = document.createElement('span');
       number.textContent = stage === 'overview' ? '◎' : stage;
       number.setAttribute('aria-hidden', 'true');
@@ -53,7 +53,9 @@
       for (const [id] of values) {
         const slot = root.querySelector('#' + id);
         if (!slot) continue;
-        slot.querySelector('.hw-placeholder').hidden = !preparing;
+        const placeholder = slot.querySelector('.hw-placeholder');
+        placeholder.textContent = stage === '2' ? '正在核对' : '等待核对';
+        placeholder.hidden = !preparing;
         for (const value of slot.querySelectorAll('[id^="hw-value-"]')) {
           value.classList.toggle('hw-unfilled', preparing);
           value.setAttribute('aria-hidden', String(preparing));
@@ -71,12 +73,12 @@
     }
 
     controls.addEventListener('keydown', event => {
-      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+      if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       const current = buttons.indexOf(document.activeElement);
       if (current < 0) return;
       event.preventDefault();
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
-        : (current + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+        : (current + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next].focus();
       buttons[next].click();
     });
@@ -84,7 +86,7 @@
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'hw-close';
-    close.textContent = '收起图形讲解';
+    close.textContent = '收起流程图';
     close.addEventListener('click', () => {
       if (window.WorkbenchDeepDive?.isOpen?.()) {
         window.WorkbenchDeepDive.close();

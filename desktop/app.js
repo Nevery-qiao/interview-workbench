@@ -7868,9 +7868,72 @@
     });
   }
 
+  // Only align columns with unambiguous numeric data. Leave merged headers,
+  // mixed text and the source contents alone.
+  function prepareNumericTable(table) {
+    const rows=[...table.rows];
+    if (rows.length<2 || table.querySelector('[colspan],[rowspan]')) return;
+    const columns=rows[0].cells.length;
+    if (columns<2 || !rows.every(r=>r.cells.length===columns)) return;
+    const number=/^[+\-−]?\d[\d,，]*(?:\.\d+)?[%％]?$/;
+    const body=rows[0].querySelector('th') ? rows.slice(1) : rows;
+    let count=0;
+    for (let i=1;i<columns;i++) {
+      if (!body.every(row=>number.test(row.cells[i].textContent.trim()))) continue;
+      rows.forEach(row=>row.cells[i].classList.add('numeric-cell'));
+      count++;
+    }
+    if (!count) return;
+    for (const row of body) {
+      if (/(?:合计|小计|总计)$/.test(row.cells[0].textContent.trim())) row.classList.add('summary-row');
+    }
+    if (count===columns-1 && rows.every(row=>row.cells[0].textContent.trim().length<=10)) {
+      table.classList.add('numeric-table');
+      if (columns<=4) table.classList.add('short-table');
+    }
+  }
+
+  function fitDocumentTabs() {
+    if (drawer.hidden || dDocTabs.hidden) return;
+    const rail=dDocTabs.querySelector('.doc-rail');
+    if (!rail) return;
+    const buttons=[...rail.querySelectorAll('[data-switch-doc]')];
+    const width=buttons.reduce((total,button)=>total+button.offsetWidth,0);
+    const overflow=width>rail.clientWidth+[...dDocTabs.querySelectorAll('[data-doc-step]')].reduce((w,b)=>w+b.offsetWidth,0)+1;
+    const selected=rail.querySelector('[aria-pressed=true]');
+    const active=buttons.indexOf(selected);
+    dDocTabs.querySelectorAll('[data-doc-step]').forEach(button=>{
+      button.hidden=!overflow;
+      button.disabled=!buttons[active+Number(button.dataset.docStep)];
+    });
+    if (selected) {
+      const container=rail.getBoundingClientRect(), tab=selected.getBoundingClientRect();
+      if (tab.left<container.left || tab.right>container.right)
+        rail.scrollLeft+=tab.left-container.left-(container.width-tab.width)/2;
+    }
+  }
+
+  function documentTabs(siblings,docId) {
+    dDocTabs.hidden=siblings.length<2;
+    if (dDocTabs.hidden) return;
+    const step=(by,label,icon)=>'<button type="button" data-doc-step="'+by+'" aria-label="'+label+'" hidden>'+notesIcon(icon)+'</button>';
+    const entries=siblings.map(s=>'<button type="button" class="doc-tab-btn" data-switch-doc="'+esc(s.id)+
+      '" aria-pressed="'+(s.id===docId)+'" title="'+esc(s.title)+'">'+esc(s.title)+'</button>').join('');
+    dDocTabs.innerHTML=step(-1,'上一份底稿','back')+'<div class="doc-rail">'+entries+'</div>'+step(1,'下一份底稿','go');
+    const buttons=[...dDocTabs.querySelectorAll('[data-switch-doc]')];
+    const index=siblings.findIndex(s=>s.id===docId);
+    buttons.forEach(button=>button.onclick=()=>openDraftDrawer(button.dataset.switchDoc,{siblings}));
+    dDocTabs.querySelectorAll('[data-doc-step]').forEach(button=>{
+      button.onclick=()=>buttons[index+Number(button.dataset.docStep)]?.click();
+    });
+    requestAnimationFrame(fitDocumentTabs);
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitDocumentTabs).observe(dDocTabs);
+
   function allowTableScrolling(root) {
     root.querySelectorAll('.tbl-wrap').forEach(box=>{
       if (!box.querySelector('table') || box.hidden || box.hasAttribute('tabindex')) return;
+      prepareNumericTable(box.querySelector('table'));
       box.tabIndex=0;
       box.setAttribute('role','region');
       box.setAttribute('aria-label','数据表，内容超出时可横向滚动');
@@ -7916,16 +7979,16 @@
     dToc.hidden = true;
     dMeta.hidden = true;
     dKicker.textContent = (isMob() && listIds.length > 1)
-      ? `展开详情 · 本卡 ${idx + 1} / ${listIds.length}`
-      : (listIds.length > 1 ? '机制详情' : '展开详情');
+      ? `项目详情 · ${idx + 1} / ${listIds.length}`
+      : (listIds.length > 1 ? '项目详情' : '展开详情');
     dTitle.textContent = rec.title;
     dBody.innerHTML = rec.html;
     bindDrawerImageZoom();
 
-    dFoot.hidden = false;
+    dFoot.hidden = !isMob() && listIds.length<2;
     dPrev.style.visibility = listIds.length > 1 ? 'visible' : 'hidden';
     dNext.style.visibility = listIds.length > 1 ? 'visible' : 'hidden';
-    dCounter.textContent = listIds.length > 1 ? `本卡 ${idx + 1} / ${listIds.length}` : '';
+    dCounter.textContent = listIds.length > 1 ? `${idx + 1} / ${listIds.length}` : '';
 
     const prevId = idx > 0 ? listIds[idx - 1] : '';
     const nextId = idx < listIds.length - 1 ? listIds[idx + 1] : '';
@@ -7983,18 +8046,7 @@
     dToc.hidden = true;
     dBody.innerHTML = '<div class="loading-state" role="status">正在打开底稿…</div>';
 
-    // P1-8: Show doc switcher bar whenever the current card has > 1 attached docs
-    if (siblings.length > 1) {
-      dDocTabs.innerHTML = siblings.map(s => `
-        <button type="button" class="doc-tab-btn${s.id === docId ? ' is-active' : ''}" data-switch-doc="${esc(s.id)}" aria-pressed="${s.id===docId}">${esc(s.title)}</button>
-      `).join('');
-      dDocTabs.hidden = false;
-      dDocTabs.querySelectorAll('[data-switch-doc]').forEach(btn => {
-        btn.onclick = () => openDraftDrawer(btn.dataset.switchDoc, { siblings });
-      });
-    } else {
-      dDocTabs.hidden = true;
-    }
+    documentTabs(siblings,docId);
 
     dFoot.hidden = !isMob();
     dPrev.style.visibility = 'hidden';
@@ -8004,14 +8056,17 @@
 
     try {
       const resp = await deskFetch(`/api/doc?id=${encodeURIComponent(docId)}`, { cache: 'no-store' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) throw new Error(resp.status===403?'本机链接已失效。请让助手重新打开工作台。':
+        '可以先看其他底稿，或让助手核对这份文件。');
       const doc = await resp.json();
       if (seq !== state.drawerReqSeq || drawer.hidden) return; // P1-8 race guard!
 
-      dKicker.textContent = doc.tag || '关联底稿';
-      dTitle.textContent = doc.title;
+      const position=siblings.findIndex(s=>s.id===docId);
+      const count=position>=0 && siblings.length>1?'　'+(position+1)+' / '+siblings.length:'';
+      dKicker.textContent=(doc.tag || '关联底稿')+count;
+      dTitle.textContent=doc.title;
       dMeta.textContent=[doc.rel_path,doc.updated_at].filter(Boolean).join(' · ');
-      dMeta.hidden = false;
+      dMeta.hidden=!dMeta.textContent;
       dBody.innerHTML = doc.html;
       if((doc.material_id||doc.file)&&!demo){
         const b=document.createElement('button');b.className='notes-btn';b.dataset.raw=doc.material_id||doc.file;b.textContent='查看原件副本';dBody.append(b);
@@ -8052,8 +8107,10 @@
       }
     } catch (err) {
       if (seq !== state.drawerReqSeq || drawer.hidden) return;
-      dTitle.textContent = '底稿读取失败';
-      dBody.innerHTML = `<p>无法读取该底稿：${esc(err.message)}</p>`;
+      dTitle.textContent=siblings.find(s=>s.id===docId)?.title || '关联底稿';
+      dBody.innerHTML='<div class="doc-error"><h3>暂时打不开这份底稿</h3><p role="alert">'+
+        esc(localMessage(err))+'</p><button type="button" class="notes-btn" data-retry-doc>重新读取</button></div>';
+      dBody.querySelector('[data-retry-doc]').onclick=()=>openDraftDrawer(docId,opts);
     }
   }
 
