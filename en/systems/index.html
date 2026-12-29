@@ -9,9 +9,9 @@
 <title>Why check inventory twice if the book was available? · Interview Notes · Project interview practice</title>
 <meta name="description" content="Grouped editions by title, showed store availability and rechecked stock at submission. Use your AI assistant to turn real projects into a personal story bank. Practice explaining your decisions and the evidence behind them.">
 <link rel="canonical" href="https://nevery-qiao.github.io/interview-workbench/en/systems/">
-<link rel="alternate" hreflang="zh-CN" href="https://nevery-qiao.github.io/interview-workbench/systems/">
+<link rel="alternate" hreflang="zh-CN" href="https://nevery-qiao.github.io/interview-workbench/practice/systems/">
 <link rel="alternate" hreflang="en" href="https://nevery-qiao.github.io/interview-workbench/en/systems/">
-<link rel="alternate" hreflang="x-default" href="https://nevery-qiao.github.io/interview-workbench/systems/">
+<link rel="alternate" hreflang="x-default" href="https://nevery-qiao.github.io/interview-workbench/practice/systems/">
 <meta property="og:site_name" content="面试手记 · Interview Notes">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nevery-qiao.github.io/interview-workbench/en/systems/">
@@ -27,36 +27,17 @@
 <script defer src="../../practice.js"></script>
 </head>
 <body>
-<a class="skip" href="#practice">Skip to practice</a>
-<header class="mast wrap">
-  <a class="logo" href="../../en/"><img width="35" height="35" alt="" src="../../mark.svg">Interview Notes</a>
-  <nav aria-label="Navigation">
-    <a class="navdemo" href="https://github.com/Nevery-qiao/interview-workbench/blob/main/README.en.md">Guide</a>
-    <a class="navsheet" href="../../project-review-en.pdf">Project interview worksheet</a>
-    <a href="../../systems/" hreflang="zh-CN" id="language">中文</a>
-    <a class="repo" href="https://github.com/Nevery-qiao/interview-workbench" aria-label="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.8-.26.8-.57v-2.24c-3.25.71-3.94-1.37-3.94-1.37-.52-1.36-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.18.08 1.79 1.21 1.79 1.21 1.04 1.78 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.33-1.3-5.33-5.81 0-1.28.45-2.33 1.2-3.15-.12-.29-.52-1.49.12-3.1 0 0 .98-.32 3.2 1.2a11 11 0 0 1 5.84 0c2.23-1.52 3.21-1.2 3.21-1.2.63 1.61.24 2.81.12 3.1.75.82 1.2 1.87 1.2 3.15 0 4.52-2.74 5.5-5.35 5.8.42.37.8 1.08.8 2.18v3.25c0 .31.21.68.81.56A11.6 11.6 0 0 0 12 .7Z"/></svg> GitHub <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
-  </nav>
+<header class="mast">
+  <a class="brand" href="../../"><img width="29" height="29" alt="" src="../../mark.svg">Interview Notes</a>
+  <nav aria-label="Navigation"><a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/README.en.md">Guide</a>
+    <a href="../../practice/systems/" hreflang="zh-CN" id="language">中文</a>
+    <a href="https://github.com/Nevery-qiao/interview-workbench">GitHub</a></nav>
 </header>
-<main>
- <section class="hero wrap">
-   <div class="intro">
-     <div class="kicker"><span></span>One story, three follow-ups</div>
-     <h1>Can your résumé<br>stand up to<br><em>follow-up questions?</em></h1>
-     <p class="pitch">Use your AI assistant to turn real projects into a personal story bank. Practice explaining your decisions and the evidence behind them.</p>
-     <div class="get">
-       <a class="solid" href="#start">Start with my project <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
-       <a class="textlink" href="../../demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0">Demo in Chinese <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
-     </div>
-     <p class="local"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M12 3 4 6v6c0 4 3 7 8 10 5-3 8-6 8-10V6l-8-3Zm-4 9 3 3 5-6"/></svg> Fictional examples. No login or résumé upload.</p>
-   </div>
-   <div class="deck" id="practice">
-    <nav class="switch" aria-label="Choose a story"><a href="../../en/#practice">Growth</a><a href="../../en/systems/#practice" aria-current="page">Systems</a><a href="../../en/operations/#practice">Operations</a><a href="../../en/campus/#practice">Campus</a></nav>
-    <article class="paper">
-       <div class="quote">
-          <div class="caps">Sample résumé<span class="label">Cross-store inventory</span></div>
-          <p>Grouped editions by title, showed store availability and <mark>rechecked stock at submission</mark>.</p>
-       </div>
-       <div class="turns"><section class="turn" id="q1">
+<main id="practice">
+  <div class="label">Interview Notes · Optional exercise</div>
+  <h1>Cross-store inventory</h1>
+  <p class="claim">Grouped editions by title, showed store availability and <mark>rechecked stock at submission</mark>.</p>
+  <section class="turn" id="q1">
           <div class="question-tag"><b>Q1</b>Changing state</div>
           <h2 tabindex="-1">Why check inventory twice if the book was available?</h2>
           <p class="try">Say your answer out loud before you peek.</p>
@@ -67,53 +48,24 @@
               <a class="textlink" href="../../demo/#catalog/tab/check?ref=work%2Fstock">Source in Chinese <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a></div></details>
             <a href="../../en/systems/unknown-stock/#practice" class="next">Next <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
           </div>
-        </section></div>
-       <div class="pager">
-          <div class="dots" aria-label="Choose a question"><a href="../../en/systems/#practice" aria-label="Q1" aria-current="step">1</a><a href="../../en/systems/unknown-stock/#practice" aria-label="Q2">2</a><a href="../../en/systems/last-copy/#practice" aria-label="Q3">3</a></div>
-          <button class="linkbutton share" data-copy="share" data-reset="Share this question"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2"/></svg><span>Share this question</span></button>
-       </div>
-    </article>
-   </div>
- </section>
- <div class="below">
-  <section class="tools wrap" id="start">
-    <div class="shelf">
-       <div>
-          <div class="kicker"><span></span>Practice on your own</div>
-          <h2>Try your own project</h2>
-          <p>Pick one bullet from your résumé. What did you own? Why did you make that decision? What evidence supports the result? Try the worksheet or ask your local assistant.</p>
-       </div>
-       <div class="links">
-          <a class="sheet" href="../../project-review-en.pdf"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/></svg> <strong>Project interview worksheet</strong> <span>PDF · A4</span> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
-          <a class="sheet" href="../../project.md" download><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="m4 15-1 6 6-1L21 8l-5-5L4 15Zm9-9 5 5"/></svg> <strong>Editable story template</strong> <span>Markdown</span> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M5 17v4h14v-4M12 3v13m-5-5 5 5 5-5"/></svg></a>
-       </div>
-    </div>
-    <div class="starter">
-       <div class="mode">
-          <h3>Ask your local AI assistant</h3>
-          <button class="linkbutton" data-copy="prompt" data-reset="Copy prompt"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg> <span>Copy prompt</span></button>
-       </div>
-       <pre id="prompt">Install Interview Notes from https://github.com/Nevery-qiao/interview-workbench.
+        </section>
+  <div class="pager">
+    <div class="dots" aria-label="Choose a question"><a href="../../en/systems/#practice" aria-label="Q1" aria-current="step">1</a><a href="../../en/systems/unknown-stock/#practice" aria-label="Q2">2</a><a href="../../en/systems/last-copy/#practice" aria-label="Q3">3</a></div>
+    <button data-copy="share"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2"/></svg><span>Share this question</span></button>
+  </div>
+  <div class="resources">
+    <a href="../../">Open the workbench in Chinese <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
+    <a href="../../project-review-en.pdf">Project interview worksheet (PDF)</a>
+  </div>
+  <details class="setup"><summary>Ask your local AI assistant</summary>
+    <p>Requires a local assistant with shell and file access, such as Codex or Claude Code, plus Python 3.9+. The desktop reader and skills are currently in Chinese. <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/README.en.md">English guide</a></p>
+    <pre id="prompt">Install Interview Notes from https://github.com/Nevery-qiao/interview-workbench.
 Read AGENTS.md and docs/install.md first. Check for an existing install and preserve my files. Install both skills and verify the local link.
 Then ask about one project, one question at a time. Reply in English. Only save material after my approval and independent reviews.</pre>
-       <p>Requires a local assistant with shell and file access, such as Codex or Claude Code, plus Python 3.9+. The desktop reader and skills are currently in Chinese. <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/README.en.md">English guide <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M6 18 18 6M7 6h11v11"/></svg></a></p>
-    </div>
-  </section>
-  <section class="story wrap">
-   <div class="story-main">
-     <div class="kicker"><span></span>One story, many interviews</div>
-     <h2>Keep the evidence. Change the questions.</h2>
-     <p>A first round might probe why you paused a rollout. A second might ask about other locations. Both can point to one reviewed project, with separate priorities and follow-ups. The workbench demo is in Chinese.</p>
-     <a href="../../demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0" class="textlink">Open the case in Chinese <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
-   </div>
-   <a href="../../demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0" class="picture"><img src="../../preview.png" loading="lazy" alt="The Chinese workbench showing a project, a follow-up and a source passage" width="1350" height="840"></a>
-  </section>
- </div>
+    <button data-copy="prompt"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span>Copy prompt</span></button>
+  </details>
+  <footer>Fictional examples. This exercise collects no answers. Hosted by GitHub Pages.</footer>
 </main>
-<footer class="wrap">
- <small>Fictional examples. This exercise collects no answers. Hosted by GitHub Pages.</small>
- <div><a href="https://github.com/Nevery-qiao/interview-workbench">Source code</a> <a href="https://github.com/Nevery-qiao/interview-workbench/issues/new/choose">Report an issue</a> <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/LICENSE">MIT</a></div>
-</footer>
 <div class="notice" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
