@@ -35,7 +35,7 @@
 </header>
 <main id="practice">
   <div class="section-head"><div class="label">项目追问练习</div>
-    <nav class="dots" aria-label="选择追问"><a href="../../practice/campus/#practice" aria-label="第 1 问" aria-current="step">1</a><a href="../../campus/real-need/#practice" aria-label="第 2 问">2</a><a href="../../campus/no-metrics/#practice" aria-label="第 3 问">3</a></nav></div>
+    <nav class="dots" aria-label="选择追问"><a href="../../practice/campus/#practice" aria-label="第 1 问 · 个人贡献" aria-current="step"><span>1</span><span>个人贡献</span></a><a href="../../campus/real-need/#practice" aria-label="第 2 问 · 问题判断"><span>2</span><span>问题判断</span></a><a href="../../campus/no-metrics/#practice" aria-label="第 3 问 · 没有数据"><span>3</span><span>没有数据</span></a></nav></div>
   <h1>校园闲置教材交换</h1>
   <p class="claim">和同学一起维护二手书单，先核对了<mark>两门课的教材版本</mark>。</p>
   <section class="turn" id="q1">
@@ -47,19 +47,21 @@
             <div class="answer"><h3>我核对教材版次，大家一起维护书单。</h3><p>书单是大家一起维护的。我负责整理课程和教材版本的对应关系，先找两门课的任课老师核对指定教材和版次。这样同学拿到一本旧书时，可以先判断这门课能不能用。</p>
               <p class="you"><strong>换成你的项目</strong>团队项目里，哪一步是你亲手完成的？谁接着用了它？</p>
               <a class="textlink" href="../../demo/#school?ref=role%2Fverify">在工作台核对原文 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a></div></details>
-            <a href="../../campus/real-need/#practice" class="next">下一问 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
+            <a href="../../campus/real-need/#practice" class="next" title="群里搜一下书名不就行了吗？">下一问<small>· 问题判断</small> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
           </div>
         </section>
   <div class="pager">
-    <a href="../../">回到工作台示例 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
+    <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/practice.md">查看全部练习 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
     <button data-copy="share"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2"/></svg><span>复制题目链接</span></button>
   </div>
 
   <details class="setup"><summary>怎样让助手帮我练自己的项目？ <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></summary>
-    <p>需要能在本机读写文件和执行命令的助手，如 Codex 或 Claude Code，以及 Python 3.9 及以上版本。 <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/install.md">安装与备份</a></p>
-    <pre id="prompt">请安装面试手记 https://github.com/Nevery-qiao/interview-workbench
-先读 AGENTS.md 和 docs/install.md，检查已有安装并保留我的资料。装好两份技能，验证后给我本机链接。
-然后和我聊一段经历，一次只问一题。等我确认收录范围、通过审阅后再写进工作台。</pre>
+    <p>回到你常用的 AI 助手，讲一段做过的事，再把下面这段发给它。想用工作台保存进度，需要助手能在本机运行命令，并装有 Python 3.9 或更高版本。 <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/install.md">安装与备份</a></p>
+    <pre id="prompt">我想用自己的经历练习面试。请针对我刚才讲的项目问我这道题。
+团队项目里，哪一步是你亲手完成的？谁接着用了它？
+先听我回答，再追问最缺证据的地方，每次只问一题。
+已安装面试手记就沿用我的资料。若需安装，项目地址是 https://github.com/Nevery-qiao/interview-workbench
+先读 AGENTS.md 和 docs/install.md。保留原有资料和技能，验证两份技能和本机链接。等我同意收录并通过审阅再写进工作台。</pre>
     <button data-copy="prompt"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span>复制开场白</span></button>
   </details>
   <footer><a href="../../project-review.pdf">项目追问自测单 (PDF)</a><span>练习使用虚构项目，页面不收集你的回答。</span></footer>
@@ -67,7 +69,7 @@
 <div class="notice" role="status" aria-live="polite" hidden></div>
 <dialog id="manual-copy" aria-labelledby="copy-label">
   <h2 id="copy-label">复制开场白</h2>
-  <pre tabindex="0"></pre><button type="button">OK</button>
+  <pre tabindex="0"></pre><button type="button">关闭</button>
 </dialog>
 </body>
 </html>

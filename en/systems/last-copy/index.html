@@ -35,7 +35,7 @@
 </header>
 <main id="practice">
   <div class="section-head"><div class="label">Interview practice</div>
-    <nav class="dots" aria-label="Choose a question"><a href="../../../en/systems/#practice" aria-label="Q1">1</a><a href="../../../en/systems/unknown-stock/#practice" aria-label="Q2">2</a><a href="../../../en/systems/last-copy/#practice" aria-label="Q3" aria-current="step">3</a></nav></div>
+    <nav class="dots" aria-label="Choose a question"><a href="../../../en/systems/#practice" aria-label="Q1 · Changing state"><span>1</span><span>Changing state</span></a><a href="../../../en/systems/unknown-stock/#practice" aria-label="Q2 · Exceptions"><span>2</span><span>Exceptions</span></a><a href="../../../en/systems/last-copy/#practice" aria-label="Q3 · Ownership" aria-current="step"><span>3</span><span>Ownership</span></a></nav></div>
   <h1>Cross-store inventory</h1>
   <p class="claim">Grouped editions by title, showed store availability and <mark>rechecked stock at submission</mark>.</p>
   <section class="turn" id="q3">
@@ -47,19 +47,21 @@
             <div class="answer"><h3>Two people can still see the same copy as available.</h3><p>I defined the user-facing states and confirmation point with the stores. Two readers could still see the same availability. I’d check with engineering how the final reservation is made exclusive and how retries work. I can’t claim a particular backend implementation.</p>
               <p class="you"><strong>For your own project</strong>Which contract did you define? What do you still need to verify?</p>
               <a class="textlink" href="../../../demo/#catalog/tab/hold?ref=work%2Frace">Source in Chinese <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a></div></details>
-            <a href="../../../en/systems/#practice" class="next">Restart <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
+            <a href="../../../en/systems/#practice" class="next" title="Why check inventory twice if the book was available?">Restart<small>· Changing state</small> <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
           </div>
         </section>
   <div class="pager">
-    <a href="../../../">Open the workbench in Chinese <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
+    <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/practice.md">Browse all questions <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M3 12h17m-6-6 6 6-6 6"/></svg></a>
     <button data-copy="share"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2"/></svg><span>Copy question link</span></button>
   </div>
 
   <details class="setup"><summary>How do I practice with my own project? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></summary>
-    <p>Requires a local assistant with shell and file access, such as Codex or Claude Code, plus Python 3.9+. The desktop reader and skills are currently in Chinese. <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/README.en.md">English guide</a></p>
-    <pre id="prompt">Install Interview Notes from https://github.com/Nevery-qiao/interview-workbench.
-Read AGENTS.md and docs/install.md first. Check for an existing install and preserve my files. Install both skills and verify the local link.
-Then ask about one project, one question at a time. Reply in English. Only save material after my approval and independent reviews.</pre>
+    <p>Tell your assistant about a project, then send the prompt below. Saving progress requires a local assistant with shell and file access and Python 3.9+. The reader and skills are in Chinese. <a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/README.en.md">English guide</a></p>
+    <pre id="prompt">Ask me this about the project I just described.
+Which contract did you define? What do you still need to verify?
+Wait for my answer. Ask one follow-up at a time, starting with the claim that most needs evidence. Reply in English.
+Reuse my existing Interview Notes workspace. If installation is needed, use https://github.com/Nevery-qiao/interview-workbench.
+Read AGENTS.md and docs/install.md. Preserve my files and skills. Verify both skills and the local link. Save only after I approve and independent reviewers agree.</pre>
     <button data-copy="prompt"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span>Copy prompt</span></button>
   </details>
   <footer><a href="../../../project-review-en.pdf">Project interview worksheet (PDF)</a><span>This fictional exercise does not collect your answers.</span></footer>
@@ -67,7 +69,7 @@ Then ask about one project, one question at a time. Reply in English. Only save 
 <div class="notice" role="status" aria-live="polite" hidden></div>
 <dialog id="manual-copy" aria-labelledby="copy-label">
   <h2 id="copy-label">Copy prompt</h2>
-  <pre tabindex="0"></pre><button type="button">OK</button>
+  <pre tabindex="0"></pre><button type="button">Close</button>
 </dialog>
 </body>
 </html>
