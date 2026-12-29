@@ -45,6 +45,19 @@ For Claude Code use `--agent claude` instead. For another local assistant use `-
 
 Send the posting and the résumé you submitted to your assistant. Ask it to explain the role first, then decide together which projects matter and what could be challenged. You can rehearse before you save anything. Ask the assistant to keep a progress record if you want to resume later. Once a project has been approved and reviewed, the workbench links it to each interview that draws on it.
 
+## Find your way around the Chinese reader
+
+The first time you open your own workspace, look for **从一段经历开始**. If you see the bookstore project instead, you are viewing the example. Ask the assistant that installed Interview Notes to reopen your local workspace.
+
+| Label | What you can do |
+| --- | --- |
+| 工作总表 | Open a project. Expand a decision to check the evidence behind it. |
+| 全部面试 | Choose an interview and a round. The résumé switcher sets a reference for this round only. |
+| AI 开场白 | Copy a prompt for the project or question on screen. Paste it into your assistant when you are ready. |
+| 材料箱 | Keep a local copy of a file. Tell your assistant which files it may read. |
+| 备战总账 | Revisit decisions, unresolved questions and actual rehearsal notes for each interview. |
+| 更多 → 改稿 | Save a draft with **暂存草稿**. Use **查看差异** to compare it with the original. Ask your assistant to review the changes you want to keep. |
+
 ## Before you share anything
 
 - Keep the returned URL private. The local app stores your data in `~/.interview-notes/`, outside this repository. Back up that folder and any edited skills before upgrading.

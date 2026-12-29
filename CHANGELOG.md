@@ -1,5 +1,16 @@
 # 版本记录 · Release notes
 
+## [v0.6.3](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.3) · 2026-12-29
+
+- [使用指南](https://nevery-qiao.github.io/interview-workbench/#start)用同一段经历演示安装、收录和两轮面试。已收到邀请可以跳到选项目。安装后打开示例，能看到怎样回到自己的资料库。
+- 在本机工作台点「AI 开场白」，能按正在看的场次、问题、项目或简历继续聊。备战总账优先展开本轮，分开显示讨论结论、原话、仍有疑问的地方和试讲反馈。
+- [简历示例](https://nevery-qiao.github.io/interview-workbench/#resume/research)显示版本名和项目入口。切换窗口宽度时保留在读的问题与改稿。手机从本场简历打开项目仍在当前轮次。
+- 搜索支持从本场题目或项目开始，找不到时可以清空或重新查底稿。表格区分合计行，流程图按步骤核对。材料箱能筛选待整理的文件，图片预览失败时仍可下载副本。
+- 修复两个窗口交叉改稿时可能覆盖未读修改的问题。暂存冲突时保留输入并显示另一份草稿。移除草稿前核对版本，原文、审阅和收录规则不变。见[双窗口复现测试](https://github.com/Nevery-qiao/interview-workbench/blob/v0.6.3/tests/draft_browser.py)。
+- [中英文练习](docs/practice.md)列出每问的重点。展开思路后可以直接练下一题，也可以复制适合这道题的开场白，换成自己的经历。
+
+升级前请按[升级与恢复](docs/install.md)备份自己的资料和已有技能。更新示例或下载新包不会替换电脑上的安装。
+
 ## [v0.6.2](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.2) · 2026-12-29
 
 - [使用指南](https://nevery-qiao.github.io/interview-workbench/#start)用同一个书屋项目演示安装、收录、按岗位选项目、一面和复试、面后复盘。左栏的五个步骤在同页定位。

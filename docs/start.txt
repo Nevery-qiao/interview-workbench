@@ -11,10 +11,12 @@
 安装后直接接着聊
 平时可以说“整理刚才讨论的项目，帮我分清自己负责什么”。
 有面试时直接发岗位截图和简历，请助手先判断这份工作要解决什么问题。
-打开助手发来的本机链接，查看自己的经历和面试安排。
+打开助手发来的本机链接，第一次应该看到「从一段经历开始」。
+手上有工作文档、PDF 或照片，可以直接发给助手。想在本机留副本，打开「材料箱」。
+想接着上次的问题聊，点「AI 开场白」，复制后发回刚才的对话。
 
 想先看看
 双击 index.html，打开「使用指南」。点“首次借阅率上升，暂缓推广”看数字，从第 04 节打开一面和复试，用同一段经历准备两轮面试。
-这份示例不连接你的资料，刷新后还原。在线版 https://nevery-qiao.github.io/interview-workbench/
+这份示例不连接你的资料。刷新后，示例中的临时改稿会清空。在线版 https://nevery-qiao.github.io/interview-workbench/
 实际操作见 docs/journey.md，更多使用说明见 docs/guide.md。
 English setup instructions are in README.en.md.

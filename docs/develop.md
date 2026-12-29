@@ -10,6 +10,7 @@
 | --- | --- |
 | desktop/app.js、app.css、reader.css、template.html | 工作总表、场次、简历、引用、多层提词、改稿、检索和阅读位置 |
 | desktop/host.js、host.css | 示例、连接凭据、使用说明、对话开场白、材料箱和总账 |
+| desktop/workflow.js、workflow.css | 流程图的步骤、两路输入、判断与交付对象 |
 | desktop/demo.json | 可执行的虚构多场次样例，演示各级原文与引用 |
 | companion/library.py | 组装目录、原文、简历、附件、搜索索引和兼容数据 |
 | companion/study_contract.py | 声明式接入场次，验证原卡页签、段落、追问、讨论及跳转关系 |
@@ -20,6 +21,10 @@
 | src/ | 历史离线记录兼容，未打包进本机应用 |
 
 正式内容按本机 SQLite 事务更新。项目、章节、专题、简历、问答各有稳定标识。新场次作为附带 prep_plan 的组使用已发布的项目。不需要为每一场改前端。浏览器暂存不改原文，批准的候选须与审核时的正式版本、草稿和审阅记录相符。独立身份和用户原话由执行者真实提供，本机程序只能检查记录一致性，无法认证提交者身份。
+
+改稿窗口要保留用户打开该段时看到的版本。暂存其他段落不能更新这一段的版本。移除多处草稿前，先核对界面显示的清单与服务器当前清单，提交时仍由事务检查版本。两个窗口的验收见 `tests/draft_browser.py`。
+
+总账的命令行和默认接口继续提供 Markdown。阅读页用 `GET /api/progress?view=reader` 取同一份报告的显示字段，保留原有访问检查。用户的正文里即使有标题、星号或“已收录”这样的字样，也不改变讨论状态。
 
 ## 可复现检查
 
@@ -38,6 +43,7 @@ python3 scripts/package_practice.py
 ```sh
 python3 tests/first_use.py
 python3 tests/reader_browser.py
+python3 tests/draft_browser.py
 python3 tests/reading_refresh.py
 python3 tests/browser.py --channel webkit
 python3 tests/agent_browser.py --channel webkit
