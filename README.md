@@ -44,9 +44,9 @@ https://github.com/Nevery-qiao/interview-workbench
 2. [一面问为什么没有推广](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0)，你可以直接查两批读者的活动条件。
 3. [复试问新门店能否沿用结果](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-second/item/second-book/tab/root?ask=proof-again)，还是这份项目，复试有自己的问法。
 
-下图是工作台实录。搜 `41%` 核对人数，从「全部资料」打开通用方法，再回到刚才的问题。
+这段工作台实录从使用指南开始。展开项目、进入一面核对取书人数，再回到复试，看新门店还要比较什么。
 
-[![在当前面试中查数字、看方法、回到原题](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0)
+[![从工作总表的试点记录，到一面与业务复试的不同问题](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/)
 
 ## 什么时候会保存？
 

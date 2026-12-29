@@ -145,6 +145,20 @@ def exercise(browser, base, shots=None, live=False):
         expect(page.locator("#app")).to_contain_text(case["zh"]["name"])
         page.locator(".local-tools [data-home]").click()
         expect(page.locator(".example-story")).to_be_visible()
+    for lang in ("zh", "en"):
+        page.goto(base + site.path(lang, "growth"))
+        page.evaluate("""() => {
+          navigator.clipboard.writeText = async () => { throw Error("blocked") }
+        }""")
+        for kind in ("share", "prompt"):
+            if kind == "prompt":
+                page.locator(".setup summary").click()
+            page.locator(f'[data-copy="{kind}"]').click()
+            expect(page.locator("#manual-copy")).to_be_visible()
+            text = page.evaluate("String(window.getSelection())")
+            assert site.REPO in text if kind == "prompt" else text == site.SITE + site.path(lang, "growth")
+            page.keyboard.press("Escape")
+            expect(page.locator("#manual-copy")).not_to_be_visible()
     for alias in ("#practice", "demo/"):
         page.goto(base + alias)
         expect(page.locator(".example-story")).to_be_visible()

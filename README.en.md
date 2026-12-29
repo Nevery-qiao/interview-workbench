@@ -14,7 +14,7 @@ The reader, the skill instructions and the illustrated walkthrough are in Chines
 | [Interview prep skill](.agents/skills/notes-interview-prep/SKILL.md) | Goes from the role to the relevant skills, stories, likely questions and rehearsal order. In a mock interview it waits for your answer. |
 | [Desktop workbench](https://nevery-qiao.github.io/interview-workbench/demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0) | Keeps a single version of each project, with different follow-ups per interview. Search a number, check a source and return to your place. |
 
-[![The Chinese workbench in action, with the fictional bookshop project](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/demo/#book)
+[![From one project to two interviews in the Chinese workbench](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/demo/#book)
 
 <a id="start-with-your-own-project"></a>
 
@@ -67,6 +67,6 @@ Before the change, 160 of 500 new readers collected a book within seven days. Af
 
 </details>
 
-Try another case in [systems design](https://nevery-qiao.github.io/interview-workbench/en/systems/), [operations](https://nevery-qiao.github.io/interview-workbench/en/operations/) or [a student project](https://nevery-qiao.github.io/interview-workbench/en/campus/). Each link works without an account, an AI subscription or a résumé upload. Use **Share this question** to practice with a friend.
+Try another case in [systems design](https://nevery-qiao.github.io/interview-workbench/en/systems/), [operations](https://nevery-qiao.github.io/interview-workbench/en/operations/) or [a student project](https://nevery-qiao.github.io/interview-workbench/en/campus/). Each link works without an account, an AI subscription or a résumé upload. Use **Copy question link** to practice with a friend.
 
 [Printable worksheet](docs/project-review-en.pdf) · [All 12 practice questions](docs/practice.md) · [Download](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip) · [Contribute](CONTRIBUTING.md) · [Release history](CHANGELOG.md) · [MIT](LICENSE)

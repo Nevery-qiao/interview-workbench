@@ -48,30 +48,30 @@ def copy(lang):
             nav="站点导航",
             tour="回到工作台示例",
             print="项目追问自测单",
-            language="EN",
+            language="English",
             otherlang="en",
-            kicker="面试手记 · 补充练习",
+            kicker="项目追问练习",
             pitch="和 AI 助手一起复盘做过的项目，把关键决定和依据留在自己的经历库。下次面试，换个问法也能接着讲。",
             local="这是一道示例题，个人面试准备在你的 AI 助手里进行。",
             quote="项目背景",
             position="选择追问",
-            share="分享这道题",
-            to="发给本机 AI 助手",
+            share="复制题目链接",
+            to="怎样让助手帮我练自己的项目？",
             copy="复制开场白",
             prompt="请安装面试手记 "
             + REPO
             + "\n先读 AGENTS.md 和 docs/install.md，检查已有安装并保留我的资料。装好两份技能，验证后给我本机链接。\n然后和我聊一段经历，一次只问一题。等我确认收录范围、通过审阅后再写进工作台。",
             launch="需要能在本机读写文件和执行命令的助手，如 Codex 或 Claude Code，以及 Python 3.9 及以上版本。",
             guide="安装与备份",
-            note="示例均为虚构。练习页不收集答案，网站由 GitHub Pages 托管。",
+            note="练习使用虚构项目，页面不收集你的回答。",
             sheet="project-review.pdf",
             show="看回答思路",
             hide="收起回答",
-            tip="先试着说一句，再看示例。",
-            q="第{}问",
+            tip="先自己答一遍，再对照当时的决定和依据。",
+            q="第 {} 问",
             next="下一问",
             again="再练一遍",
-            proof="查看工作台原文",
+            proof="在工作台核对原文",
             label="面试手记 · 项目面试练习",
         )
     return dict(
@@ -83,24 +83,24 @@ def copy(lang):
         print="Project interview worksheet",
         language="中文",
         otherlang="zh-CN",
-        kicker="Interview Notes · Optional exercise",
+        kicker="Interview practice",
         pitch="Use your AI assistant to turn real projects into a personal story bank. Practice explaining your decisions and the evidence behind them.",
         local="Fictional examples. No login or résumé upload.",
         quote="Project context",
         position="Choose a question",
-        share="Share this question",
-        to="Ask your local AI assistant",
+        share="Copy question link",
+        to="How do I practice with my own project?",
         copy="Copy prompt",
         prompt="Install Interview Notes from "
         + REPO
         + ".\nRead AGENTS.md and docs/install.md first. Check for an existing install and preserve my files. Install both skills and verify the local link.\nThen ask about one project, one question at a time. Reply in English. Only save material after my approval and independent reviews.",
         launch="Requires a local assistant with shell and file access, such as Codex or Claude Code, plus Python 3.9+. The desktop reader and skills are currently in Chinese.",
         guide="English guide",
-        note="Fictional examples. This exercise collects no answers. Hosted by GitHub Pages.",
+        note="This fictional exercise does not collect your answers.",
         sheet="project-review-en.pdf",
         show="See reasoning",
         hide="Hide answer",
-        tip="Say your answer out loud before you peek.",
+        tip="Try your answer out loud, then check the reasoning.",
         q="Q{}",
         next="Next",
         again="Restart",
@@ -120,7 +120,8 @@ def render(data, case, lang, index):
     canonical = SITE + here
     d.update(
         navguide="使用指南" if lang == "zh" else "Guide",
-        guideurl=REPO + "/blob/main/" + ("docs/guide.md" if lang == "zh" else "README.en.md"),
+        nextcue="换成你的项目" if lang == "zh" else "For your own project",
+        guideurl=root+"#start" if lang == "zh" else REPO + "/blob/main/README.en.md",
         name=escape(item["name"]),
         root=root,
         home=root,
@@ -164,7 +165,7 @@ def render(data, case, lang, index):
           <div class="actions">
             <details><summary><span class="open-label">{d["show"]}</span><span class="close-label">{d["hide"]}</span>{icon("down")}</summary>
             <div class="answer"><h3>{escape(point)}</h3><p>{escape(answer)}</p>
-              <p class="you">{escape(ask)}</p>
+              <p class="you"><strong>{d["nextcue"]}</strong>{escape(ask)}</p>
               <a class="textlink" href="{root}demo/#{escape(href)}">{d["proof"]} {icon("arrow")}</a></div></details>
             <a href="{following}" class="next">{d["next"] if n < 3 else d["again"]} {icon("arrow")}</a>
           </div>
