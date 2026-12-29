@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -73,6 +74,8 @@ def run(folder, channel, shots):
         url = setup()
         assert urlsplit(url).hostname == "127.0.0.1"
         p = browser.new_page(viewport={"width": 1350, "height": 840})
+        p.add_init_script("""Object.defineProperty(navigator,'clipboard',{
+            configurable:true, value:{writeText:async text=>{window.copiedText=text}}})""")
         errors = []
         p.on("pageerror", lambda e: errors.append(e.stack[:270]))
         p.set_default_timeout(2900)
@@ -132,6 +135,8 @@ def run(folder, channel, shots):
             example = opened.value
             try:
                 expect(example.locator(".example-story")).to_be_visible()
+                expect(example.locator("[data-chapter=install]")).to_contain_text("安装已经完成")
+                expect(example.locator("[data-install]")).to_be_hidden()
                 assert "#key=" not in example.url and "example=1" in example.url
                 expect(example.locator(".material-list")).to_have_count(0)
                 expect(p.locator("#app")).to_contain_text("从一段经历开始")
@@ -200,6 +205,11 @@ def run(folder, channel, shots):
             sentence = "活动与新版同时上线，门店的变化不能单独算作新版的效果。"
             p.locator('textarea[name="cue"],input[name="cue"]').first.fill(sentence)
             shot("draft-entry")
+            p.locator(".local-actions [data-conversation]").click()
+            expect(panel).to_contain_text("还没有暂存")
+            expect(panel).not_to_contain_text(sentence)
+            close.click()
+            expect(p.locator('[name="cue"]').first).to_have_value(sentence)
             dialogs = []
 
             def preserve(dialog):
@@ -238,6 +248,9 @@ def run(folder, channel, shots):
             expect(app.locator(".reading-preview-note")).to_contain_text("尚未收录")
             expect(app.locator("#btn-toggle-edit")).to_have_count(0)
             shot("pending")
+            p.locator(".local-actions [data-conversation]").click()
+            expect(panel).to_contain_text("讨论候选稿")
+            close.click()
             assert row() == before
             p.reload()
             expect(app).to_contain_text(sentence)
@@ -281,6 +294,17 @@ def run(folder, channel, shots):
             assert call("ledger-show", "first")["modules"]["本场"]["status"] == "已落台"
             assert not call("inbox") and len(call("inbox", "--all")) == 2
             assert "待讨论" in app.inner_text()
+            p.locator(".local-actions [data-conversation]").click()
+            expect(panel).to_contain_text("接着准备这场面试")
+            expect(panel).to_contain_text("初禾阅读 · 增长产品经理 · 一面")
+            expect(panel).to_contain_text("为什么还不推广")
+            shot("interview-openers")
+            panel.locator("[data-copy]").first.click()
+            copied = p.evaluate('window.copiedText')
+            assert "为什么还不推广" in copied and "初禾阅读" in copied
+            assert "127.0.0.1" not in copied and "#key=" not in copied
+            close.click()
+            expect(app.locator('[data-faq-id="first-item-0-q-0"]')).to_have_class(re.compile(r".*is-open.*"))
             for material, phrase in [
                 ("card/book/root/work/stage3/child/w32", "首次借阅率上升，暂缓推广"),
                 ("faq/method/reasoning/step-4", "决定是否扩大试点"),

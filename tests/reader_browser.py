@@ -162,6 +162,10 @@ def guide(s):
     expect(story.locator(".guide-ledger")).to_contain_text("待讨论")
     expect(loc("#notes-dialog")).not_to_be_visible()
     s.shot("guide")
+    loc("[data-guide-skip]").click()
+    expect(loc('[data-chapter="job"] h2')).to_be_in_viewport()
+    assert p.url.endswith("#start")
+    s.shot("guide-job")
     desktop = s.width > 900
     outline = "#sb-nav" if desktop else "#mob-nav"
     for index, key in enumerate(("install", "project", "job", "rounds", "review")):
@@ -180,6 +184,15 @@ def guide(s):
     expect(loc("#s-input")).to_have_value("41%")
     expect(loc("#s-body")).to_contain_text("借阅")
     loc("#s-close").click()
+    p.evaluate("()=>{navigator.clipboard.writeText=async text=>{window.installer=text}}")
+    install = loc("[data-install]")
+    show = loc('[data-reveal="install-copy"]')
+    install.scroll_into_view_if_needed()
+    initial = show.bounding_box()
+    install.click()
+    expect(install).to_contain_text("已复制")
+    assert p.evaluate("window.installer") == loc("#install-copy").text_content()
+    assert abs(initial["x"] - show.bounding_box()["x"]) < 2
     p.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}}")
     p.locator("[data-install]").click()
     expect(loc("#install-copy")).to_be_visible()

@@ -180,8 +180,34 @@ function opener(text, label = '复制开场白') {
   return (
     '<div class="starter"><p>' +
     escapeText(text) +
-    '</p><button type="button" data-copy>'+notesIcon('copy')+'<span>' + escapeText(label) + '</span></button></div>'
+    '</p><button type="button" data-copy aria-live="polite">'+notesIcon('copy')+'<span>' + escapeText(label) + '</span></button></div>'
   )
+}
+// Keep the next control still while the message changes, even in a narrow guide.
+async function copyForAssistant(button) {
+  const id=button.dataset.copy
+  const text=id ? byID(id) : button.previousElementSibling
+  if (!text) return
+  if (!button.dataset.label) button.dataset.label=button.textContent.trim()
+  const label=button.dataset.label
+  const display=(icon,message)=>{
+    button.innerHTML=notesIcon(icon)+'<span>'+escapeText(message)+'</span>'
+  }
+  clearTimeout(button._copyReset)
+  let manual=false
+  try {
+    await navigator.clipboard.writeText(text.textContent)
+    display('yes',id?'已复制指令':'已复制')
+  } catch {
+    manual=true
+    if (id && text.hidden) document.querySelector('[data-reveal="install-copy"]')?.click()
+    if (!text.isConnected) return
+    const selection=window.getSelection()
+    selection?.selectAllChildren(text)
+    display('copy',selection?.toString()?'请手动复制':'请选中复制')
+    text.scrollIntoView({block:'nearest'})
+  }
+  button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
 }
 const install =
   '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。检查已有安装，保留我的资料和其他技能。验证两份技能和工作台后，把本机链接发给我。等我明确同意收录并通过审阅后再写入。'
@@ -377,11 +403,47 @@ async function original(id, container) {
     container.parentElement.append(img)
   } else saveAs(meta.name, blob)
 }
+function conversationPanel({scene, project, resume, subject, question, candidate, editing}) {
+  const topic = project ? '「' + project + '」' : ''
+  const section = subject ? '「' + subject + '」' : ''
+  const label = [scene, resume, project].filter(Boolean).join('　/　')
+  const role = scene ? '我在准备「' + scene + '」。' : ''
+  const focus = [topic, section].filter(Boolean).join('里的')
+  const ask = question && subject ? '“' + subject.replace(/[。]$/, '') + '”' : ''
+  const doc = resume ? '请按「' + resume + '」准备，不要推断我实际投递了哪个版本。' : ''
+  const intent = candidate ? '请先和我核对这份候选稿，只讨论，不写进正式记录。' : ''
+  const first = candidate ? ['讨论候选稿', role + doc + (focus ? '我想看' + focus + '。' : '') + intent] :
+    resume ? ['核对简历', role + doc + '对照面试手记已有的项目原文，找出简历里最值得准备的一个问题，告诉我为什么。'] :
+    scene ? ['接着准备这场面试', role +
+      (ask ? '请对照'+(topic || '工作台')+'的原文，接着讨论'+ask+'这道题。' :
+        focus ? '请看'+focus+'的原文，帮我梳理这轮最值得讲的决定。' : '请先看本场总账，从上次没有聊完的地方继续。') +
+      '已经确认的内容不用重问。'] :
+    section && !project ? ['复习这道题', '请打开面试手记里的' + section + '，先按原文回答，再帮我找一个能说明这点的项目。'] :
+    ['整理项目', topic ? '帮我复盘面试手记里的' + focus + '。先用原文梳理我做的决定和依据，只追问最需要补充的一处。' : startProject]
+  const practice = role + doc + '请你当面试官，' +
+    (ask ? '先问我'+ask : focus ? '先就'+focus+'问我一个问题。' : '一次只问我一题。') +
+    '等我回答后再追问，不要提前给答案。'
+  const prompts = scene ?
+    [first, ['模拟试讲', practice], ['面后复盘', '我刚面完「' + scene +
+      '」。我会把实际问法和当时的回答发给你，先找出哪一点没讲清，再对照原文看看怎么补。']] :
+    [first, ['准备新面试', startInterview], ['模拟试讲', practice]]
+  const block=([heading,text])=>'<section class="starter-group"><h3>'+escapeText(heading)+'</h3>'+opener(text)+'</section>'
+  popup(
+    '和 AI 助手接着聊',
+    (label ? '<p class="conversation-context">'+escapeText(label)+'</p>' : '')+
+    '<p class="panel-intro">选一句发给安装了面试手记的助手。</p>'+
+    (editing ? '<p class="panel-warn">正在修改的字还没有暂存，助手现在只能看到原文和已保存的草稿。</p>' : '')+
+    prompts.map(block).join('')+
+    (scene ? '<details class="another-session"><summary>准备另一场面试</summary>'+opener(startInterview)+'</details>' : '')+
+    '<p class="panel-note">不会自动发送。粘贴后可以先删掉不便分享的内容。</p>',
+  )
+}
+
 function installTools() {
   const nav = document.createElement('div')
   nav.className = 'local-tools'
   nav.innerHTML =
-    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation>'+notesIcon('interview')+
+    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation aria-label="复制给助手的开场白">'+notesIcon('interview')+
       '开场白</button><button type="button" data-materials>'+notesIcon('files')+
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
@@ -449,45 +511,7 @@ function installTools() {
         )
       else location.hash = 'resume/' + docs[0].id
     }
-    if (d.conversation !== undefined) {
-      const root = byID('app')
-      const current=root.querySelector('h1')?.textContent?.trim().slice(0,70)
-      const topic=['start','library','study','sessions','career','resume'].includes(root.dataset.cardId) ? '' : current
-      popup(
-        '在你的 AI 助手里接着聊',
-        '<p class="panel-intro">复制一句话，发给安装了面试手记的助手。你也可以直接在原来的对话里继续。</p>'+
-        '<h3>整理项目</h3>'+opener(topic?'请看面试手记中「'+topic+'」的原文，帮我检查关键决定和依据。先讨论，不改工作台。':startProject)+
-        '<h3>准备新面试</h3>'+opener(startInterview)+
-        '<h3>模拟试讲</h3>'+opener('请当面试官，根据'+(topic?'「'+topic+'」和':'')+'这轮岗位要求问我一个问题。等我回答后再追问。')+
-        '<p class="panel-note">讨论不会覆盖原文。你同意收录的部分通过审阅后，助手会把相应的本机链接发给你。</p>',
-      )
-    }
-    if (d.copy !== undefined) {
-      const el = d.copy ? byID(d.copy) : b.previousElementSibling
-      if (!b.dataset.label) b.dataset.label=b.textContent.trim()
-      b.setAttribute('aria-live','polite')
-      try {
-        await navigator.clipboard.writeText(el.textContent)
-        if (d.copy) {
-          b.innerHTML=notesIcon('yes')+'<span>已复制，发给你的助手</span>'
-          clearTimeout(b._copyReset)
-          b._copyReset=setTimeout(()=>{
-            b.innerHTML=notesIcon('copy')+'<span>复制安装指令</span>'
-          }, 3300)
-        } else {
-          const original=b.dataset.label || b.textContent.trim()
-          b.dataset.label=original
-          b.innerHTML=notesIcon('yes')+'<span>已复制</span>'
-          clearTimeout(b._copyReset)
-          b._copyReset=setTimeout(()=>b.innerHTML=notesIcon('copy')+'<span>'+escapeText(original)+'</span>',3100)
-        }
-      } catch {
-        clearTimeout(b._copyReset)
-        if (el.hidden && d.copy) document.querySelector('[data-reveal="install-copy"]')?.click()
-        window.getSelection().selectAllChildren(el)
-        b.textContent = '已选中，请手动复制'
-      }
-    }
+    if (d.copy !== undefined) await copyForAssistant(b)
   })
 }
 window.addEventListener('hashchange', () => {

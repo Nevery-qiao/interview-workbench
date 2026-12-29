@@ -81,3 +81,20 @@
   .example-workbench .mob-head-kicker::before { content:'示例 · '; color:var(--muted); }
   #notes-dialog button,.starter [data-copy] { min-height:39px; }
 }
+.conversation-context {
+  color:var(--accent); line-height:1.6; font-weight:600; font-size:var(--text-ui);
+  border-left:3px solid var(--accent-line); padding:4px 0 4px 12px;
+}
+#notes-dialog > section > .conversation-context { margin-top:20px; }
+#notes-dialog .conversation-context + .panel-intro { margin-top:10px; }
+#notes-dialog .panel-warn { background:var(--warm-paper); color:var(--warm); font-size:var(--text-ui); padding:10px 14px; border-radius:7px; }
+#notes-dialog .starter-group { margin:22px 0 16px; }
+#notes-dialog .starter-group + .starter-group { border-top:1px solid var(--line); margin-top:12px; padding-top:15px; }
+#notes-dialog .starter-group + .starter-group h3 { margin-top:0; }
+#notes-dialog .starter-group + .starter-group .starter { padding:0; background:transparent; border:none; }
+#notes-dialog .starter-group + .starter-group .starter p { font-size:14px; line-height:1.78; }
+#notes-dialog .starter-group h3 { font-size:16px; line-height:1.44; }
+#notes-dialog .starter-group .starter { margin:9px 0 0; }
+.another-session { border-top:1px solid var(--line); padding-top:12px; margin-bottom:12px; }
+.another-session summary { cursor:pointer; width:fit-content; font-size:var(--text-ui); color:var(--accent); padding:6px 0; }
+#notes-dialog .starter [data-copy] { font-weight:585; }

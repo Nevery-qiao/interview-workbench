@@ -1335,12 +1335,53 @@
     if (target.dataset.switchTo) selectScene(target.dataset.switchTo);
   });
 
+  // Only use titles from the record the person is actually reading. The
+  // prompt remains visible and editable in their own assistant after copying.
+  function currentConversation() {
+    const doc=state.view==='resume' ? selectedResume(desk.resumeId) : null;
+    const inScene=sessionGroup() || (doc && book.current && desk.lastVisit.has(desk.group));
+    const session=inScene ? book.current : null;
+    const scene=session ? [session.name,session.role,session.round].filter(Boolean).join(' · ') : '';
+    const card=state.view==='card' ? state.cardMap.get(state.activeCardId) :
+      caseProjectOpen() ? state.cardMap.get(book.project.id) : null;
+    const project=card?.title || currentProject()?.title || '';
+    const section=card?.tabs?.find(t=>t.id===state.activeTabByCard[card.card_id])?.short;
+    const ask=new URLSearchParams(location.hash.split('?')[1]).get('ask');
+    const current=state.view==='faq'?refIndex.byEdit.get(state.faqReader?.key):null;
+    const match=ask ? currentProject()?.children?.find(q=>q.id===ask || q.id+'-more'===ask) : null;
+    const question=match ? (ask===match.id?match.title:match.review_part?.title) :
+      !current?.item?.review_card ? current?.title : '';
+    const part=[...appEl.querySelectorAll('.leaf.is-open')].find(leaf=>{
+      const rect=leaf.getBoundingClientRect();
+      return rect.top<mainWrap.clientHeight && rect.bottom>90 && !leaf.closest('.section-questions');
+    });
+    const paragraph=part?.querySelector('.leaf-name')?.textContent?.trim();
+    const title=question || paragraph || section || '';
+    return {
+      scene,
+      resume:doc?.label || '',
+      project,
+      subject:title===project?'':title,
+      question:Boolean(question),
+      candidate:Boolean(preview),
+      editing:!!state.activeEditKey,
+    };
+  }
+
+  if (connected && !demo) {
+    appShell.addEventListener('click',event=>{
+      if (!event.target.closest('[data-conversation]')) return;
+      if (isMob()) closeDirSheet(false);
+      conversationPanel(currentConversation());
+    });
+  }
+
   // One walkthrough in the real reader. Its outline and the mobile directory
   // refer to the same sections. Only the published demo contains this example.
   const guideChapters=[
-    ['install','让助手安装'],
+    ['install',connected?'打开工作台':'让助手安装'],
     ['project','整理项目经历'],
-    ['job','从岗位挑选项目'],
+    ['job','按岗位选项目'],
     ['rounds','准备一面和复试'],
     ['review','试讲与复盘'],
   ];
@@ -1381,8 +1422,8 @@
     syncGuideOutline();
   }
   appShell.addEventListener('click',event=>{
-    const step=event.target.closest('[data-guide-step]');
-    if (step) jumpGuide(step.dataset.guideStep);
+    const step=event.target.closest('[data-guide-step],[data-guide-skip]');
+    if (step) jumpGuide(step.dataset.guideStep || step.dataset.guideSkip);
     const search=event.target.closest('[data-example-search]');
     if (search) {
       openSearch();
@@ -1408,68 +1449,80 @@
         studyLink(studyUrl(session),'面试背景','guide-case')+'</div>';
     }).join('');
     const section=(i,heading)=>'<section data-chapter="'+guideChapters[i][0]+'"><h2 tabindex="-1"><span>0'+(i+1)+'</span>'+heading+'</h2>';
-    const top=connected?'在你自己的工作台里，继续和帮你安装的助手聊。这里用书屋的例子演示完整过程。':
-      '把安装指令发给能在你电脑上运行命令的 AI 助手，例如 Codex 或 Claude Code。需要 Python 3.9 及以上版本。';
-    const setup=connected?'<p>已经装好，可以直接从下一步开始。这个示例和你的资料分开保存。</p>':
-      '<p>助手会装好「项目整理」「面试备战」两份技能，发给你工作台的本机链接。第一次打开时，工作总表是空的。</p>';
+    const installer='<div class="guide-actions">'+
+      '<button type="button" class="reader-primary" data-copy="install-copy" data-install aria-live="polite">'+notesIcon('copy')+'<span>复制安装指令</span></button>'+
+      '<button type="button" data-reveal="install-copy" aria-controls="install-copy" aria-expanded="false">查看指令 '+notesIcon('down')+'</button>'+
+      '</div><pre id="install-copy" hidden>'+esc(install)+'</pre>';
+    const setup=connected ?
+      section(0,'回到你自己的工作台')+
+      '<p>安装已经完成。这里是单独打开的书屋示例，你可以放心试读。要记自己的经历，回到助手发来的本机链接，接着和它聊。</p>'+
+      '<details class="guide-extra"><summary>想在另一台电脑上安装？</summary>'+installer+'</details>' :
+      section(0,'让助手安装两份技能和工作台')+
+      '<p>把安装指令发给能在这台电脑上运行命令的助手，例如 Codex 或 Claude Code。需要 <span class="keep-unit">Python 3.9</span> 或更高版本。</p>'+
+      installer+
+      '<p>助手会发来工作台的本机链接。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>';
     const sourceUrl='#book?ref=work%2Fstage3%2Fchild%2Fw32';
     const position=book.byGroup.get('case-first');
     viewMarkup(`<article class="example-story">
       <header class="example-top">
         <div class="guide-meta"><span>面试手记　/　使用指南</span><a href="`+repo+`">GitHub `+notesIcon('open')+`</a></div>
         <h1>和 AI 助手聊项目，用工作台准备面试</h1>
-        <p>跟助手聊一件做过的事，它会帮你整理成一份项目记录。收到面试邀请后，再用它准备追问。跟着书屋预约改版的例子，看看同一个项目怎么准备两轮面试。</p>
+        <p><span class="keep-unit">「项目整理」</span>帮你把做过的事记下来。<span class="keep-unit">「面试备战」</span>根据岗位挑选经历，陪你练习追问。下面用一次书屋改版，演示从第一次讨论到复试的过程。</p>
+        <button class="guide-skip" type="button" data-guide-skip="job">已经收到面试邀请？先看怎么选项目 `+notesIcon('down')+`</button>
       </header>
-      `+section(0,'让你的 AI 助手安装面试手记')+`
-        <p>`+top+`</p>
-        <div class="guide-actions">
-          <button type="button" class="reader-primary" data-copy="install-copy" data-install>`+notesIcon('copy')+`<span>复制安装指令</span></button>
-          <button type="button" data-reveal="install-copy" aria-controls="install-copy" aria-expanded="false">查看指令 `+notesIcon('down')+`</button>
-        </div>
-        <pre id="install-copy" hidden>`+esc(install)+`</pre>`+setup+`
-      </section>
-      `+section(1,'把一次项目讨论记进工作总表')+`
-        <p>没有面试也可以开始。把一段对话、一个文件或一张截图交给助手，「项目整理」会帮你追问影响判断的细节。</p>
+      `+setup+`</section>
+      `+section(1,'把一次讨论整理成项目经历')+`
+        <p>还没有面试，也可以发一份文档或照片，让助手整理你刚聊过的项目。比如，你负责改进书屋的预约流程。</p>
         <dl class="guide-chat">
-          <dt>我</dt><dd>我让读者先选取书时间，再填资料。两家店的首次借阅率从 <span class="example-rate">32% 涨到了 41%</span>。</dd>
-          <dt>助手</dt><dd>那段时间门店还做了什么？你当时建议把新版推到其他店吗？</dd>
-          <dt>我</dt><dd>两家店都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。把这个决定记下来。</dd>
+          <dt>我</dt><dd>我让读者先选好取书时间，再填资料。两家店的首次借阅率从 <span class="example-rate">32% 涨到了 41%</span>。</dd>
+          <dt>助手</dt><dd>除了改版，两家店当时还做了什么？</dd>
+          <dt>我</dt><dd>都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。请把这个决定记下来。</dd>
         </dl>
-        <p>两份独立审阅分别核对事实和表达，可以由两个独立的 AI 会话或你选择的人完成。你同意收录、审阅通过后，助手会把这段决定写进「`+esc(card.title)+`」。点开这段原文，能看到当时怎么计算和判断。</p>
+        <p>你同意收录、两份独立审阅通过后，助手把这段决定写进工作总表。展开下面的记录，看看借阅率怎么算、为什么暂缓推广。</p>
+        <div class="guide-path">工作总表<span aria-hidden="true">/</span>晴谷书屋<span aria-hidden="true">/</span>`+esc(card.title)+`</div>
         <div class="example-original"></div>
         <div class="example-line"><a href="`+sourceUrl+`">查看完整项目 `+notesIcon('go')+`</a>
-        <details class="guide-extra"><summary>想整理自己的经历？</summary>`+opener(startProject)+`</details></div>
+        <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
+        <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
+          <p>你可以用两个独立的 AI 会话，也可以指定可信任的人。一位对照来源核对事实，另一位只看成稿是否读得懂。缺少审阅意见时可以先看候选稿，继续讨论和试讲。</p>
+          <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
+        </details>
       </section>
-      `+section(2,'根据岗位和简历，选出要讲的项目')+`
-        <p>这次面试的岗位是<strong>`+esc(position.name+'的'+position.role)+`</strong>，要让更多新读者完成第一次借阅。把招聘信息和投递的简历发给助手，「面试备战」会先跟你核对岗位要解决的问题。</p>
-        <p>示例中的增长产品版简历有两段项目经历。预约改版能讲清楚读者为什么离开、怎么验证效果，值得主讲。读书会候补可以留着回答名额分配的问题。</p>
-        <a class="guide-source" href="#resume/cv-first">`+notesIcon('resume')+`看看增长产品版简历怎么写 `+notesIcon('go')+`</a>
-        <details class="guide-extra"><summary>已经有岗位，直接从这里开始</summary>`+opener(startInterview)+`</details>
+      `+section(2,'对照岗位和简历，选出主讲项目')+`
+        <p>如果你明天就面试，直接把招聘截图和投递的简历发给助手就好。即使工作总表还是空的，也能先聊岗位、挑一段最值得准备的经历。</p>
+        <details class="guide-extra"><summary>复制准备面试的开场白</summary>`+opener(startInterview)+`</details>
+        <p>假设你要去<strong>`+esc(position.name)+`</strong>面试<strong>`+esc(position.role)+`</strong>。这个岗位希望更多新读者完成第一次借阅。同一份简历上的两个项目，可以这样选。</p>
+        <dl class="guide-selection">
+          <dt>主讲</dt><dd><strong>预约改版</strong>　能说明你怎样找到读者放弃的原因，又怎样判断改版值不值得推广。</dd>
+          <dt>备查</dt><dd><strong>读书会候补</strong>　问到名额分配时，再讲你怎么决定先通知谁、等多久。</dd>
+        </dl>
+        <a class="guide-source" href="#resume/cv-first">`+notesIcon('resume')+`查看增长产品版简历 `+notesIcon('go')+`</a>
       </section>
       `+section(3,'同一个项目，准备两轮面试')+`
-        <p>请助手记下讨论进度，它会为这一轮保留一份<strong>备战总账</strong>。下次只要说“继续准备初禾阅读的一面”，它就知道上次聊到了哪里。</p>
+        <p>请助手把这轮的进度记在<strong>备战总账</strong>里。下次说“继续准备初禾阅读的一面”，它就能从还没聊完的问题接着问。</p>
         <div class="guide-ledger">
           <h3>备战总账节选 <small>初禾阅读 · 一面</small></h3>
           <dl><dt>主讲项目</dt><dd>新读者首次借阅优化</dd>
           <dt>已经确认</dt><dd>两家店的首次借阅率上升了 9 个百分点。</dd>
           <dt>待讨论</dt><dd>开学季活动和改版各自带来了多少变化？</dd></dl>
         </div>
-        <p>你同意把本场安排收进工作台后，助手会沿用原来的项目，只补这一轮需要的追问。点开一面和复试，看看两轮分别要解释什么。</p>
+        <p>两轮面试引用同一份项目记录。一面要解释当时的决定，复试还要判断换一家店能不能照搬。点开问题就能查看对应原文。</p>
         <div class="guide-rounds">`+rounds+`</div>
         `+('<a href="#prep" class="guide-source">'+notesIcon('interview')+'查看全部面试'+notesIcon('go')+'</a>')+`
       </section>
-      `+section(4,'试讲、查原文，面试后接着用')+`
-        <p>告诉助手“现在你当面试官，一次问一题”。先自己回答，助手再根据你说的内容追问。如果只记得首次借阅率是 41%，忘了有多少人取书，搜这个数字，打开「首次借阅率上升，暂缓推广」。</p>
+      `+section(4,'先试讲，再按实际问法复盘')+`
+        <p>告诉助手“现在你当面试官，一次问一题”。等你答完，它再顺着你的回答追问。</p>
+        <p>只记得 41%，忘了具体人数？搜这个数字，打开「首次借阅率上升，暂缓推广」，就能看到两批读者的取书记录。</p>
         <button type="button" class="guide-source" data-example-search="41%">`+notesIcon('search')+`在工作台搜 41% `+notesIcon('go')+`</button>
         <p>面试结束后，把对方的问法和你当时的回答发给助手。对其他岗位也有用的判断，可以放进「常见问题」。只跟这一轮有关的内容，就留在本场。</p>
-        <a href="#faq/group/common/item/faq-proof" class="guide-source">看看“如何判断一次改版值不值得推广” `+notesIcon('go')+`</a>
+        <a href="#faq/group/common/item/faq-proof" class="guide-source">查看通用方法 · 怎样判断一次改版值不值得推广 `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>怎样改稿、核对和继续阅读？</summary>
-          <p>在电脑上点「更多」里的「改稿」，修改后点「暂存」。回到对话，告诉助手要收录哪一句。示例改动刷新后会清空。</p>
+          <p>在电脑上点「更多 → 改稿」，点段落旁的「改」，改完点「暂存草稿」。回到对话，告诉助手要收录哪一句。示例改动刷新后会清空。</p>
           <p>在面试里悬停「全部资料」，可以查其他项目和方法，查完还在原来那场面试。浏览器后退可回到上一处。</p>
           <p>个人资料保存在你自己的电脑上。附件由助手按你的授权读取，它是否把内容发给远端模型，取决于你的设置。</p>
         </details>
       </section>
-      <footer><a href="`+repo+`/blob/main/docs/journey.md">从空库到复试的实拍记录 `+notesIcon('open')+`</a>
+      <footer><a href="`+repo+`/blob/main/docs/journey.md">查看第一次收录的实际截图 `+notesIcon('open')+`</a>
         <a href="`+repo+`/blob/main/README.en.md" lang="en">English guide</a></footer>
     </article>`, 'start');
     appEl.querySelector('.example-original').innerHTML=renderLeaf({...part,title:part.title.replace(/^\d+\.\d+\s+/, '')},false,'',null,refIndex.byItem.get(part));
@@ -1484,11 +1537,11 @@
 
   function renderEmptyLibrary() {
     viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
-      '<h1>从一段经历开始</h1><p>回到帮你安装面试手记的助手，讲一件做过的事，或者直接发岗位和简历。已经在聊了，就接着说。</p>'+
+      '<h1>从一段经历开始</h1><p>回到帮你安装的 AI 助手，接着刚才的对话聊。还没开始的话，下面两句任选一句发给它。</p>'+
       '<h2>先聊项目</h2>'+opener(startProject)+
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
-      '<section class="local-next"><h2>聊完怎么在这里看到？</h2>'+
-      '<p>告诉助手你想收录哪一段。审阅通过后，它会把经历写进工作总表，发回原文链接。</p>'+
+      '<section class="local-next"><h2>什么时候会出现在工作台？</h2>'+
+      '<p>告诉助手要收录哪一段。助手会安排两份独立审阅。通过后，这里会自动显示新项目，助手也会发回原文链接。</p>'+
       '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
       '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
@@ -2148,6 +2201,7 @@
   function renderResumeDirectory(doc) {
     const heading = (entry) => entry.title.replace(/^[一二三四五]、|^项目 \d+：|科技有限公司|【|】/g,'')
       .replace(/（.*?）| · .+| ｜ .+/g,'');
+    const labels=doc.sections.map(heading);
     const directory = document.createElement('nav');
     directory.innerHTML='<div class="rail-label">简历目录</div>';
     directory.className = 'resume-directory';
@@ -2155,7 +2209,9 @@
     for (const section of doc.sections) {
       const button = document.createElement('button');
       button.type='button';
-      button.textContent=heading(section);
+      const name=heading(section);
+      // Abbreviate only when the result identifies a single chapter.
+      button.textContent=name && labels.indexOf(name)===labels.lastIndexOf(name) ? name : section.title;
       button.title=section.title;
       if (document.getElementById(section.id)?.tagName==='H2') button.className='resume-chapter';
       button.dataset.sectionId=section.id;
@@ -2164,7 +2220,9 @@
         if (h) {
           const top=(appEl.querySelector('.resume-tools')?.offsetHeight || 58)+12;
           mainWrap.scrollTop+=h.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top-top;
-          directory.querySelectorAll('button').forEach(b=>b.classList.toggle('is-current',b===button));
+          directory.dataset.at=String(mainWrap.scrollTop);
+          directory.dataset.pinned=section.id;
+          updateResumeSection();
           h.tabIndex=-1;
           h.focus({preventScroll:true});
         }
@@ -2179,9 +2237,20 @@
   function updateResumeSection() {
     const buttons = [...sbNav.querySelectorAll('[data-section-id]')];
     if (!buttons.length) return;
-    const active=buttons.filter(b=>document.getElementById(b.dataset.sectionId)?.getBoundingClientRect().top<=107).at(-1) || buttons[0];
+    const dir=buttons[0].closest('.resume-directory');
+    const pinned=dir && Math.abs(Number(dir.dataset.at)-mainWrap.scrollTop)<2 &&
+      buttons.find(b=>b.dataset.sectionId===dir.dataset.pinned);
+    if (dir && !pinned) delete dir.dataset.pinned;
+    const top=(appEl.querySelector('.resume-tools')?.offsetHeight || 58)+mainWrap.getBoundingClientRect().top+18;
+    const atEnd=mainWrap.scrollTop>0 && mainWrap.scrollTop+mainWrap.clientHeight>=mainWrap.scrollHeight-2;
+    const active=pinned || (atEnd?buttons.at(-1):buttons.filter(b=>
+      document.getElementById(b.dataset.sectionId)?.getBoundingClientRect().top<=top).at(-1)) || buttons[0];
     if (!active || active.classList.contains('is-current')) return;
-    for (const b of buttons) b.classList.toggle('is-current',b===active);
+    for (const b of buttons) {
+      b.classList.toggle('is-current',b===active);
+      if (b===active) b.setAttribute('aria-current','location');
+      else b.removeAttribute('aria-current');
+    }
     const box=sbNav.getBoundingClientRect(), current=active.getBoundingClientRect();
     if (current.bottom>box.bottom || current.top<box.top) active.scrollIntoView({block:'nearest'});
   }
@@ -2265,9 +2334,9 @@
     const scope=scene?sessionTitle(scene):demo?'工作台示例':'个人资料库';
     const caption=resumeCaption(doc,scene);
     viewMarkup('<div class="cv-page">'+
-      '<header class="cv-heading"><div class="reader-overline">'+esc(scope)+'</div>'+
-      '<h1>'+(scene?'本场简历':demo?'简历示例':'我的简历')+'</h1></header>'+
-      '<div class="resume-tools">'+resumeSwitcher(doc)+'</div>'+
+      '<div class="reader-overline">'+(scene?studyLink(studyUrl(scene),scope,'cv-scene'):esc(scope))+'</div>'+
+      '<header class="cv-heading resume-tools"><h1>'+(scene?'本场简历':demo?'简历示例':'我的简历')+
+      '</h1>'+resumeSwitcher(doc)+'</header>'+
       (caption?'<p class="cv-caption">'+esc(caption)+'</p>':'')+
       '<article class="resume-view">'+doc.html+'</article></div>','resume');
     const article=appEl.querySelector('.resume-view');
@@ -2319,6 +2388,11 @@
       }
       if (section) section.append(row);
     });
+    // Do not make the reader infer how many entries actually have project notes.
+    const links=article.querySelectorAll('.resume-jump-row a');
+    if (!links.length && !scene && !demo) {
+      appEl.querySelector('.cv-caption').textContent='还没有关联的项目。可以请助手对照这份简历，帮你找到或整理对应的经历。';
+    }
     addResumeNotes(article);
     if (!isMob()) updateResumeSection();
   }
