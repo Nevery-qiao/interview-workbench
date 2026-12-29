@@ -564,11 +564,43 @@ def change_width(browser, shots):
 
 
 
+def compact_window(browser, shots):
+    s = Screen(browser, 568, shots)
+    p, loc = s.p, s.loc
+    try:
+        p.set_viewport_size({"width": 568, "height": 320})
+        p.emulate_media(reduced_motion="reduce")
+        s.open("book?ref=work%2Fstage3%2Fchild%2Fw32")
+        loc('#app [data-open-doc="book-ledger"]:visible').first.click()
+        expect(loc("#d-close")).to_be_focused()
+        expect(loc("#d-foot-close")).to_be_hidden()
+        expect(loc("#d-body")).to_contain_text("取书人数")
+        assert loc("#d-body").bounding_box()["height"] >= 200
+        s.shot("short-doc")
+        loc("#d-close").click()
+        expect(loc("#drawer")).to_be_hidden()
+        loc("#mob-btn-dir").click()
+        expect(loc("#dir-close")).to_be_focused()
+        expect(loc("#dir-foot-close")).to_be_hidden()
+        assert loc("#mob-nav").bounding_box()["height"] >= 230
+        loc("#dir-close").click()
+        loc("[data-refs]").first.click()
+        expect(loc("#d-close")).to_be_focused()
+        expect(loc("#d-foot-close")).to_be_hidden()
+        p.keyboard.press("Escape")
+        expect(loc("#drawer")).to_be_hidden()
+        s.check()
+        print("PASS low height, visible exits, readable table, keyboard focus", flush=True)
+    finally:
+        s.close()
+
+
 def run(shots):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.webkit.launch()
         try:
             change_width(browser, shots)
+            compact_window(browser, shots)
             for width in (1214, 390, 320, 901):
                 s = Screen(browser, width, shots)
                 try:

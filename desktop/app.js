@@ -79,7 +79,7 @@
   mobHead.innerHTML = '';
   mobHead.appendChild(mobHeadInfo);
   mobHead.appendChild(mobHeadActs);
-  mobHeadInfo.onclick = () => mainWrap.scrollTo({ top: 0, behavior: 'smooth' });
+  mobHeadInfo.onclick = () => mainWrap.scrollTo({ top: 0, behavior: readingMotion() });
   const mobBtnDir = document.getElementById('mob-btn-dir');
   const mobBtnFaq = document.getElementById('mob-btn-faq');
   const mobBtnFaqTxt = document.getElementById('mob-btn-faq-txt');
@@ -164,6 +164,10 @@
   const hpBody = hintPop.querySelector('#hp-body');
   const hsTitle = hintSheet.querySelector('#hs-title');
   const hsBody = hintSheet.querySelector('#hs-body');
+
+  function readingMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  }
 
   function isMob() {
     return window.innerWidth <= 900 || document.body.classList.contains('is-mobile-sim');
@@ -2651,7 +2655,7 @@
     const secRect = sec.getBoundingClientRect();
     const targetTop = Math.max(0, mainWrap.scrollTop + (secRect.top - wrapRect.top) - getStickyOffset());
     fitProjectJump(targetTop);
-    mainWrap.scrollTo({top:targetTop,behavior:appEl.querySelector('.with-study-tools')?'instant':'smooth'});
+    mainWrap.scrollTo({top:targetTop,behavior:appEl.querySelector('.with-study-tools')?'instant':readingMotion()});
     setActiveJumpPill(anchorId);
   }
 
@@ -2738,7 +2742,7 @@
         }
         requestAnimationFrame(() => {
           if (!leaf.isConnected || leaf.hidden) return;
-          if (state.view !== 'faq') leaf.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (state.view !== 'faq') leaf.scrollIntoView({ behavior: readingMotion(), block: 'center' });
           if (state.view === 'faq' && !matchedHintKey) revealFaqMatch(leaf, ql);
           if (matchedHintKey) {
             const sel = `[data-hint-key="${CSS.escape(matchedHintKey)}"]`;
@@ -2919,7 +2923,7 @@
       requestAnimationFrame(() => {
         const form = appEl.querySelector(`.draft-editor[data-draft-form="${CSS.escape(opts.editKey)}"]`);
         if (form) {
-          form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          form.scrollIntoView({ behavior: readingMotion(), block: 'center' });
           const firstField = form.querySelector('input[type="text"], textarea');
           if (firstField) firstField.focus({ preventScroll: true });
         }
@@ -2997,7 +3001,7 @@
     if (opts.anchor) {
       requestAnimationFrame(() => {
         const target = appEl.querySelector('#' + CSS.escape(opts.anchor));
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (target) target.scrollIntoView({ behavior: readingMotion(), block: 'start' });
         updateScrolledHeader();
       });
     } else {
@@ -5128,10 +5132,7 @@
     const used=usesOf(refTarget,!!exact);
     const backCount=new Set(used.edges.map(e=>e.target)).size;
     const panelAlreadyOpen=!!refPanel && !drawer.hidden;
-    if(!panelAlreadyOpen) {
-      closeAllOverlays();
-      showDrawerShell();
-    }
+    if(!panelAlreadyOpen) closeAllOverlays();
     refPanel={mode,exactId,owner:page.id};
     dKicker.textContent='内容引用';
     dTitle.textContent=refTarget.title;
@@ -5139,6 +5140,7 @@
     dNext.hidden=dPrev.hidden=dCounter.hidden=true;
     dDocTabs.hidden=dMeta.hidden=dToc.hidden=true;
     drawer.classList.add('wb-ref-drawer');
+    if(!panelAlreadyOpen) showDrawerShell();
     dBody.scrollTop=0;
     const tab=(id,label)=>'<button type="button" data-ref-tab="'+id+'" aria-pressed="'+(id===mode)+'">'+label+'</button>';
     const sources=new Set(active.map(edge=>edge.source)).size;
@@ -7615,7 +7617,7 @@
     });
 
     appEl.querySelectorAll('[data-scroll-top]').forEach(btn => {
-      btn.onclick = () => mainWrap.scrollTo({ top: 0, behavior: 'smooth' });
+      btn.onclick = () => mainWrap.scrollTo({ top: 0, behavior: readingMotion() });
     });
 
     appEl.querySelectorAll('[data-jump-sec]').forEach(btn => {
@@ -7924,8 +7926,9 @@
     dBg.hidden = false;
     drawer.hidden = false;
     dBody.scrollTop = 0;
-    const focusTarget=selectedControl || (isMob() && !dFoot.hidden ?
-      document.getElementById('d-foot-close') : document.getElementById('d-close'));
+    const footerButton=document.getElementById('d-foot-close');
+    dFoot.classList.toggle('has-page-actions',!dPrev.hidden && dPrev.style.visibility!=='hidden');
+    const focusTarget=selectedControl || (footerButton.offsetHeight ? footerButton : document.getElementById('d-close'));
     if (focusTarget) requestAnimationFrame(()=>{
       if (drawer.hidden || !focusTarget.isConnected) return;
       // A fast keyboard user may already have moved into the drawer this frame.
@@ -8146,7 +8149,7 @@
             dToc.querySelectorAll('.toc-chip').forEach(c => c.classList.remove('is-active'));
             btn.classList.add('is-active');
             const target = dBody.querySelector('#' + CSS.escape(btn.dataset.tocId));
-            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (target) target.scrollIntoView({ behavior: readingMotion(), block: 'start' });
           };
         });
       } else {
@@ -8164,7 +8167,7 @@
           (terms.length && blocks.find(el=>terms.every(term=>el.textContent.toLowerCase().includes(term))));
         if (hit) {
           hit.classList.add('draft-hit-flash');
-          requestAnimationFrame(() => hit.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+          requestAnimationFrame(() => hit.scrollIntoView({ behavior: readingMotion(), block: 'center' }));
           setTimeout(() => hit.classList.remove('draft-hit-flash'), 1800);
         }
       }
@@ -8193,7 +8196,11 @@
       mobNav.querySelector('[data-interview-item][aria-current=page]') ||
       mobNav.querySelector('.nav-item.is-active, .faq-nav-item.is-active');
     if (activeEl) requestAnimationFrame(() => activeEl.scrollIntoView({ block: 'nearest' }));
-    requestAnimationFrame(() => document.getElementById('dir-foot-close')?.focus({ preventScroll: true }));
+    requestAnimationFrame(()=>{
+      if (dirSheet.hidden) return;
+      const bottom=document.getElementById('dir-foot-close');
+      (bottom.offsetHeight?bottom:document.getElementById('dir-close')).focus({preventScroll:true});
+    });
   }
 
   function attachSwipeDown(zoneEl, sheetEl, onClose) {
@@ -8206,6 +8213,10 @@
       const dy = e.touches[0].clientY - startY;
       if (dy > 0) sheetEl.style.transform = `translateY(${dy}px)`;
     }, { passive: true });
+    zoneEl.addEventListener('touchcancel',()=>{
+      sheetEl.style.transform='';
+      startY=null;
+    },{passive:true});
     zoneEl.addEventListener('touchend', e => {
       if (startY === null) return;
       const dy = (e.changedTouches[0]?.clientY ?? startY) - startY;
