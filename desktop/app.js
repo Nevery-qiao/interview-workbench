@@ -989,7 +989,7 @@
       priority+
       questionSections(entries.filter(e=>!e.item.review_card))+
       '<a class="dir-action career-jump" data-workspace-link href="'+studyUrl(session)+'/career" aria-current="'+
-      (book.route==='career'?'page':'false')+'">早期经历与职业选择</a></div>';
+      (book.route==='career'?'page':'false')+'">履历与职业选择</a></div>';
   }
 
 
@@ -1625,7 +1625,7 @@
     nav.className='reading-steps';
     nav.setAttribute('aria-label','按复习顺序翻页');
     nav.innerHTML=(prev ? studyLink(prev.path,'← '+prev.label):studyLink(studyUrl(book.current),'← 面试背景'))+
-      (next ? studyLink(next.path,next.label+' →'):studyLink(studyUrl(book.current)+'/career','早期经历与职业选择 →'));
+      (next ? studyLink(next.path,next.label+' →'):studyLink(studyUrl(book.current)+'/career','履历与职业选择 →'));
     appEl.append(nav);
   }
 
@@ -1650,7 +1650,7 @@
       '[data-open-card-faq],[data-action="toggle-edit"],#btn-toggle-edit,[data-start-edit],[data-de-cancel],'+
       '[data-tab],[data-topic-group],[data-answer-key],[data-faq-toggle],.current-scene,.pager-btn,'+
       '[data-mob-switch-view],#mob-btn-view,#mob-btn-faq,[data-action^="back-"],#btn-back-resume');
-    if (!target || target.closest('#drawer,#s-modal') || target.matches('[data-area][aria-selected=true]')) return;
+    if (!target || target.closest('#drawer,#s-modal') || target.matches('[data-area][aria-selected=true],[data-mob-switch-view][aria-pressed=true],#mob-btn-faq.is-active')) return;
     if (!leaveEditor()) {e.preventDefault();e.stopImmediatePropagation();}
   },true);
   window.addEventListener('beforeunload',e=>{
@@ -1768,7 +1768,15 @@
   }
 
   function decorateDesktop() {
-    if (isMob()) return;
+    if (isMob()) {
+      const session=sessionGroup() && book.current;
+      const title=state.view==='start'?'使用指南':state.view==='resume'?
+        (appEl.querySelector('#resume-choice [aria-pressed=true],.cv-single')?.textContent || '简历') :
+        state.view==='faq' && !state.faqFilterCardId ? currentProject()?.title || refIndex?.byEdit.get(state.faqReader?.key)?.title :
+        book.route==='overview'?'面试背景':appEl.querySelector('h1')?.textContent?.trim();
+      document.title=[title,session && sessionTitle(session),'面试手记'].filter(Boolean).join(' · ');
+      return;
+    }
     scopeReadingLinks(appEl);
     placePeriodChecks();
     if (!appEl.querySelector('.reading-steps')) addReadingSteps();
@@ -1846,7 +1854,7 @@
 
   function whereStopped(session) {
     const hash=lastStudyPage(session);
-    if (hash.endsWith('/career')) return '早期经历与职业选择';
+    if (hash.endsWith('/career')) return '履历与职业选择';
     const project=parseCaseProject(session,hash.split('?')[0]);
     if (project) return projectLabel(project.id);
     const shared=caseQuestionAt(session,hash.split('?')[0]);
@@ -1946,7 +1954,7 @@
         (period?'<span class="career-period">'+esc(period)+'</span>':'')+'</h2>'+projects+'</section>';
     }).join('');
     viewMarkup(sceneHeader(session,'履历与职业选择')+
-      '<p class="career-lead">按经历核对自己负责的事和做过的决定。点开项目，仍在这场面试里阅读。</p>'+
+      '<p class="career-lead">准备“为什么想做这份工作”时，可以从下面找一件你愿意继续做的事。点开项目看当时的分工和决定。</p>'+
       (rows || '<p>暂时没有收录项目。可以先在对话里准备这轮问题。</p>'),'career');
   }
 
@@ -1977,7 +1985,7 @@
     const also=(brief?.also || []).filter(([id])=>state.cardMap.has(id))
       .map(([id,label])=>'<a class="text-action" data-workspace-link href="'+esc(caseProjectUrl(session,id))+'">'+
         esc(label)+'</a>').join('');
-    return '<section class="interview-brief">'+context+(main?'<h2>复习重点</h2>'+main:'')+
+    return '<section class="interview-brief">'+context+(main?'<h2>要准备的项目和问题</h2>'+main:'')+
       (also?'<div class="brief-also"><span>补充案例</span>'+also+'</div>':'')+'</section>';
   }
 
@@ -2205,12 +2213,12 @@
       (rows || (related?'<p>这个项目还没有相关问答。</p>':'<p>还没有收录跨项目的问答或方法。</p>'+opener('我想把刚才聊到的判断整理成以后也能用的答法。先看看现有原文能不能直接回答，再决定是否需要新建。'))),'library');
   }
 
-  function renderResumeDirectory(doc) {
+  function renderResumeDirectory(doc,rail=sbNav) {
     const heading = (entry) => entry.title.replace(/^[一二三四五]、|^项目 \d+：|科技有限公司|【|】/g,'')
       .replace(/（.*?）| · .+| ｜ .+/g,'');
     const labels=doc.sections.map(heading);
     const directory = document.createElement('nav');
-    directory.innerHTML='<div class="rail-label">简历目录</div>';
+    directory.innerHTML=rail===sbNav?'<div class="rail-label">简历目录</div>':'';
     directory.className = 'resume-directory';
     directory.setAttribute('aria-label','按简历顺序复习');
     for (const section of doc.sections) {
@@ -2225,24 +2233,26 @@
       button.onclick=()=>{
         const h = document.getElementById(section.id);
         if (h) {
+          if (rail===mobNav) closeDirSheet(false);
           const top=(appEl.querySelector('.resume-tools')?.offsetHeight || 58)+12;
           mainWrap.scrollTop+=h.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top-top;
           directory.dataset.at=String(mainWrap.scrollTop);
           directory.dataset.pinned=section.id;
-          updateResumeSection();
+          updateResumeSection(rail);
           h.tabIndex=-1;
           h.focus({preventScroll:true});
         }
       };
       directory.append(button);
     }
-    sbNav.replaceChildren(directory);
-    sbNav.scrollTop=0;
-    updateResumeSection();
+    if (rail===mobNav) rail.querySelector('.phone-resume')?.append(directory);
+    else rail.replaceChildren(directory);
+    rail.scrollTop=0;
+    updateResumeSection(rail);
   }
 
-  function updateResumeSection() {
-    const buttons = [...sbNav.querySelectorAll('[data-section-id]')];
+  function updateResumeSection(rail=sbNav) {
+    const buttons = [...rail.querySelectorAll('[data-section-id]')];
     if (!buttons.length) return;
     const dir=buttons[0].closest('.resume-directory');
     const pinned=dir && Math.abs(Number(dir.dataset.at)-mainWrap.scrollTop)<2 &&
@@ -2258,7 +2268,7 @@
       if (b===active) b.setAttribute('aria-current','location');
       else b.removeAttribute('aria-current');
     }
-    const box=sbNav.getBoundingClientRect(), current=active.getBoundingClientRect();
+    const box=rail.getBoundingClientRect(), current=active.getBoundingClientRect();
     if (current.bottom>box.bottom || current.top<box.top) active.scrollIntoView({block:'nearest'});
   }
 
@@ -3049,11 +3059,21 @@
   }
 
   function buildMobDirModesHTML() {
-    return `<div class="mob-dir-modes" role="group" aria-label="视图切换">
-      <button type="button" class="mob-dir-mode-btn${state.view === 'card' ? ' is-active' : ''}" data-mob-switch-view="card">工作总表</button>
-      <button type="button" class="mob-dir-mode-btn${state.view === 'faq' ? ' is-active' : ''}" data-mob-switch-view="faq">常见问题</button>
-      <button type="button" class="mob-dir-mode-btn${state.view === 'resume' ? ' is-active' : ''}" data-mob-switch-view="resume">简历</button>
-    </div>`;
+    const current=state.view==='start'?null:area();
+    const button=(name,value,label)=>'<button type="button" class="mob-dir-mode-btn'+(name===current?' is-active':'')+
+      '" aria-pressed="'+(name===current)+'" data-mob-switch-view="'+value+'">'+label+'</button>';
+    return '<div class="mob-dir-modes" role="group" aria-label="视图切换">'+
+      button('cards','card','工作总表')+button('faq','faq','常见问题')+button('resume','resume','简历')+'</div>';
+  }
+
+  function mobileArea(view) {
+    if (view==='card') {
+      if (state.view==='card' || state.view==='catalog') return;
+      if (state.cardMap.has(state.activeCardId)) selectCard(state.activeCardId);
+      else visit('#library');
+    } else if (view==='resume') {
+      if (state.view!=='resume') selectResume();
+    } else if (view==='faq' && area()!=='faq') visit('#questions');
   }
 
   function isTopicFaqGroup(grp) {
@@ -3131,12 +3151,13 @@
       const items = g.items.map(item => {
         const key = faqItemKey(g, item);
         const pages = item.review_pages?.length || state.cardMap.get(item.review_card)?.tabs?.length;
-        const count = pages || item.children?.length;
+        const count = pages || item.children?.length || (item.review_card?0:1);
+        const size = count ? count+' '+(pages?'页':isInterviewArticle(item)?'篇':'题') : '';
         const label = item.short || item.title;
         return `<li><button type="button" class="faq-nav-item" data-interview-group="${esc(g.id)}"
             data-interview-item="${esc(item.id)}" data-interview-prefix="${esc(key)}"
             title="${esc(item.title)}"><span class="faq-nav-lbl">${esc(item.num)}　${esc(label)}</span>
-            <span class="faq-nav-cnt">${count || ''} ${pages ? '页' : isInterviewArticle(item) ? '篇' : '题'}</span></button></li>`;
+            <span class="faq-nav-cnt">${size}</span></button></li>`;
       }).join('');
       return `<div class="faq-nav-sec is-topic-sec"><ul class="faq-nav-list">
         ${row(g.id, g.short || g.title, g.items.length, 'faq-nav-index', g.title)}${items}
@@ -3172,7 +3193,7 @@
     closeProjectPanel();
     const prevSbScroll = sbNav.scrollTop;
     const prevMobScroll = mobNav.scrollTop;
-    const isFaq = state.view === 'faq';
+    const isFaq = state.view==='faq' || state.view==='library';
     const wasFaq = Boolean(sbNav.querySelector('.faq-nav-wrap'));
     const navCoreHtml = isFaq ? buildFaqNavHTML() : buildNavHTML();
     const before=sbNav.dataset.navKey;
@@ -3203,37 +3224,57 @@
       '<button type="button" data-progress>备战总账</button></div>';
     const guideButton=demo ? '<button type="button" class="mobile-guide-link" data-guide data-go="start">'+notesIcon('guide')+'使用指南</button>' :
       '<button type="button" class="mobile-guide-link" data-guide data-sample>'+notesIcon('guide')+'使用指南</button>';
-    mobNav.innerHTML=buildMobDirModesHTML()+localCommands+(state.view==='start'?guideOutline():guideButton)+
-      '<button type="button" class="mobile-guide-link" data-go="prep">'+notesIcon('interview')+'全部面试</button>'+navCoreHtml;
-    mobNav.querySelectorAll('.phone-tools button,[data-go="prep"]').forEach(b=>b.addEventListener('click',()=>closeDirSheet(false)));
-    mobNav.querySelector('[data-guide]')?.addEventListener('click',()=>closeDirSheet(false));
+    const hasScene=sessionGroup() || (state.view==='resume' && book.current && desk.lastVisit.has(desk.group));
+    const session=hasScene ? book.current : null;
+    const resume=state.view==='resume' ? selectedResume(desk.resumeId) : null;
+    const activeScene=session && book.route!=='overview' ? '<button type="button" class="mobile-guide-link phone-context" data-go="'+
+      esc(studyUrl(session).slice(1))+'">'+notesIcon('back')+'返回本场面试背景</button>' : '';
+    const faqGroups=state.data.faq.groups.filter(g=>!book.byGroup.has(g.id) && g.items.length);
+    const common=faqGroups.filter(g=>!isTopicFaqGroup(g)).reduce((n,g)=>n+g.items.length,0);
+    const topics=faqGroups.filter(isTopicFaqGroup).length;
+    let content=navCoreHtml;
+    if (resume) content='<div class="phone-resume"></div>';
+    else if (isFaq && !faqGroups.length && !book.sessions.length)
+      content='<p class="phone-empty">还没有收录问答。可以先和助手讨论一个项目。</p>';
+    else if (!isFaq && !state.cardMap.size)
+      content='<p class="phone-empty">和助手聊过的项目收录后，会列在这里。</p>';
+    mobNav.innerHTML=buildMobDirModesHTML()+localCommands+activeScene+(state.view==='start'?guideOutline():guideButton)+
+      '<button type="button" class="mobile-guide-link" data-go="prep">'+notesIcon('interview')+'全部面试</button>'+content;
+    mobNav.querySelectorAll('.phone-tools button,[data-go],[data-guide]').forEach(b=>b.addEventListener('click',()=>closeDirSheet(false)));
+    if (session && isFaq) {
+      const list=mobNav.querySelector('.faq-nav-wrap');
+      const group=list?.querySelector('[data-faq-group="'+CSS.escape(state.activeFaqGroup)+'"]')?.closest('.faq-nav-sec');
+      if (group) list.prepend(group);
+    }
     sbNav.scrollTop = key!==before ? 0 : prevSbScroll;
     mobNav.scrollTop = isFaq && !wasFaq ? 0 : prevMobScroll;
 
     if (dirSheetKicker && dirSheetTitle) {
-      if (isFaq) {
-        const faq = state.data?.faq;
-        dirSheetKicker.textContent = `${faq?.faq_count || 0} 道常见问题 · ${faq?.topic_count || 0} 个方法论专题`;
-        dirSheetTitle.textContent = '选择问题或专题';
+      if (resume) {
+        dirSheetKicker.textContent=session ? sessionTitle(session) : '简历目录';
+        dirSheetTitle.textContent=resumeLabel(resume);
+      } else if (session) {
+        dirSheetKicker.textContent=sessionTitle(session);
+        dirSheetTitle.textContent=isFaq?'本场与相关问答':'查看项目和面试';
+      } else if (isFaq) {
+        dirSheetKicker.textContent=common+' 道常见问题 · '+topics+' 个通用方法专题';
+        dirSheetTitle.textContent='选择问题或专题';
       } else {
-        dirSheetKicker.textContent = state.view==='start'?'面试手记':'工作总表';
-        dirSheetTitle.textContent = state.view==='start'?'使用指南与示例项目':'选择项目';
+        dirSheetKicker.textContent=state.view==='start'?'面试手记':'工作总表';
+        dirSheetTitle.textContent=state.view==='start'?'使用指南与示例项目':state.cardMap.size?'选择项目':'我的工作台';
       }
     }
-
     renderStudyNav();
-    if (mobBtnFaq) mobBtnFaq.classList.toggle('is-active', state.view === 'faq');
+    if (mobBtnFaq) mobBtnFaq.classList.toggle('is-active',area()==='faq');
     if (mobBtnFaqTxt) mobBtnFaqTxt.textContent = '常见问题';
-    mobBtnView.classList.toggle('is-active', state.view === 'resume');
-    mobBtnViewTxt.textContent = '简历';
+    mobBtnView.setAttribute('aria-label',state.view==='resume'?'返回工作总表':'查看简历');
+    mobBtnViewTxt.textContent=state.view==='resume'?'工作总表':'简历';
+    mobBtnView.querySelector('svg').outerHTML=notesIcon(state.view==='resume'?'project':'resume');
 
     mobNav.querySelectorAll('[data-mob-switch-view]').forEach(btn => {
       btn.onclick = () => {
-        const v = btn.dataset.mobSwitchView;
         closeDirSheet(false);
-        if (v === 'faq') selectFaq({ groupId: 'all' });
-        else if (v === 'resume') selectResume();
-        else selectCard(state.activeCardId);
+        if (btn.getAttribute('aria-pressed')!=='true') mobileArea(btn.dataset.mobSwitchView);
       };
     });
 
@@ -6050,7 +6091,7 @@
   function faqJumpButton(item, key, groupId = '', projectFollowup = false) {
     return `<button type="button" data-answer-key="${esc(key)}" title="${esc(item.title)}"
       ${projectFollowup ? 'data-project-followup' : ''}
-      ${groupId ? `data-topic-group="${esc(groupId)}"` : ''}>${esc(faqNavLabel(item))}</button>`;
+      ${groupId ? `data-topic-group="${esc(groupId)}"` : ''}>${esc(item.nav_label || faqNavLabel(item))}</button>`;
   }
 
   function bindFaqReader(singleArticle) {
@@ -6761,7 +6802,7 @@
     const soloTopic = !interview && isTopicFaqGroup(selectedGrp) && selectedGrp.items.length === 1 && selectedGrp.items[0].children?.length
       ? selectedGrp.items[0] : null;
     const review = projectReview(selectedGrp, chapter);
-    const topKickerText = filterCard ? '关联问答与专题' : (review ? entryName(selectedGrp,chapter) : readingChapter?.title || pageTitle);
+    const topKickerText = filterCard ? '相关问答与方法' : (review ? entryName(selectedGrp,chapter) : readingChapter?.title || pageTitle);
     const mobileScene=isMob() && sessionGroup() ? book.current : null;
     mobHeadKicker.textContent=mobileScene ? sessionTitle(mobileScene) :
       isAllPrepMode || interview || isPrepFaqGroup(selectedGrp) ? '面试备战' :
@@ -8145,9 +8186,13 @@
     renderSidebars();
     dirBg.hidden = false;
     dirSheet.hidden = false;
+    const resume=state.view==='resume' && selectedResume(desk.resumeId);
+    if (resume) renderResumeDirectory(resume,mobNav);
     if (state.view === 'faq') markFaqQuestion(appEl.querySelector('.faq-jumps [aria-current="location"]'));
-    const activeEl = mobNav.querySelector('[aria-current="location"]') || mobNav.querySelector('.nav-item.is-active, .faq-nav-item.is-active');
-    if (activeEl) requestAnimationFrame(() => activeEl.scrollIntoView({ block: 'center' }));
+    const activeEl = mobNav.querySelector('[aria-current="location"]') ||
+      mobNav.querySelector('[data-interview-item][aria-current=page]') ||
+      mobNav.querySelector('.nav-item.is-active, .faq-nav-item.is-active');
+    if (activeEl) requestAnimationFrame(() => activeEl.scrollIntoView({ block: 'nearest' }));
     requestAnimationFrame(() => document.getElementById('dir-foot-close')?.focus({ preventScroll: true }));
   }
 
@@ -9370,8 +9415,8 @@
   modeFaqBtn.onclick = () => { if (area()!=='faq') visit(desk.lastVisit.get('questions') || '#questions'); };
 
   mobBtnDir.onclick = openDirSheet;
-  if (mobBtnFaq) mobBtnFaq.onclick = () => selectFaq({ groupId: 'all' });
-  mobBtnView.onclick = () => (state.view === 'resume' ? selectCard(state.activeCardId) : selectResume());
+  if (mobBtnFaq) mobBtnFaq.onclick = () => mobileArea('faq');
+  mobBtnView.onclick = () => mobileArea(state.view==='resume'?'card':'resume');
   mobBtnSearch.onclick = openSearch;
 
   dirBg.onclick = () => closeDirSheet(true);

@@ -853,3 +853,22 @@
   .drawer .drawer-body .tbl-wrap .numeric-table .summary-row td:first-child { background-color:#f0f4f3; }
   .drawer .drawer-body .tbl-wrap .numeric-table tr th:first-child { background-color:var(--accent-soft); }
 }
+
+/* The phone's directory follows the current document. */
+#mob-nav .phone-resume { border-top:1px solid var(--line); margin:8px 0; padding:9px 0 0; }
+#mob-nav .resume-directory { display:grid; gap:1px; }
+#mob-nav .resume-directory button {
+  min-height:43px; line-height:1.56; font-size:var(--text-ui); text-align:left; border:0;
+  color:var(--ink-2); background:none; border-radius:6px; cursor:pointer; padding-block:8px;
+}
+#mob-nav .resume-directory button.resume-chapter { font-weight:660; padding-left:8px; }
+#mob-nav .resume-directory .is-current { background:var(--accent-soft); color:var(--accent); font-weight:620; }
+#mob-nav .phone-empty { margin:12px 6px; color:var(--muted); font-size:var(--text-ui); line-height:1.65; }
+#mob-nav .phone-context { color:var(--accent); }
+#dir-sheet .sheet-title,#dir-sheet .sheet-kicker { overflow-wrap:anywhere; }
+#dir-sheet .sheet-head > div { min-width:0; max-height:25dvh; overflow:auto; }
+@media(max-width:900px){
+  .page .faq-reader-bar .faq-jumps button { text-wrap:balance; }
+  .local-start .local-next > div { gap:8px 14px; }
+  .local-start .notes-btn { min-height:42px; }
+}
