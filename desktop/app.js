@@ -239,9 +239,9 @@
     if (state.searchAbort) { state.searchAbort.abort(); state.searchAbort = null; }
     clearTimeout(state.searchTimer);
     if (sModal.hidden) return;
-    if (!isMob() && desk.searchArea) {
+    if (desk.searchArea) {
       lastSearches.set(desk.searchArea,{query:sInput.value,scope:desk.scope,chip:desk.chip,
-        limit:desk.limit,index:state.searchSelectedIdx,scroll:sBody.scrollTop});
+        limit:desk.limit,expanded:desk.mobileCounts,index:state.searchSelectedIdx,scroll:sBody.scrollTop});
     }
     // WebKit may keep a hidden search input focused until the next render.
     // Release it immediately so the next / reaches the reading page.
@@ -2072,7 +2072,7 @@
       return title+'<a class="res-item quick-question" data-workspace-link data-reading-link href="'+esc(row.href)+'">'+esc(row.title)+
         (row.note ? discussionNote(row.note) : '')+'</a>';
     });
-    sBody.innerHTML='<div class="lookup-controls"><strong>'+esc(session.name)+' · 本场问题</strong>'+
+    sBody.innerHTML='<div class="lookup-controls"><strong>'+esc(sessionTitle(session))+' · 本场问题</strong>'+
       '<span>'+rows.length+' 题</span></div><nav class="search-index" aria-label="本场问题">'+links.join('')+'</nav>';
   }
 
@@ -8515,6 +8515,30 @@
     return out+esc(text.slice(cursor,end))+(end<text.length && !/[。！？!?；;\n]/u.test(text[end-1])?'…':'');
   }
 
+  function searchStart() {
+    state.searchSelectedIdx=-1;
+    desk.scope='all';
+    if (sessionGroup() && book.current && !state.activeEditKey && questionList(book.current).length)
+      showSessionIndex(book.current);
+    else deskSuggestions();
+    sBody.scrollTop=0;
+  }
+
+  function searchEmpty(q,filtered=false) {
+    const text=filtered?'这个分类里没有匹配的内容':'没有找到“'+esc(q)+'”';
+    const prompt=filtered?'其他分类里还有结果。':q.length<2 && state.data.docs_meta?.length?
+      '输入两个字以上，也能查关联底稿。':'把问题换成项目名、数字或关键词试试。';
+    const fallback=filtered?'查看全部结果':sessionGroup() && book.current && questionList(book.current).length?
+      '回到本场问题':'清空搜索';
+    return '<div class="res-empty"><strong>'+text+'</strong><p>'+prompt+'</p><button type="button" data-lookup-empty="'+
+      (filtered?'all':'clear')+'">'+fallback+notesIcon('go')+'</button></div>';
+  }
+
+  function searchRetry() {
+    return '<div class="res-status search-retry">暂时读不到底稿，其他结果仍可打开。'+
+      '<button type="button" data-lookup-retry>重新查底稿</button></div>';
+  }
+
   function deskSuggestions() {
     const page=refPage();
     const cardId=page?.cid || page?.sourcePage?.split('/')[1] || (state.view==='card'?state.activeCardId:'');
@@ -8526,18 +8550,58 @@
       '</div><div class="hot-chips">'+g.chips.map(ch=>chip(ch.q,ch.label,g.label)).join('')+'</div></div>';
     const nearby=current?[current]:[];
     const other=groups.filter(g=>!nearby.includes(g));
-    sBody.innerHTML='<p class="lookup-help">↑ ↓ 选结果，回车读原文，Esc 返回。</p>'+
-      nearby.map(draw).join('')+(other.length?'<details class="other-searches"><summary>更多常用检索词</summary>'+other.map(draw).join('')+'</details>':'');
+    const names=[...state.cardMap.values()].sort((a,b)=>Number(b.card_id===cardId)-Number(a.card_id===cardId));
+    const choices=[...new Set(names.map(c=>c.title).filter(Boolean))].slice(0,5);
+    const picks=(label,list)=>'<div class="hot-group"><h3 class="hot-lbl">'+label+'</h3><div class="hot-chips">'+
+      list.map(word=>chip(word,word)).join('')+'</div></div>';
+    const blank=!choices.length && !state.data.resumes?.length && !state.data.faq?.groups?.length;
+    const ideas=(demo?picks('试试从一句话或一个数字找依据',['41%','为什么还不推广','候补']):'')+
+      (choices.length?picks('按项目查找',choices):'');
+    const help=isMob()?'输入项目名、数字或一句话，点结果查看。':
+      '<kbd>↑</kbd> <kbd>↓</kbd> 选结果　<kbd>Enter</kbd> 打开　<kbd>Esc</kbd> 返回';
+    sBody.innerHTML=blank?'<div class="search-start-blank">'+notesIcon('search')+
+      '<h3>还没有可以搜索的内容</h3><p>和助手聊一段经历。等收录了第一个项目，就能搜到你说过的做法和数字。</p></div>':
+      '<div class="search-ideas">'+nearby.map(draw).join('')+(current?'':ideas)+
+      (other.length?'<details class="other-searches"><summary>更多常用检索词</summary>'+other.map(draw).join('')+'</details>':'')+
+      '<p class="lookup-help">'+help+'</p></div>';
     sBody.querySelectorAll('[data-hot-q]').forEach(btn=>btn.onclick=()=>{
       const group=groups.find(g=>g.label===btn.dataset.hotGroup);
       desk.chip=group ? {label:group.label, ids:group.card_ids, query:btn.dataset.hotQ, text:btn.textContent} : null;
       desk.matches=null;
       sInput.value=btn.dataset.hotQ;
       triggerSearch();
-      sInput.focus();
-      sInput.select();
+      if (isMob()) sInput.blur();
+      else {sInput.focus();sInput.select();}
     });
   }
+
+  // Result links and the in-memory search position belong to one interview or library.
+  // Browsing a paragraph must not erase an unfinished edit.
+  sBody.addEventListener('click',event=>{
+    if (!isOrdinaryClick(event)) return;
+    const target=event.target.closest('[data-lookup-empty],[data-lookup-retry],.res-item');
+    if (!target) return;
+    if (target.hasAttribute('data-lookup-empty')) {
+      if (target.dataset.lookupEmpty==='all') {
+        desk.scope='all';
+        renderDeskResults(sInput.value.trim());
+        sInput.focus();
+      } else sClear.click();
+    } else if (target.hasAttribute('data-lookup-retry')) {
+      triggerSearch(desk.limit);
+      sInput.focus({preventScroll:true});
+    } else if (isMob()) {
+      const preview=target.matches('[data-hit-doc],[data-hit-detail]');
+      if (!preview && !leaveEditor()) {event.preventDefault();event.stopImmediatePropagation();return;}
+      state.searchSelectedIdx=[...sBody.querySelectorAll('.res-item')].indexOf(target);
+      if (target.hasAttribute('data-reading-link')) {
+        event.preventDefault();
+        closeSearch(false);
+        state.editMode=false;
+        visit(target.hash,false);
+      }
+    }
+  },true);
 
   function openLookupResult(row,index) {
     const origin=state.lastFocused;
@@ -8666,14 +8730,7 @@
   function renderDeskResults(q,keepPosition=false) {
     const top=keepPosition ? sBody.scrollTop : 0;
     const previous=keepPosition ? state.searchSelectedIdx : 0;
-    if (!q) {
-      state.searchSelectedIdx=-1;
-      desk.scope='all';
-      if (sessionGroup() && book.current && !state.activeEditKey) showSessionIndex(book.current);
-      else deskSuggestions();
-      sBody.scrollTop=0;
-      return;
-    }
+    if (!q) return searchStart();
     if (desk.query!==q || !desk.matches) {
       desk.matches=organizeResults(rankedResults(q),q);
       desk.query=q;
@@ -8750,8 +8807,8 @@
         && (node.hint || /超纲|二次排查|自动选题/.test(snippet.replace(/<\/?mark>/g,'')));
       const href=kind==='faq' && !node.hint ? (row.route || readingHref(node)) : '';
       const owner=href && book.byGroup.get(row.groupId || node?.group?.id);
-      const action=href ? (owner && owner!==book.current && sessionGroup() ? '进入'+owner.name+'面试' : '打开题目') :
-        kind==='card' || node?.hint ? '预览' : '';
+      const action=href ? (owner && owner!==book.current && sessionGroup() ? '切到'+(owner.round || owner.name) : '打开题目') :
+        kind==='doc'?'看底稿':kind==='detail'?'看详情':kind==='resume'?'看简历':'预览';
       const tag=href?'a':'button';
       const attrs=href?'href="'+esc(href)+'" data-workspace-link data-reading-link':'type="button"';
       html+=`<${tag} ${attrs} class="res-item" data-result="${index}">
@@ -8765,11 +8822,9 @@
         ${boundary?'<span class="source-status">'+esc(refText(boundary))+'</span>':''}</${tag}>`;
     });
     if (visible.length>desk.limit) html+='<button type="button" class="lookup-more">继续查看 '+(visible.length-desk.limit)+' 条</button>';
-    if (!visible.length && !state.draftSearchPending) {
-      html+='<div class="res-empty">'+(all.length?'这个分类没有结果，试试“全部”。':'没有找到“'+esc(q)+'”。试试项目名、数字或更短的关键词。')+'</div>';
-    }
+    if (!visible.length && !state.draftSearchPending && !state.draftSearchError) html+=searchEmpty(q,all.length>0);
     if (state.draftSearchPending) html+='<div class="res-status">正在核对 '+state.data.docs_meta.length+' 份关联底稿…</div>';
-    else if (state.draftSearchError) html+='<div class="res-status">底稿暂时无法读取，其余来源可继续查阅。</div>';
+    else if (state.draftSearchError) html+=searchRetry();
     if (keepPosition) {
       // The slower document lookup appends to the same ranked set. Keep
       // visible buttons mounted while someone is pressing or focusing one.
@@ -8817,7 +8872,14 @@
     }
     if (keepPosition && focusScope) scopes.find(b=>b.dataset.scope===focusScope)?.focus({preventScroll:true});
     const more=sBody.querySelector('.lookup-more');
-    if (more) more.onclick=()=>{ desk.limit+=30;renderDeskResults(q,true); };
+    if (more) more.onclick=()=>{
+      const firstNew=desk.limit;
+      desk.limit+=30;
+      renderDeskResults(q,true);
+      sBody.querySelector('[data-result="'+firstNew+'"]')?.focus({preventScroll:true});
+      state.searchSelectedIdx=firstNew;
+      updateSearchSelection();
+    };
     state.searchSelectedIdx=items.length ? Math.max(0,Math.min(previous,items.length-1)) : -1;
     items[state.searchSelectedIdx]?.classList.add('is-selected');
     sBody.scrollTop=top;
@@ -8843,28 +8905,47 @@
     state.searchSelectedIdx = -1;
     sBg.hidden = false;
     sModal.hidden = false;
-    if (!isMob()) {
-      dismissPicker();
-      desk.searchArea=searchArea();
-      const saved=lastSearches.get(desk.searchArea);
-      sInput.placeholder='搜项目、数字或问题，用空格分开关键词';
-      sInput.value=saved?.query || '';
-      desk.scope=saved?.scope || 'all';
-      desk.chip=saved?.chip || null;
-      desk.matches=null;
-      triggerSearch(saved?.limit);
-      sInput.focus({preventScroll:true});
-      sInput.select();
-      if (saved) {
-        const items=sBody.querySelectorAll('.res-item');
-        state.searchSelectedIdx=Math.min(saved.index,items.length-1);
-        items.forEach((el,i)=>el.classList.toggle('is-selected',i===state.searchSelectedIdx));
-        sBody.scrollTop=saved.scroll;
-      }
-    } else {
-      renderSearchBody();
-      setTimeout(() => sInput.focus(), 30);
+    if (!isMob()) dismissPicker();
+    desk.searchArea=searchArea();
+    const saved=lastSearches.get(desk.searchArea);
+    sInput.placeholder=isMob()?'搜项目、数字或问题':'搜项目、数字或问题，用空格分开关键词';
+    sInput.value=saved?.query || '';
+    desk.scope=saved?.scope || 'all';
+    desk.chip=saved?.chip || null;
+    desk.matches=null;
+    desk.mobileCounts=saved?.expanded || {};
+    triggerSearch(saved?.limit);
+    sInput.focus({preventScroll:true});
+    sInput.select();
+    if (saved) {
+      restoreLookupPosition(saved);
+      // The document list arrives after local matches. Do not clip a selection
+      // near the end of that list to the last initially available document.
+      if (state.draftSearchPending) desk.restoreLookup=saved;
     }
+  }
+
+  function restoreLookupPosition(saved) {
+    const items=sBody.querySelectorAll('.res-item');
+    state.searchSelectedIdx=Math.min(saved.index,items.length-1);
+    items.forEach((el,i)=>el.classList.toggle('is-selected',i===state.searchSelectedIdx));
+    sBody.scrollTop=saved.scroll;
+  }
+
+  function finishDocumentSearch() {
+    const saved=desk.restoreLookup;
+    const active=document.activeElement;
+    const key=active?.dataset?.scope;
+    const selected=state.searchSelectedIdx;
+    const scrolled=sBody.scrollTop;
+    renderSearchBody(true);
+    if (saved) restoreLookupPosition(saved);
+    else if (isMob()) restoreLookupPosition({index:selected,scroll:scrolled});
+    if (key && !active.isConnected) sBody.querySelector('[data-scope="'+CSS.escape(key)+'"]')?.focus({preventScroll:true});
+    desk.restoreLookup=null;
+  }
+  for (const action of ['keydown','pointerdown','wheel','touchstart']) {
+    sModal.addEventListener(action,()=>desk.restoreLookup=null,{capture:true,passive:true});
   }
 
   function updateSearchSelection() {
@@ -8908,53 +8989,43 @@
     sClear.hidden = !q;
     if (!isMob()) return renderDeskResults(q,keepPosition);
 
-    if (!q) {
-      const groups = [...(state.data.hot_search_groups || [])];
-      const curIdx = groups.findIndex(g => (g.card_ids || []).includes(state.activeCardId));
-      if (curIdx > 0) {
-        const [cur] = groups.splice(curIdx, 1);
-        groups.unshift(cur);
-      }
-      sBody.innerHTML = groups.map((g, i) => `
-        <div class="hot-group">
-          <div class="hot-lbl">
-            <span>${esc(g.label)}</span>
-            ${i === 0 && curIdx >= 0 ? '<span class="hot-lbl-cur">当前业务</span>' : ''}
-          </div>
-          <div class="hot-chips">
-            ${g.chips.map(ch => `<button type="button" class="hot-chip" data-hot-q="${esc(ch.q)}">${esc(ch.label)}</button>`).join('')}
-          </div>
-        </div>
-      `).join('');
-
-      sBody.querySelectorAll('[data-hot-q]').forEach(btn => {
-        btn.onclick = () => {
-          sInput.value = btn.dataset.hotQ;
-          if (isMob()) sInput.blur();
-          triggerSearch();
-        };
-      });
-      return;
-    }
+    if (!q) return searchStart();
 
     const ql = q.toLowerCase();
     const cardHits = [];
     const faqHits = [];
     const detailHits = [];
     const resumeHits = [];
+    const detailIds=new Set();
+    const session=book.current && searchArea()===studyUrl(book.current) ? book.current : null;
     for (const entry of state.data.search_index) {
-      if (entry.text.toLowerCase().includes(ql)) {
+      const card=entry.kind==='card' && state.cardMap.get(entry.card_id);
+      const tab=card && card.tabs?.find(part=>part.id===entry.tab_id);
+      const names=[entry.title,entry.group_title,entry.kicker,tab?.title,tab?.label];
+      if (entry.text.toLowerCase().includes(ql) || names.some(t=>t && t.toLowerCase().includes(ql))) {
         if (entry.kind === 'card') cardHits.push(entry);
         else if (entry.kind === 'faq') faqHits.push(entry);
-        else if (entry.kind === 'detail') detailHits.push(entry);
+        else if (entry.kind === 'detail' && !detailIds.has(entry.detail_id)) {
+          detailHits.push(entry);
+          detailIds.add(entry.detail_id);
+        }
         else if (entry.kind === 'resume') resumeHits.push(entry);
       }
     }
 
+    // Keep the first page compact without hiding later hits from a large library.
+    const counts=desk.mobileCounts || (desk.mobileCounts={});
+    const limit=type=>counts[type] || (type==='resume'?6:10);
+    const more=(type,hits)=>{
+      const n=hits.length-limit(type);
+      return n<=0?'':'<button type="button" data-mobile-more="'+type+'">再看 '+Math.min(n,12)+' 条</button>';
+    };
+    const tier=h=>session && session.groups.some(g=>g.id===h.group_id || g===h.group_id) ? 0 : 1;
+    if (session) faqHits.sort((a,b)=>tier(a)-tier(b));
     let html = '';
     if (cardHits.length) {
       html += `<div class="res-group-lbl">工作总表（${cardHits.length}）</div>`;
-      html += cardHits.slice(0, 10).map(h => `
+      html += cardHits.slice(0,limit('card')).map(h => `
         <button type="button" class="res-item" data-hit-card="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
           <div class="res-item-head">
             <span class="res-tag">${esc(h.kicker)}</span>
@@ -8963,10 +9034,11 @@
           <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
+      html+=more('card',cardHits);
     }
     if (faqHits.length) {
-      html += `<div class="res-group-lbl">常见问题（${faqHits.length}）</div>`;
-      html += faqHits.slice(0, 10).map(h => `
+      html += `<div class="res-group-lbl">问答与方法（${faqHits.length}）</div>`;
+      html += faqHits.slice(0,limit('faq')).map(h => `
         <button type="button" class="res-item" data-hit-faq="${esc(h.faq_id)}" data-hit-faq-group="${esc(h.group_id || 'all')}">
           <div class="res-item-head">
             <span class="res-tag">${esc(h.group_title || '常见问题')} · ${esc(h.num || 'Q')}</span>
@@ -8975,10 +9047,11 @@
           <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
+      html+=more('faq',faqHits);
     }
     if (detailHits.length) {
       html += `<div class="res-group-lbl">项目详情（${detailHits.length}）</div>`;
-      html += detailHits.slice(0, 10).map(h => `
+      html += detailHits.slice(0,limit('detail')).map(h => `
         <button type="button" class="res-item" data-hit-detail="${esc(h.detail_id)}" data-hit-owner="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
           <div class="res-item-head">
             <span class="res-tag">详情</span>
@@ -8987,10 +9060,11 @@
           <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
+      html+=more('detail',detailHits);
     }
     if (resumeHits.length) {
       html += `<div class="res-group-lbl">简历（${resumeHits.length}）</div>`;
-      html += resumeHits.slice(0, 6).map(h => `
+      html += resumeHits.slice(0,limit('resume')).map(h => `
         <button type="button" class="res-item" data-hit-resume="${esc(h.anchor || '')}" data-resume-version="${esc(h.resume_id || '')}">
           <div class="res-item-head">
             <span class="res-tag">${esc(state.data.resumes.find(d=>d.id===h.resume_id)?.label || '简历')}</span>
@@ -8999,10 +9073,11 @@
           <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
+      html+=more('resume',resumeHits);
     }
     if (state.draftSearchHits.length) {
-      html += `<div class="res-group-lbl">关联工作底稿（${state.draftSearchHits.length}）</div>`;
-      html += state.draftSearchHits.map(h => `
+      html += `<div class="res-group-lbl">关联底稿（${state.draftSearchHits.length}）</div>`;
+      html += state.draftSearchHits.slice(0,limit('doc')).map(h => `
         <button type="button" class="res-item" data-hit-doc="${esc(h.doc_id)}" data-hit-owner="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
           <div class="res-item-head">
             <span class="res-tag">${esc(h.tag)}</span>
@@ -9011,24 +9086,36 @@
           <div class="res-snip">${highlightSnippet(documentExcerpt(h,q), q)}</div>
         </button>
       `).join('');
+      html+=more('doc',state.draftSearchHits);
     } else if (state.draftSearchPending) {
-      html += `<div class="res-status">正在检索关联工作底稿…</div>`;
-    } else if (state.draftSearchError) {
-      html += `<div class="res-status">底稿检索暂不可用（${esc(state.draftSearchError)}），以上为总表与简历结果。</div>`;
-    }
-
-    if (!html) {
-      html = `<div class="res-empty">没有找到 “${esc(q)}”</div>`;
-    }
+      html+='<div class="res-status">正在查找关联底稿…</div>';
+    } else if (state.draftSearchError) html+=searchRetry();
+    if (!html) html=searchEmpty(q);
     sBody.innerHTML = html;
+    if (!keepPosition) sBody.scrollTop=0;
     state.searchSelectedIdx = -1;
 
+    sBody.querySelectorAll('[data-mobile-more]').forEach(button=>button.onclick=()=>{
+      const type=button.dataset.mobileMore;
+      const old=limit(type);
+      counts[type]=old+12;
+      renderSearchBody(true);
+      const next=sBody.querySelectorAll('[data-hit-'+type+']')[old];
+      if (next) {
+        state.searchSelectedIdx=[...sBody.querySelectorAll('.res-item')].indexOf(next);
+        next.focus();
+        updateSearchSelection();
+      }
+    });
     sBody.querySelectorAll('[data-hit-card]').forEach(btn => {
       btn.onclick = () => {
         const cid = btn.dataset.hitCard;
         const tid = btn.dataset.hitTab || '';
         closeSearch(false);
-        selectCard(cid, { tabId: tid || undefined, highlightQuery: q });
+        if (session && !state.editMode) {
+          visit(caseProjectUrl(session,cid,tid==='root'?'':tid));
+          expandMatchingLeaf(q);
+        } else selectCard(cid, { tabId: tid || undefined, highlightQuery: q });
       };
     });
     sBody.querySelectorAll('[data-hit-faq]').forEach(btn => {
@@ -9046,7 +9133,6 @@
         const did = btn.dataset.hitDetail;
         closeSearch(false);
         const res = resolveCardTarget(owner, tid);
-        if (res.cardId && state.cardMap.has(res.cardId)) selectCard(res.cardId, { tabId: res.tabId || undefined });
         const card = state.cardMap.get(res.cardId);
         openDetailDrawer(did, card?.detail_ids || [did]);
       };
@@ -9065,7 +9151,6 @@
         const docId = btn.dataset.hitDoc;
         closeSearch(false);
         const res = resolveCardTarget(owner, tid);
-        if (res.cardId && state.cardMap.has(res.cardId)) selectCard(res.cardId, { tabId: res.tabId || undefined });
         const card = state.cardMap.get(res.cardId);
         openDraftDrawer(docId, { siblings: card?.attached_docs || [], highlightQuery: q });
       };
@@ -9073,17 +9158,18 @@
   }
 
   function triggerSearch(limit) {
+    desk.restoreLookup=null;
     desk.limit=Number.isInteger(limit) ? limit : 24;
-    if (!Number.isInteger(limit) && !isMob()) desk.scope='all';
+    if (!Number.isInteger(limit)) {desk.scope='all';desk.mobileCounts={};}
     const q = sInput.value.trim();
     if (desk.chip && q!==desk.chip.query) desk.chip=null;
     clearTimeout(state.searchTimer);
     if (state.searchAbort) { state.searchAbort.abort(); state.searchAbort = null; }
     state.draftSearchHits = [];
     state.draftSearchError = '';
-    state.draftSearchPending = q.length >= 2;
+    state.draftSearchPending = q.length >= 2 && !!state.data.docs_meta?.length;
     renderSearchBody();
-    if (q.length < 2) return;
+    if (!state.draftSearchPending) return;
     state.searchTimer = setTimeout(async () => {
       const ctrl = new AbortController();
       state.searchAbort = ctrl;
@@ -9094,14 +9180,14 @@
         if (sInput.value.trim() === q && !ctrl.signal.aborted) {
           state.draftSearchPending = false;
           state.draftSearchHits = res.draft_hits || [];
-          renderSearchBody(true);
+          finishDocumentSearch();
         }
       } catch (err) {
         if (err && err.name === 'AbortError') return;
-        if (sInput.value.trim() === q) {
+        if (sInput.value.trim() === q && !ctrl.signal.aborted) {
           state.draftSearchPending = false;
           state.draftSearchError = err?.message || '网络异常';
-          renderSearchBody(true);
+          finishDocumentSearch();
         }
       }
     }, 140);

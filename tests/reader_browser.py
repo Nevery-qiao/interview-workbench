@@ -270,6 +270,70 @@ def read_and_review(s):
 
 
 
+def search_context(s):
+    p, loc = s.p, s.loc
+    desktop = s.width > 900
+    start = loc("#sb-search-btn" if desktop else "#mob-btn-search")
+    query = loc("#s-input")
+    results = loc("#s-body")
+    s.open("book")
+    start.click()
+    if loc("#s-clear").is_visible():
+        loc("#s-clear").click()
+    expect(results.locator('[data-hot-q="41%"]')).to_be_visible()
+    s.shot("search-suggestions")
+    query.fill("搪瓷砂锅")
+    expect(loc("[data-lookup-empty]")).to_be_visible()
+    s.shot("search-absent")
+    loc("[data-lookup-empty]").click()
+    expect(query).to_have_value("")
+    results.locator('[data-hot-q="41%"]').click()
+    expect(results).to_contain_text("注册人数 600")
+    if desktop:
+        docs = loc('[data-scope="doc"]')
+        docs.click()
+        query.press("ArrowDown")
+        expect(results.locator(".is-selected")).to_contain_text("试点复盘")
+        query.press("Enter")
+    else:
+        results.locator('[data-hit-doc="book-ledger"]').click()
+    expect(loc("#d-title")).to_contain_text("试点复盘")
+    p.keyboard.press("Escape")
+    assert p.url.endswith("#book")
+    start.click()
+    expect(query).to_have_value("41%")
+    expect(results.locator(".is-selected")).to_contain_text("试点复盘")
+    if desktop:
+        expect(docs).to_have_attribute("aria-pressed", "true")
+    loc("#s-close").click()
+    s.open("prep/first")
+    start.click()
+    expect(query).to_have_value("")
+    expect(results).to_contain_text("本场问题")
+    expect(results).to_contain_text("待讨论")
+    s.shot("search-questions")
+    results.locator('.quick-question[href*="first-item-0-q-0"]').click()
+    expect(loc("#s-modal")).not_to_be_visible()
+    expect(s.app).to_contain_text("为什么还不推广")
+    start.click()
+    query.fill("取书")
+    expect(results.locator(".res-item").first).to_be_visible()
+    if not desktop:
+        results.locator('[data-hit-card="book"]').first.click()
+        assert "#faq/group/case-first" in p.url or "#prep/first/project/book" in p.url
+        start.click()
+        expect(query).to_have_value("取书")
+    loc("#s-close").click()
+    s.open("prep/second")
+    start.click()
+    expect(query).to_have_value("")
+    expect(results).to_contain_text("本场问题")
+    expect(results).not_to_contain_text("你和门店运营各负责什么")
+    loc("#s-close").click()
+    s.check()
+    print("PASS search suggestions, source selection, document restore, session isolation", s.width, flush=True)
+
+
 def companies(s, folder):
     if s.width <= 900:
         return
@@ -473,6 +537,7 @@ def run(shots):
                     reader_keys(s)
                     related_reading(s)
                     read_and_review(s)
+                    search_context(s)
                     resumes(s, Path(tmp))
                     companies(s, Path(tmp))
                 except Exception:
