@@ -60,11 +60,25 @@ def exercise(browser, base, shots=None, live=False):
                     rel = site.path(lang, case["slug"], step)
                     assert page.url.split("#")[0] == base + rel, page.url
                     expect(page.locator(".turn h2")).to_have_text(case[lang]["rounds"][n][1])
+                    topic = case[lang]["rounds"][n][0]
+                    expect(page.locator('.dots [aria-current="step"]')).to_contain_text(topic)
                     fits()
                     if n == 0 and case["slug"] == "growth":
                         shot(lang + "-" + str(w))
                     page.locator(".turn summary").click()
                     expect(page.locator(".answer")).to_be_visible()
+                    expect(page.locator(".next small")).to_contain_text(
+                        case[lang]["rounds"][(n + 1) % 3][0]
+                    )
+                    toggle = page.locator(".actions summary").bounding_box()
+                    answer = page.locator(".answer").bounding_box()
+                    following = page.locator(".next").bounding_box()
+                    assert toggle["height"] < 60, (rel, toggle)
+                    assert answer["y"] >= toggle["y"] + toggle["height"] - 1, rel
+                    assert answer["width"] >= page.locator(".actions").bounding_box()["width"] - 2, rel
+                    assert following["y"] >= answer["y"] + answer["height"] - 1, rel
+                    if n == 1 and case["slug"] == "growth":
+                        shot(lang + "-answer-" + str(w))
                     fits()
                     if w == 1280:
                         page.locator('[data-copy="share"]').click()
@@ -73,6 +87,7 @@ def exercise(browser, base, shots=None, live=False):
                         page.locator(".setup summary").click()
                         page.locator('[data-copy="prompt"]').click()
                         assert site.REPO in page.evaluate("window.savedCopy")
+                        assert case[lang]["rounds"][n][4] in page.evaluate("window.savedCopy")
                     if n == 2:
                         page.locator("#language").click()
                         expect(page.locator(".turn h2")).to_have_text(
@@ -147,6 +162,15 @@ def exercise(browser, base, shots=None, live=False):
 
     for width in (1350, 390, 320) if not live else (1350, 390):
         check_home(width)
+    for width in (1214, 320):
+        page.set_viewport_size({"width": width, "height": 810})
+        page.goto(base + "404.html")
+        expect(page.locator("h1")).to_have_text("找不到这个页面")
+        expect(page.locator(".not-found-links a")).to_have_count(3)
+        fits()
+        shot("missing-page-" + str(width))
+        page.locator(".not-found-links a").nth(1).click()
+        expect(page.locator("#app")).to_contain_text("项目")
     page.set_viewport_size({"width": 1280, "height": 810})
     for case in content[1:]:
         page.goto(base + case["slug"] + "/#practice")

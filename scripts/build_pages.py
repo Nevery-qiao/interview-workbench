@@ -46,7 +46,7 @@ def copy(lang):
             brand="面试手记",
             skip="跳到练习",
             nav="站点导航",
-            tour="回到工作台示例",
+            tour="查看全部练习",
             print="项目追问自测单",
             language="English",
             otherlang="en",
@@ -58,10 +58,12 @@ def copy(lang):
             share="复制题目链接",
             to="怎样让助手帮我练自己的项目？",
             copy="复制开场白",
-            prompt="请安装面试手记 "
+            prompt="我想用自己的经历练习面试。请针对我刚才讲的项目问我这道题。\n{ask}\n"
+            "先听我回答，再追问最缺证据的地方，每次只问一题。\n"
+            "已安装面试手记就沿用我的资料。若需安装，项目地址是 "
             + REPO
-            + "\n先读 AGENTS.md 和 docs/install.md，检查已有安装并保留我的资料。装好两份技能，验证后给我本机链接。\n然后和我聊一段经历，一次只问一题。等我确认收录范围、通过审阅后再写进工作台。",
-            launch="需要能在本机读写文件和执行命令的助手，如 Codex 或 Claude Code，以及 Python 3.9 及以上版本。",
+            + "\n先读 AGENTS.md 和 docs/install.md。保留原有资料和技能，验证两份技能和本机链接。等我同意收录并通过审阅再写进工作台。",
+            launch="回到你常用的 AI 助手，讲一段做过的事，再把下面这段发给它。想用工作台保存进度，需要助手能在本机运行命令，并装有 Python 3.9 或更高版本。",
             guide="安装与备份",
             note="练习使用虚构项目，页面不收集你的回答。",
             sheet="project-review.pdf",
@@ -79,7 +81,7 @@ def copy(lang):
         brand="Interview Notes",
         skip="Skip to practice",
         nav="Navigation",
-        tour="Open the workbench in Chinese",
+        tour="Browse all questions",
         print="Project interview worksheet",
         language="中文",
         otherlang="zh-CN",
@@ -91,10 +93,12 @@ def copy(lang):
         share="Copy question link",
         to="How do I practice with my own project?",
         copy="Copy prompt",
-        prompt="Install Interview Notes from "
+        prompt="Ask me this about the project I just described.\n{ask}\n"
+        "Wait for my answer. Ask one follow-up at a time, starting with the claim that most needs evidence. Reply in English.\n"
+        "Reuse my existing Interview Notes workspace. If installation is needed, use "
         + REPO
-        + ".\nRead AGENTS.md and docs/install.md first. Check for an existing install and preserve my files. Install both skills and verify the local link.\nThen ask about one project, one question at a time. Reply in English. Only save material after my approval and independent reviews.",
-        launch="Requires a local assistant with shell and file access, such as Codex or Claude Code, plus Python 3.9+. The desktop reader and skills are currently in Chinese.",
+        + ".\nRead AGENTS.md and docs/install.md. Preserve my files and skills. Verify both skills and the local link. Save only after I approve and independent reviewers agree.",
+        launch="Tell your assistant about a project, then send the prompt below. Saving progress requires a local assistant with shell and file access and Python 3.9+. The reader and skills are in Chinese.",
         guide="English guide",
         note="This fictional exercise does not collect your answers.",
         sheet="project-review-en.pdf",
@@ -117,12 +121,16 @@ def render(data, case, lang, index):
     here = path(lang, slug, step)
     root = "../" * here.count("/") or "./"
     item = case[lang]
+    question = item["rounds"][index]
     canonical = SITE + here
     d.update(
         navguide="使用指南" if lang == "zh" else "Guide",
         nextcue="换成你的项目" if lang == "zh" else "For your own project",
         guideurl=root+"#start" if lang == "zh" else REPO + "/blob/main/README.en.md",
         name=escape(item["name"]),
+        prompt=escape(d["prompt"].format(ask=question[4])),
+        allquestions=REPO + "/blob/main/docs/practice.md",
+        closetext="关闭" if lang == "zh" else "Close",
         root=root,
         home=root,
         other=root + path(other, slug, step),
@@ -140,11 +148,15 @@ def render(data, case, lang, index):
             + path(lang, slug, part)
             + '#practice" aria-label="'
             + d["q"].format(i + 1)
+            + " · "
+            + escape(item["rounds"][i][0])
             + '"'
             + (' aria-current="step"' if i == index else "")
-            + ">"
+            + "><span>"
             + str(i + 1)
-            + "</a>"
+            + "</span><span>"
+            + escape(item["rounds"][i][0])
+            + "</span></a>"
             for i, part in enumerate(case["pages"])
         ),
         alternates="\n".join(
@@ -158,6 +170,7 @@ def render(data, case, lang, index):
         if n != index + 1:
             continue
         following = root + path(lang, slug, case["pages"][n % 3]) + "#practice"
+        next_tag = escape(item["rounds"][n % 3][0])
         sections.append(f'''<section class="turn" id="q{n}">
           <div class="question-tag"><b>{d["q"].format(n)}</b>{escape(tag)}</div>
           <h2 tabindex="-1">{escape(q)}</h2>
@@ -167,12 +180,42 @@ def render(data, case, lang, index):
             <div class="answer"><h3>{escape(point)}</h3><p>{escape(answer)}</p>
               <p class="you"><strong>{d["nextcue"]}</strong>{escape(ask)}</p>
               <a class="textlink" href="{root}demo/#{escape(href)}">{d["proof"]} {icon("arrow")}</a></div></details>
-            <a href="{following}" class="next">{d["next"] if n < 3 else d["again"]} {icon("arrow")}</a>
+            <a href="{following}" class="next" title="{escape(item["rounds"][n % 3][1])}">{d["next"] if n < 3 else d["again"]}<small>· {next_tag}</small> {icon("arrow")}</a>
           </div>
         </section>''')
     d["questions"] = "\n".join(sections)
     template = (WEB / "page.html").read_text(encoding="utf8")
     return re.sub(r"\{\{([a-zA-Z]+)\}\}", lambda match: d[match[1]], template)
+
+
+def unavailable():
+    # GitHub Pages serves this document at the original, possibly nested URL.
+    from urllib.parse import urlsplit
+
+    root = urlsplit(SITE).path
+    return f'''<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>找不到这个页面 · 面试手记</title>
+<link rel="icon" href="{root}mark.svg"><link rel="stylesheet" href="{root}style.css">
+</head><body>
+<header class="mast"><a class="brand" href="{root}"><img width="29" height="29" alt="" src="{root}mark.svg">面试手记</a>
+<a href="{REPO}">GitHub</a></header>
+<main class="not-found">
+  <span class="label">404</span>
+  <h1>找不到这个页面</h1>
+  <p>可能是旧链接，也可能是地址没复制完整。</p>
+  <div class="not-found-links">
+    <a href="{root}#start">打开使用指南 {icon("arrow")}</a>
+    <a href="{root}#prep">查看示例面试 {icon("arrow")}</a>
+    <a href="{REPO}/blob/main/docs/practice.md">查找练习题 {icon("arrow")}</a>
+  </div>
+  <p>想回到自己的资料库？请对安装过面试手记的助手说“打开我的工作台”，用它发来的本机链接进入。</p>
+</main>
+<footer lang="en"><span>Page not found</span>
+  <a href="{REPO}/blob/main/README.en.md">Interview Notes in English {icon("arrow")}</a>
+</footer></body></html>'''
 
 
 def generate(dest):
@@ -239,10 +282,7 @@ def generate(dest):
         + "\n".join(entries)
         + "\n</urlset>\n",
     )
-    put(
-        "404.html",
-        f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>面试手记</title><h1>面试手记</h1><p><a href="{SITE}">返回面试手记 / Open Interview Notes</a></p></html>',
-    )
+    put("404.html", unavailable())
     print("Generated", len(entries) - 1, "optional exercises and the sample workbench.")
 
 

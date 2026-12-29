@@ -38,7 +38,7 @@
   <p class="claim">{{claim}}</p>
   {{questions}}
   <div class="pager">
-    <a href="{{home}}">{{tour}} {{arrow}}</a>
+    <a href="{{allquestions}}">{{tour}} {{arrow}}</a>
     <button data-copy="share">{{link}}<span>{{share}}</span></button>
   </div>
 
@@ -52,7 +52,7 @@
 <div class="notice" role="status" aria-live="polite" hidden></div>
 <dialog id="manual-copy" aria-labelledby="copy-label">
   <h2 id="copy-label">{{copy}}</h2>
-  <pre tabindex="0"></pre><button type="button">OK</button>
+  <pre tabindex="0"></pre><button type="button">{{closetext}}</button>
 </dialog>
 </body>
 </html>
