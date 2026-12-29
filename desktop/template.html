@@ -57,10 +57,10 @@
   </nav>
 
   <!-- Mobile Scroll-Aware Slim Context Header (Out-of-flow: zero layout jump!) -->
-  <header class="mob-head" id="mob-head" aria-hidden="true">
+  <div class="mob-head" id="mob-head" aria-hidden="true" inert>
     <div class="mob-head-kicker" id="mob-head-kicker">面试手记</div>
     <div class="mob-head-title" id="mob-head-title">加载中…</div>
-  </header>
+  </div>
 
   <!-- Main Editorial Canvas -->
   <div class="main-wrap" id="main-wrap">
@@ -91,7 +91,7 @@
 
   <!-- Mobile Directory Bottom Sheet -->
   <div class="overlay-bg" id="dir-bg" hidden></div>
-  <aside class="sheet dir-sheet" id="dir-sheet" role="dialog" aria-modal="true" aria-label="业务目录" hidden>
+  <div class="sheet dir-sheet" id="dir-sheet" role="dialog" aria-modal="true" aria-label="业务目录" hidden>
     <div class="sheet-drag-zone" id="dir-drag-zone">
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="sheet-head">
@@ -106,11 +106,11 @@
     <footer class="sheet-foot sheet-foot-single">
       <button type="button" class="sheet-primary-btn" id="dir-foot-close">返回正文</button>
     </footer>
-  </aside>
+  </div>
 
   <!-- Unified Right Drawer (Desktop) / Bottom Sheet (Mobile) for Details, Visuals & Attached Drafts -->
   <div class="overlay-bg" id="d-bg" hidden></div>
-  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
     <div class="sheet-drag-zone" id="d-drag-zone">
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="drawer-head" id="d-head">
@@ -122,7 +122,7 @@
         <button type="button" class="icon-close" id="d-close">× 关闭</button>
       </header>
     </div>
-    <div class="drawer-doc-tabs" id="d-doc-tabs" hidden></div>
+    <div class="drawer-doc-tabs" id="d-doc-tabs" aria-label="关联底稿" role="group" hidden></div>
     <div class="drawer-toc" id="d-toc" hidden></div>
     <div class="drawer-body" id="d-body"></div>
     <footer class="drawer-foot" id="d-foot">
@@ -131,7 +131,7 @@
       <button type="button" class="d-foot-close" id="d-foot-close">返回正文</button>
       <button type="button" class="d-step" id="d-next"><span class="d-step-txt" id="d-next-txt">下一条</span><span aria-hidden="true">→</span></button>
     </footer>
-  </aside>
+  </div>
 
   <!-- Global By-Business Cmd+K Search Modal -->
   <div class="overlay-bg search-bg" id="s-bg" hidden></div>

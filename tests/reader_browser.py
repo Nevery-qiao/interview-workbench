@@ -290,6 +290,45 @@ def companies(s, folder):
 
 
 
+def reader_keys(s):
+    p, loc = s.p, s.loc
+    s.open("catalog/tab/pick")
+    tabs = loc("#app .tabs")
+    tabs.locator('[data-tab="pick"]').press("ArrowRight")
+    expect(tabs.locator('[aria-selected="true"]')).to_have_attribute("data-tab", "check")
+    expect(tabs.locator('[aria-selected="true"]')).to_be_focused()
+    p.keyboard.press("End")
+    expect(tabs.locator('[data-tab="hold"]')).to_be_focused()
+    p.keyboard.press("Home")
+    expect(tabs.locator('[data-tab="pick"]')).to_be_focused()
+    s.open("book")
+    op = loc("#app header [data-open-doc]").first
+    op.press("Enter")
+    drawer = loc("#drawer")
+    expect(drawer).to_be_visible()
+    doc = loc("#d-doc-tabs [data-switch-doc]").first
+    doc.press("ArrowRight")
+    expect(loc("#d-doc-tabs [data-switch-doc]").nth(1)).to_be_focused()
+    expect(loc("#d-title")).to_contain_text("试点复盘")
+    p.keyboard.press("Escape")
+    expect(op).to_be_focused()
+    targets = [("#sb-search-btn", "#s-modal")] if s.width > 900 else [
+        ("#mob-btn-search", "#s-modal"), ("#mob-btn-dir", "#dir-sheet")]
+    for trigger, dialog in targets:
+        loc(trigger).press("Enter")
+        expect(loc(dialog)).to_be_visible()
+        expect(loc(dialog + " :focus")).to_have_count(1)
+        for key in ("Shift+Tab", "Tab", "Tab", "Shift+Tab"):
+            p.keyboard.press(key)
+            expect(loc(dialog + " :focus")).to_have_count(1)
+        p.keyboard.press("Escape")
+        expect(loc(dialog)).not_to_be_visible()
+        expect(loc(trigger)).to_be_focused()
+    s.check()
+    print("PASS keyboard chapters, attachments, modal containment and focus return", s.width, flush=True)
+
+
+
 def run(shots):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.webkit.launch()
@@ -298,6 +337,7 @@ def run(shots):
                 s = Screen(browser, width, shots)
                 try:
                     guide(s)
+                    reader_keys(s)
                     read_and_review(s)
                     resumes(s, Path(tmp))
                     companies(s, Path(tmp))

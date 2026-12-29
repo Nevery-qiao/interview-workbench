@@ -252,10 +252,9 @@ body.is-mobile-sim .sim-exit {
 .nav-subgroup { margin-top: 6px; }
 .nav-subhead {
   padding: 2px 8px 2px 10px;
-  font-size: 11px;
-  font-weight: 620;
+  font-size: 12px;
+  font-weight: 580;
   color: var(--muted);
-  opacity: 0.78;
   letter-spacing: 0.03em;
   user-select: none;
   cursor: default;
@@ -4956,6 +4955,21 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
   .sidebar .local-actions button { padding-inline:3px; font-size:13px; }
 }
 .card-pager .pager-btn:disabled { visibility:hidden; }
+.page .brief-issue,.sidebar .dir-discussion { min-height:29px; padding-block:4px; }
+.page .brief-issue { margin-bottom:8px; }
+.page .brief-issue:hover,.sidebar .dir-discussion:hover { text-underline-offset:3px; }
+.sidebar .project-heading [data-all-projects] { min-height:31px; }
+.tbl-wrap[tabindex]:focus-visible { outline-offset:1px; outline:2px solid var(--accent); }
+
+/* A scene switcher expands inside the sidebar instead of leaving small,
+   partly covered targets along the edges of the menu. */
+@media (min-width:901px) {
+  .scene-head .scene-picker[open] .scene-options {
+    position:static; margin-top:6px; padding:3px 4px; max-height:min(38dvh,320px);
+    border:1px solid var(--line); border-radius:var(--r-row); box-shadow:0 1px 4px #132d3410;
+  }
+  .scene-picker summary:focus-visible { outline-offset:0; }
+}
 </style></head>
 <body>
 
@@ -5005,10 +5019,10 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
   </nav>
 
   <!-- Mobile Scroll-Aware Slim Context Header (Out-of-flow: zero layout jump!) -->
-  <header class="mob-head" id="mob-head" aria-hidden="true">
+  <div class="mob-head" id="mob-head" aria-hidden="true" inert>
     <div class="mob-head-kicker" id="mob-head-kicker">面试手记</div>
     <div class="mob-head-title" id="mob-head-title">加载中…</div>
-  </header>
+  </div>
 
   <!-- Main Editorial Canvas -->
   <div class="main-wrap" id="main-wrap">
@@ -5039,7 +5053,7 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 
   <!-- Mobile Directory Bottom Sheet -->
   <div class="overlay-bg" id="dir-bg" hidden></div>
-  <aside class="sheet dir-sheet" id="dir-sheet" role="dialog" aria-modal="true" aria-label="业务目录" hidden>
+  <div class="sheet dir-sheet" id="dir-sheet" role="dialog" aria-modal="true" aria-label="业务目录" hidden>
     <div class="sheet-drag-zone" id="dir-drag-zone">
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="sheet-head">
@@ -5054,11 +5068,11 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
     <footer class="sheet-foot sheet-foot-single">
       <button type="button" class="sheet-primary-btn" id="dir-foot-close">返回正文</button>
     </footer>
-  </aside>
+  </div>
 
   <!-- Unified Right Drawer (Desktop) / Bottom Sheet (Mobile) for Details, Visuals & Attached Drafts -->
   <div class="overlay-bg" id="d-bg" hidden></div>
-  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
     <div class="sheet-drag-zone" id="d-drag-zone">
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="drawer-head" id="d-head">
@@ -5070,7 +5084,7 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
         <button type="button" class="icon-close" id="d-close">× 关闭</button>
       </header>
     </div>
-    <div class="drawer-doc-tabs" id="d-doc-tabs" hidden></div>
+    <div class="drawer-doc-tabs" id="d-doc-tabs" aria-label="关联底稿" role="group" hidden></div>
     <div class="drawer-toc" id="d-toc" hidden></div>
     <div class="drawer-body" id="d-body"></div>
     <footer class="drawer-foot" id="d-foot">
@@ -5079,7 +5093,7 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
       <button type="button" class="d-foot-close" id="d-foot-close">返回正文</button>
       <button type="button" class="d-step" id="d-next"><span class="d-step-txt" id="d-next-txt">下一条</span><span aria-hidden="true">→</span></button>
     </footer>
-  </aside>
+  </div>
 
   <!-- Global By-Business Cmd+K Search Modal -->
   <div class="overlay-bg search-bg" id="s-bg" hidden></div>
@@ -5844,7 +5858,7 @@ installTools()
   hintBg.className = 'overlay-bg hint-bg';
   hintBg.id = 'hint-bg';
   hintBg.hidden = true;
-  const hintSheet = document.createElement('aside');
+  const hintSheet = document.createElement('div');
   hintSheet.className = 'hint-sheet';
   hintSheet.id = 'hint-sheet';
   hintSheet.setAttribute('role', 'dialog');
@@ -5856,8 +5870,8 @@ installTools()
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="hs-head">
         <div>
-          <div class="hs-kicker">词条追问详情</div>
-          <h3 class="hs-title" id="hs-title"></h3>
+          <div class="hs-kicker">补充说明</div>
+          <h2 class="hs-title" id="hs-title"></h2>
         </div>
         <button type="button" class="icon-close" id="hs-close" aria-label="关闭详情">× 关闭</button>
       </header>
@@ -8299,6 +8313,7 @@ installTools()
     const scrolled = mainWrap.scrollTop > 72;
     appShell.classList.toggle('is-scrolled', scrolled);
     mobHead.setAttribute('aria-hidden', String(!scrolled));
+    mobHead.inert=!scrolled;
     updateScrollSpy();
   }
 
@@ -8661,7 +8676,7 @@ installTools()
   }
 
   function buildMobDirModesHTML() {
-    return `<div class="mob-dir-modes" role="tablist" aria-label="视图切换">
+    return `<div class="mob-dir-modes" role="group" aria-label="视图切换">
       <button type="button" class="mob-dir-mode-btn${state.view === 'card' ? ' is-active' : ''}" data-mob-switch-view="card">工作总表</button>
       <button type="button" class="mob-dir-mode-btn${state.view === 'faq' ? ' is-active' : ''}" data-mob-switch-view="faq">常见问题</button>
       <button type="button" class="mob-dir-mode-btn${state.view === 'resume' ? ' is-active' : ''}" data-mob-switch-view="resume">简历</button>
@@ -10328,6 +10343,7 @@ installTools()
       dMeta.append(box);
     }
     dBody.replaceChildren(article);
+    allowTableScrolling(dBody);
     scopeReadingLinks(dBody);
     dBody.scrollTop = top;
     dBody.tabIndex = 0;
@@ -11048,7 +11064,7 @@ installTools()
           <div class="faq-question">
             <span class="pillar-num">${esc(dispNum)}</span>
             <div class="leaf-main">
-              <h3 class="leaf-name">${question}${draftBadge}</h3>
+              <h2 class="leaf-name">${question}${draftBadge}</h2>
               ${intro ? `<span class="leaf-cue">${intro}</span>` : ''}
             </div>
             <button type="button" class="faq-read" data-answer-key="${esc(key)}" aria-label="查看答法：${esc(cleanTitle)}" hidden>${ICO_TRI}</button>
@@ -11414,9 +11430,9 @@ installTools()
       : '';
     let html = `<div class="tabs-wrap" id="card-tabs-wrap">
       <div class="tabs-head-row">
-        <div class="tabs" role="tablist">
+        <div class="tabs" role="tablist" aria-label="项目章节">
           ${card.tabs.map(t => `
-            <button type="button" class="tab-btn" role="tab" data-tab="${esc(t.id)}" aria-selected="${t.id === tab.id}">
+            <button type="button" class="tab-btn" role="tab" data-tab="${esc(t.id)}" aria-selected="${t.id === tab.id}" tabindex="${t.id === tab.id ? 0 : -1}">
               <span class="tab-lbl-desk">${esc(t.short)}</span>
               <span class="tab-lbl-mob">${esc(t.short_mob || t.short)}</span>
             </button>
@@ -13104,6 +13120,7 @@ installTools()
       }
     }
 
+    allowTableScrolling(appEl);
     bindHintTriggers();
 
     const simBtn = document.getElementById('btn-sim-open');
@@ -13138,13 +13155,23 @@ installTools()
 
     // Tab switching + P1-6 scroll reset above tabs if scrolled past
     appEl.querySelectorAll('[data-tab]').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = event => {
         state.activeTabByCard[card.card_id] = btn.dataset.tab;
         syncHash(false);
         const tabsEl = document.getElementById('card-tabs-wrap');
         const tabTop = tabsEl ? tabsEl.offsetTop - (isMob() ? 52 : 8) : 0;
         renderCardView(card);
         decorateDesktop();
+        const next=appEl.querySelector('.tabs [aria-selected=true]');
+        if (next && event.detail===0) {
+          next.focus({preventScroll:true});
+          const bar=next.closest('.tabs');
+          if (bar.scrollWidth>bar.clientWidth) {
+            const box=bar.getBoundingClientRect(), active=next.getBoundingClientRect();
+            if (active.left<box.left) bar.scrollLeft-=box.left-active.left;
+            else if (active.right>box.right) bar.scrollLeft+=active.right-box.right;
+          }
+        }
         if (mainWrap.scrollTop > tabTop) {
           mainWrap.scrollTop = Math.max(0, tabTop);
           updateScrolledHeader();
@@ -13294,19 +13321,34 @@ installTools()
   /* ===================================================================
      UNIFIED DRAWER: DETAIL / VISUAL / ATTACHED DRAFT (P0-2 + P1-8 + P2-2)
      =================================================================== */
-  function showDrawerShell(wide = false, isDashboard = false) {
-    rememberFocus();
+  function showDrawerShell(wide = false, isDashboard = false, selectedControl=null) {
+    if (drawer.hidden) rememberFocus();
     drawer.classList.toggle('is-wide', wide);
     drawer.classList.toggle('is-dashboard', isDashboard);
     dBody.classList.toggle('is-iframe-body', isDashboard);
     dBg.hidden = false;
     drawer.hidden = false;
     dBody.scrollTop = 0;
-    const focusTarget = isMob() ? document.getElementById('d-foot-close') : document.getElementById('d-close');
-    if (focusTarget) requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
+    const focusTarget=selectedControl || (isMob() && !dFoot.hidden ?
+      document.getElementById('d-foot-close') : document.getElementById('d-close'));
+    if (focusTarget) requestAnimationFrame(()=>{
+      if (drawer.hidden || !focusTarget.isConnected) return;
+      focusTarget.focus({preventScroll:true});
+      if (selectedControl) selectedControl.scrollIntoView({block:'nearest',inline:'nearest'});
+    });
+  }
+
+  function allowTableScrolling(root) {
+    root.querySelectorAll('.tbl-wrap').forEach(box=>{
+      if (!box.querySelector('table') || box.hidden || box.hasAttribute('tabindex')) return;
+      box.tabIndex=0;
+      box.setAttribute('role','region');
+      box.setAttribute('aria-label','数据表，内容超出时可横向滚动');
+    });
   }
 
   function bindDrawerImageZoom() {
+    allowTableScrolling(dBody);
     dBody.querySelectorAll('img').forEach(img => {
       const parentA = img.closest('a');
       if (parentA && /\.(?:png|jpe?g|webp|gif)(?:\?|$)/i.test(parentA.getAttribute('href') || '')) {
@@ -13400,20 +13442,21 @@ installTools()
   async function openDraftDrawer(docId, opts = {}) {
     const seq = ++state.drawerReqSeq;
     const siblings = opts.siblings || [];
+    const switching=!drawer.hidden && !dDocTabs.hidden;
     const anchor = opts.anchor || '';
     const highlightQuery = opts.highlightQuery || '';
 
     dBody.classList.remove('prose');
-    dKicker.textContent = '工作底稿 · 实时读取原 Markdown';
+    dKicker.textContent = '关联底稿';
     dTitle.textContent = '正在加载底稿…';
     dMeta.hidden = true;
     dToc.hidden = true;
-    dBody.innerHTML = '<div class="loading-state">正在读取工作底稿原文…</div>';
+    dBody.innerHTML = '<div class="loading-state" role="status">正在打开底稿…</div>';
 
     // P1-8: Show doc switcher bar whenever the current card has > 1 attached docs
     if (siblings.length > 1) {
       dDocTabs.innerHTML = siblings.map(s => `
-        <button type="button" class="doc-tab-btn${s.id === docId ? ' is-active' : ''}" data-switch-doc="${esc(s.id)}">${esc(s.title)}</button>
+        <button type="button" class="doc-tab-btn${s.id === docId ? ' is-active' : ''}" data-switch-doc="${esc(s.id)}" aria-pressed="${s.id===docId}">${esc(s.title)}</button>
       `).join('');
       dDocTabs.hidden = false;
       dDocTabs.querySelectorAll('[data-switch-doc]').forEach(btn => {
@@ -13427,7 +13470,7 @@ installTools()
     dPrev.style.visibility = 'hidden';
     dNext.style.visibility = 'hidden';
     dCounter.textContent = '';
-    showDrawerShell(true);
+    showDrawerShell(true,false,switching ? dDocTabs.querySelector('[aria-pressed=true]') : null);
 
     try {
       const resp = await deskFetch(`/api/doc?id=${encodeURIComponent(docId)}`, { cache: 'no-store' });
@@ -13435,7 +13478,7 @@ installTools()
       const doc = await resp.json();
       if (seq !== state.drawerReqSeq || drawer.hidden) return; // P1-8 race guard!
 
-      dKicker.textContent = `${doc.tag || '工作底稿'} · 实时直读`;
+      dKicker.textContent = doc.tag || '关联底稿';
       dTitle.textContent = doc.title;
       dMeta.textContent=[doc.rel_path,doc.updated_at].filter(Boolean).join(' · ');
       dMeta.hidden = false;
@@ -14636,14 +14679,29 @@ installTools()
   document.addEventListener('keydown', e => {
     if(document.getElementById('notes-dialog').open)return;
     if (e.isComposing) return;
-    if ((!drawer.hidden || !sModal.hidden) && e.key === 'Tab' && !isMob()) {
-      const focusable = [...(sModal.hidden?drawer:sModal).querySelectorAll('a[href],input,button:not([disabled]),summary,[tabindex="0"]')]
-        .filter(el=>el.getClientRects().length);
-      const first = focusable[0], last = focusable.at(-1);
-      if (first && (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+    const overlay=[lightbox,sModal,hintSheet,drawer,dirSheet].find(el=>!el.hidden);
+    if (overlay && e.key==='Tab') {
+      const focusable=[...overlay.querySelectorAll('a[href],input,button,summary,textarea,select,[tabindex="0"]')]
+        .filter(el=>!el.disabled && el.tabIndex>=0 && el.getClientRects().length &&
+          getComputedStyle(el).visibility!=='hidden' && !el.closest('[inert],[aria-hidden=true]'));
+      if (focusable.length) {
         e.preventDefault();
-        (e.shiftKey ? last : first).focus();
+        const i=focusable.indexOf(document.activeElement);
+        const pos=i<0?(e.shiftKey?focusable.length-1:0):(i+(e.shiftKey?-1:1)+focusable.length)%focusable.length;
+        focusable[pos].focus();
       }
+      return;
+    }
+    const choice=e.target.closest('.tabs [data-tab],#d-doc-tabs [data-switch-doc]');
+    if (choice && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) {
+      const choices=[...choice.parentElement.querySelectorAll('button:not(:disabled)')];
+      const offset=e.key==='ArrowRight'?1:-1;
+      const target=e.key==='Home'?0:e.key==='End'?choices.length-1:
+        (choices.indexOf(choice)+offset+choices.length)%choices.length;
+      e.preventDefault();
+      choices[target]?.click();
+      return;
     }
     const slash = e.key==='/' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing
       && !isMob() && !e.target.closest('input,textarea,select,[contenteditable=true]');

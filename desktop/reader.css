@@ -524,3 +524,18 @@
   .sidebar .local-actions button { padding-inline:3px; font-size:13px; }
 }
 .card-pager .pager-btn:disabled { visibility:hidden; }
+.page .brief-issue,.sidebar .dir-discussion { min-height:29px; padding-block:4px; }
+.page .brief-issue { margin-bottom:8px; }
+.page .brief-issue:hover,.sidebar .dir-discussion:hover { text-underline-offset:3px; }
+.sidebar .project-heading [data-all-projects] { min-height:31px; }
+.tbl-wrap[tabindex]:focus-visible { outline-offset:1px; outline:2px solid var(--accent); }
+
+/* A scene switcher expands inside the sidebar instead of leaving small,
+   partly covered targets along the edges of the menu. */
+@media (min-width:901px) {
+  .scene-head .scene-picker[open] .scene-options {
+    position:static; margin-top:6px; padding:3px 4px; max-height:min(38dvh,320px);
+    border:1px solid var(--line); border-radius:var(--r-row); box-shadow:0 1px 4px #132d3410;
+  }
+  .scene-picker summary:focus-visible { outline-offset:0; }
+}

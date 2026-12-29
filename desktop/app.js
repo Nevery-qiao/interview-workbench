@@ -133,7 +133,7 @@
   hintBg.className = 'overlay-bg hint-bg';
   hintBg.id = 'hint-bg';
   hintBg.hidden = true;
-  const hintSheet = document.createElement('aside');
+  const hintSheet = document.createElement('div');
   hintSheet.className = 'hint-sheet';
   hintSheet.id = 'hint-sheet';
   hintSheet.setAttribute('role', 'dialog');
@@ -145,8 +145,8 @@
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="hs-head">
         <div>
-          <div class="hs-kicker">词条追问详情</div>
-          <h3 class="hs-title" id="hs-title"></h3>
+          <div class="hs-kicker">补充说明</div>
+          <h2 class="hs-title" id="hs-title"></h2>
         </div>
         <button type="button" class="icon-close" id="hs-close" aria-label="关闭详情">× 关闭</button>
       </header>
@@ -2588,6 +2588,7 @@
     const scrolled = mainWrap.scrollTop > 72;
     appShell.classList.toggle('is-scrolled', scrolled);
     mobHead.setAttribute('aria-hidden', String(!scrolled));
+    mobHead.inert=!scrolled;
     updateScrollSpy();
   }
 
@@ -2950,7 +2951,7 @@
   }
 
   function buildMobDirModesHTML() {
-    return `<div class="mob-dir-modes" role="tablist" aria-label="视图切换">
+    return `<div class="mob-dir-modes" role="group" aria-label="视图切换">
       <button type="button" class="mob-dir-mode-btn${state.view === 'card' ? ' is-active' : ''}" data-mob-switch-view="card">工作总表</button>
       <button type="button" class="mob-dir-mode-btn${state.view === 'faq' ? ' is-active' : ''}" data-mob-switch-view="faq">常见问题</button>
       <button type="button" class="mob-dir-mode-btn${state.view === 'resume' ? ' is-active' : ''}" data-mob-switch-view="resume">简历</button>
@@ -4617,6 +4618,7 @@
       dMeta.append(box);
     }
     dBody.replaceChildren(article);
+    allowTableScrolling(dBody);
     scopeReadingLinks(dBody);
     dBody.scrollTop = top;
     dBody.tabIndex = 0;
@@ -5337,7 +5339,7 @@
           <div class="faq-question">
             <span class="pillar-num">${esc(dispNum)}</span>
             <div class="leaf-main">
-              <h3 class="leaf-name">${question}${draftBadge}</h3>
+              <h2 class="leaf-name">${question}${draftBadge}</h2>
               ${intro ? `<span class="leaf-cue">${intro}</span>` : ''}
             </div>
             <button type="button" class="faq-read" data-answer-key="${esc(key)}" aria-label="查看答法：${esc(cleanTitle)}" hidden>${ICO_TRI}</button>
@@ -5703,9 +5705,9 @@
       : '';
     let html = `<div class="tabs-wrap" id="card-tabs-wrap">
       <div class="tabs-head-row">
-        <div class="tabs" role="tablist">
+        <div class="tabs" role="tablist" aria-label="项目章节">
           ${card.tabs.map(t => `
-            <button type="button" class="tab-btn" role="tab" data-tab="${esc(t.id)}" aria-selected="${t.id === tab.id}">
+            <button type="button" class="tab-btn" role="tab" data-tab="${esc(t.id)}" aria-selected="${t.id === tab.id}" tabindex="${t.id === tab.id ? 0 : -1}">
               <span class="tab-lbl-desk">${esc(t.short)}</span>
               <span class="tab-lbl-mob">${esc(t.short_mob || t.short)}</span>
             </button>
@@ -7393,6 +7395,7 @@
       }
     }
 
+    allowTableScrolling(appEl);
     bindHintTriggers();
 
     const simBtn = document.getElementById('btn-sim-open');
@@ -7427,13 +7430,23 @@
 
     // Tab switching + P1-6 scroll reset above tabs if scrolled past
     appEl.querySelectorAll('[data-tab]').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = event => {
         state.activeTabByCard[card.card_id] = btn.dataset.tab;
         syncHash(false);
         const tabsEl = document.getElementById('card-tabs-wrap');
         const tabTop = tabsEl ? tabsEl.offsetTop - (isMob() ? 52 : 8) : 0;
         renderCardView(card);
         decorateDesktop();
+        const next=appEl.querySelector('.tabs [aria-selected=true]');
+        if (next && event.detail===0) {
+          next.focus({preventScroll:true});
+          const bar=next.closest('.tabs');
+          if (bar.scrollWidth>bar.clientWidth) {
+            const box=bar.getBoundingClientRect(), active=next.getBoundingClientRect();
+            if (active.left<box.left) bar.scrollLeft-=box.left-active.left;
+            else if (active.right>box.right) bar.scrollLeft+=active.right-box.right;
+          }
+        }
         if (mainWrap.scrollTop > tabTop) {
           mainWrap.scrollTop = Math.max(0, tabTop);
           updateScrolledHeader();
@@ -7583,19 +7596,34 @@
   /* ===================================================================
      UNIFIED DRAWER: DETAIL / VISUAL / ATTACHED DRAFT (P0-2 + P1-8 + P2-2)
      =================================================================== */
-  function showDrawerShell(wide = false, isDashboard = false) {
-    rememberFocus();
+  function showDrawerShell(wide = false, isDashboard = false, selectedControl=null) {
+    if (drawer.hidden) rememberFocus();
     drawer.classList.toggle('is-wide', wide);
     drawer.classList.toggle('is-dashboard', isDashboard);
     dBody.classList.toggle('is-iframe-body', isDashboard);
     dBg.hidden = false;
     drawer.hidden = false;
     dBody.scrollTop = 0;
-    const focusTarget = isMob() ? document.getElementById('d-foot-close') : document.getElementById('d-close');
-    if (focusTarget) requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
+    const focusTarget=selectedControl || (isMob() && !dFoot.hidden ?
+      document.getElementById('d-foot-close') : document.getElementById('d-close'));
+    if (focusTarget) requestAnimationFrame(()=>{
+      if (drawer.hidden || !focusTarget.isConnected) return;
+      focusTarget.focus({preventScroll:true});
+      if (selectedControl) selectedControl.scrollIntoView({block:'nearest',inline:'nearest'});
+    });
+  }
+
+  function allowTableScrolling(root) {
+    root.querySelectorAll('.tbl-wrap').forEach(box=>{
+      if (!box.querySelector('table') || box.hidden || box.hasAttribute('tabindex')) return;
+      box.tabIndex=0;
+      box.setAttribute('role','region');
+      box.setAttribute('aria-label','数据表，内容超出时可横向滚动');
+    });
   }
 
   function bindDrawerImageZoom() {
+    allowTableScrolling(dBody);
     dBody.querySelectorAll('img').forEach(img => {
       const parentA = img.closest('a');
       if (parentA && /\.(?:png|jpe?g|webp|gif)(?:\?|$)/i.test(parentA.getAttribute('href') || '')) {
@@ -7689,20 +7717,21 @@
   async function openDraftDrawer(docId, opts = {}) {
     const seq = ++state.drawerReqSeq;
     const siblings = opts.siblings || [];
+    const switching=!drawer.hidden && !dDocTabs.hidden;
     const anchor = opts.anchor || '';
     const highlightQuery = opts.highlightQuery || '';
 
     dBody.classList.remove('prose');
-    dKicker.textContent = '工作底稿 · 实时读取原 Markdown';
+    dKicker.textContent = '关联底稿';
     dTitle.textContent = '正在加载底稿…';
     dMeta.hidden = true;
     dToc.hidden = true;
-    dBody.innerHTML = '<div class="loading-state">正在读取工作底稿原文…</div>';
+    dBody.innerHTML = '<div class="loading-state" role="status">正在打开底稿…</div>';
 
     // P1-8: Show doc switcher bar whenever the current card has > 1 attached docs
     if (siblings.length > 1) {
       dDocTabs.innerHTML = siblings.map(s => `
-        <button type="button" class="doc-tab-btn${s.id === docId ? ' is-active' : ''}" data-switch-doc="${esc(s.id)}">${esc(s.title)}</button>
+        <button type="button" class="doc-tab-btn${s.id === docId ? ' is-active' : ''}" data-switch-doc="${esc(s.id)}" aria-pressed="${s.id===docId}">${esc(s.title)}</button>
       `).join('');
       dDocTabs.hidden = false;
       dDocTabs.querySelectorAll('[data-switch-doc]').forEach(btn => {
@@ -7716,7 +7745,7 @@
     dPrev.style.visibility = 'hidden';
     dNext.style.visibility = 'hidden';
     dCounter.textContent = '';
-    showDrawerShell(true);
+    showDrawerShell(true,false,switching ? dDocTabs.querySelector('[aria-pressed=true]') : null);
 
     try {
       const resp = await deskFetch(`/api/doc?id=${encodeURIComponent(docId)}`, { cache: 'no-store' });
@@ -7724,7 +7753,7 @@
       const doc = await resp.json();
       if (seq !== state.drawerReqSeq || drawer.hidden) return; // P1-8 race guard!
 
-      dKicker.textContent = `${doc.tag || '工作底稿'} · 实时直读`;
+      dKicker.textContent = doc.tag || '关联底稿';
       dTitle.textContent = doc.title;
       dMeta.textContent=[doc.rel_path,doc.updated_at].filter(Boolean).join(' · ');
       dMeta.hidden = false;
@@ -8925,14 +8954,29 @@
   document.addEventListener('keydown', e => {
     if(document.getElementById('notes-dialog').open)return;
     if (e.isComposing) return;
-    if ((!drawer.hidden || !sModal.hidden) && e.key === 'Tab' && !isMob()) {
-      const focusable = [...(sModal.hidden?drawer:sModal).querySelectorAll('a[href],input,button:not([disabled]),summary,[tabindex="0"]')]
-        .filter(el=>el.getClientRects().length);
-      const first = focusable[0], last = focusable.at(-1);
-      if (first && (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+    const overlay=[lightbox,sModal,hintSheet,drawer,dirSheet].find(el=>!el.hidden);
+    if (overlay && e.key==='Tab') {
+      const focusable=[...overlay.querySelectorAll('a[href],input,button,summary,textarea,select,[tabindex="0"]')]
+        .filter(el=>!el.disabled && el.tabIndex>=0 && el.getClientRects().length &&
+          getComputedStyle(el).visibility!=='hidden' && !el.closest('[inert],[aria-hidden=true]'));
+      if (focusable.length) {
         e.preventDefault();
-        (e.shiftKey ? last : first).focus();
+        const i=focusable.indexOf(document.activeElement);
+        const pos=i<0?(e.shiftKey?focusable.length-1:0):(i+(e.shiftKey?-1:1)+focusable.length)%focusable.length;
+        focusable[pos].focus();
       }
+      return;
+    }
+    const choice=e.target.closest('.tabs [data-tab],#d-doc-tabs [data-switch-doc]');
+    if (choice && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) {
+      const choices=[...choice.parentElement.querySelectorAll('button:not(:disabled)')];
+      const offset=e.key==='ArrowRight'?1:-1;
+      const target=e.key==='Home'?0:e.key==='End'?choices.length-1:
+        (choices.indexOf(choice)+offset+choices.length)%choices.length;
+      e.preventDefault();
+      choices[target]?.click();
+      return;
     }
     const slash = e.key==='/' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing
       && !isMob() && !e.target.closest('input,textarea,select,[contenteditable=true]');
