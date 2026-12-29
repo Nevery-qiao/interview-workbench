@@ -26,11 +26,16 @@ for (const button of document.querySelectorAll('[data-copy]')) {
       }, 3000)
     } catch {
       messages.hidden = true
-      if (prompt) {
-        const selection = window.getSelection()
-        selection.selectAllChildren(document.querySelector('#prompt'))
-      }
-      window.prompt(lang === 'en' ? 'Select and copy this text' : '请选中并复制下面的内容', value)
+      const dialog = document.querySelector('#manual-copy')
+      const text = dialog.querySelector('pre')
+      text.textContent = value
+      const close = dialog.querySelector('button')
+      dialog.querySelector('#copy-label').textContent = lang === 'en' ? 'Copy the selected text' : '请手动复制选中的内容'
+      close.textContent = lang === 'en' ? 'Close' : '关闭'
+      close.onclick = () => dialog.close()
+      dialog.showModal()
+      text.focus()
+      window.getSelection().selectAllChildren(text)
     }
   })
 }
