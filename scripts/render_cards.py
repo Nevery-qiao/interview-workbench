@@ -50,11 +50,11 @@ def render(p, folder, case, lang, cover=False, index=0):
         topic=("Interview Notes" if cover else data["tab"] + "  /  项目面试练习")
         if zh
         else ("Open source" if cover else data["tab"] + " practice"),
-        headline="简历上的一句话，<br>能答好<em>几轮追问</em>？"
+        headline=("和 AI 助手聊项目<br>用工作台<em>准备面试</em>" if cover else "简历上的一句话，<br>能答好<em>几轮追问</em>？")
         if zh
-        else "One résumé bullet.<br><em>Three follow-ups.</em>",
+        else ("Two AI skills.<br><em>One workbench.</em>" if cover else "One résumé bullet.<br><em>Three follow-ups.</em>"),
         lead=(
-            "和 AI 助手复盘项目，<br>为每场面试复用自己的真实经历。"
+            "项目整理和面试备战两份技能，<br>让你在不同面试中复用自己的经历。"
             if cover
             else "先讲讲你的判断，再看回答思路。<br>无需登录，不用上传简历。"
         )
@@ -68,6 +68,17 @@ def render(p, folder, case, lang, cover=False, index=0):
         url=url.removeprefix("https://").rstrip("/"),
         qr=qr_svg(url),
     )
+    if cover:
+        if zh:
+            content.update(sample="项目整理  /  工作总表",
+                           claim="两店首借率从 <mark>32% 升至 41%</mark>。开学季活动和改版同时进行，我建议暂缓推广。",
+                           follow="面试备战  /  同一个项目",
+                           question="一面　为什么暂缓推广？<br>复试　新门店也适用吗？")
+        else:
+            content.update(sample="Project review  /  Notes",
+                           claim="First loans rose from <mark>32% to 41%</mark>. A promotion ran at the same time as the redesign.",
+                           follow="Interview prep  /  Two rounds",
+                           question="Why wait to roll it out?<br>Would it work elsewhere?")
     tmp = folder / "card.html"
     tmp.write_text(
         re.sub(

@@ -25,80 +25,32 @@
 <script defer src="{{root}}practice.js"></script>
 </head>
 <body>
-<a class="skip" href="#practice">{{skip}}</a>
-<header class="mast wrap">
-  <a class="logo" href="{{home}}"><img width="35" height="35" alt="" src="{{root}}mark.svg">{{brand}}</a>
-  <nav aria-label="{{nav}}">
-    <a class="navdemo" href="{{guideurl}}">{{navguide}}</a>
-    <a class="navsheet" href="{{root}}{{sheet}}">{{print}}</a>
+<header class="mast">
+  <a class="brand" href="{{home}}"><img width="29" height="29" alt="" src="{{root}}mark.svg">{{brand}}</a>
+  <nav aria-label="{{nav}}"><a href="{{guideurl}}">{{navguide}}</a>
     <a href="{{other}}" hreflang="{{otherlang}}" id="language">{{language}}</a>
-    <a class="repo" href="{{repo}}" aria-label="GitHub">{{git}} GitHub {{external}}</a>
-  </nav>
+    <a href="{{repo}}">GitHub</a></nav>
 </header>
-<main>
- <section class="hero wrap">
-   <div class="intro">
-     <div class="kicker"><span></span>{{kicker}}</div>
-     <h1>{{headline}}</h1>
-     <p class="pitch">{{pitch}}</p>
-     <div class="get">
-       <a class="solid" href="#start">{{get}} {{arrow}}</a>
-       <a class="textlink" href="{{root}}demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0">{{tour}} {{external}}</a>
-     </div>
-     <p class="local">{{shield}} {{local}}</p>
-   </div>
-   <div class="deck" id="practice">
-    <nav class="switch" aria-label="{{choose}}">{{cases}}</nav>
-    <article class="paper">
-       <div class="quote">
-          <div class="caps">{{quote}}<span class="label">{{name}}</span></div>
-          <p>{{claim}}</p>
-       </div>
-       <div class="turns">{{questions}}</div>
-       <div class="pager">
-          <div class="dots" aria-label="{{position}}">{{dots}}</div>
-          <button class="linkbutton share" data-copy="share" data-reset="{{share}}">{{link}}<span>{{share}}</span></button>
-       </div>
-    </article>
-   </div>
- </section>
- <div class="below">
-  <section class="tools wrap" id="start">
-    <div class="shelf">
-       <div>
-          <div class="kicker"><span></span>{{now}}</div>
-          <h2>{{ready}}</h2>
-          <p>{{help}}</p>
-       </div>
-       <div class="links">
-          <a class="sheet" href="{{root}}{{sheet}}">{{paper}} <strong>{{print}}</strong> <span>PDF · A4</span> {{external}}</a>
-          <a class="sheet" href="{{root}}project.md" download>{{edit}} <strong>{{worksheet}}</strong> <span>Markdown</span> {{download}}</a>
-       </div>
-    </div>
-    <div class="starter">
-       <div class="mode">
-          <h3>{{to}}</h3>
-          <button class="linkbutton" data-copy="prompt" data-reset="{{copy}}">{{copyicon}} <span>{{copy}}</span></button>
-       </div>
-       <pre id="prompt">{{prompt}}</pre>
-       <p>{{launch}} <a href="{{install}}">{{guide}} {{external}}</a></p>
-    </div>
-  </section>
-  <section class="story wrap">
-   <div class="story-main">
-     <div class="kicker"><span></span>{{library}}</div>
-     <h2>{{once}}</h2>
-     <p>{{flow}}</p>
-     <a href="{{root}}demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0" class="textlink">{{inside}} {{arrow}}</a>
-   </div>
-   <a href="{{root}}demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0" class="picture"><img src="{{root}}preview.png" loading="lazy" alt="{{imagealt}}" width="1350" height="840"></a>
-  </section>
- </div>
+<main id="practice">
+  <div class="label">{{kicker}}</div>
+  <h1>{{name}}</h1>
+  <p class="claim">{{claim}}</p>
+  {{questions}}
+  <div class="pager">
+    <div class="dots" aria-label="{{position}}">{{dots}}</div>
+    <button data-copy="share">{{link}}<span>{{share}}</span></button>
+  </div>
+  <div class="resources">
+    <a href="{{home}}">{{tour}} {{arrow}}</a>
+    <a href="{{root}}{{sheet}}">{{print}} (PDF)</a>
+  </div>
+  <details class="setup"><summary>{{to}}</summary>
+    <p>{{launch}} <a href="{{install}}">{{guide}}</a></p>
+    <pre id="prompt">{{prompt}}</pre>
+    <button data-copy="prompt">{{copyicon}}<span>{{copy}}</span></button>
+  </details>
+  <footer>{{note}}</footer>
 </main>
-<footer class="wrap">
- <small>{{note}}</small>
- <div><a href="{{repo}}">{{repoName}}</a> <a href="{{repo}}/issues/new/choose">{{feedback}}</a> <a href="{{repo}}/blob/main/LICENSE">MIT</a></div>
-</footer>
 <div class="notice" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

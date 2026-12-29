@@ -1,20 +1,20 @@
 面试手记 · Interview Notes
 
-先看效果
-在线练习 https://nevery-qiao.github.io/interview-workbench/
-离线可以直接用 docs/project-review.pdf 或 docs/project.md。
-双击 index.html，点左下角「使用说明」，打开书屋示例的 3.2。
-按 / 搜 41%，核对两批读者的分母。点「使用说明 → 试读一面」，进入「试点能否推广」。
-悬停「全部资料」，在常见问题里打开「决定是否扩大试点」，浏览器后退即可回原题。
-这里全是虚构资料，刷新会清除示例改动。
-
-开始自己的经历库
-把下面这段话发给你的本机 Agent，可以附上解压后的文件夹位置。
+从你的 AI 助手开始
+把下面这段话发给能在你电脑上运行命令的助手，附上解压后的文件夹位置。
 
 请帮我安装面试手记 https://github.com/Nevery-qiao/interview-workbench
-如果我提供了完整包，直接使用这个文件夹。先读 AGENTS.md 和 docs/install.md。
-请保留我的原有资料和其他技能，验证后给我本机链接。先聊经历，等我明确确认收录范围再写入。
+使用我刚才给你的文件夹，先读 AGENTS.md 和 docs/install.md。
+检查已有安装，保留我的资料和其他技能。验证两份技能和工作台后，把本机链接发给我。
+我指定收录范围并通过审阅后，再把内容写进工作台。
 
-下次请 Agent 重新打开本机链接即可。
-需要看图文说明时读 README.md、docs/guide.md 和 docs/tour.md。
-English practice and setup instructions are in README.en.md.
+安装后直接接着聊
+平时可以说“整理刚才讨论的项目，帮我分清自己负责什么”。
+有面试时直接发岗位截图和简历，请助手先判断这份工作要解决什么问题。
+打开助手发来的本机链接，查看自己的经历和面试安排。
+
+想先看看
+双击 index.html，试读一次项目复盘。点“试点见效后暂缓推广”看数字，点一面或复试看追问。
+这份示例不连接你的资料，刷新后还原。在线版 https://nevery-qiao.github.io/interview-workbench/
+实际操作见 docs/journey.md，更多使用说明见 docs/guide.md。
+English setup instructions are in README.en.md.

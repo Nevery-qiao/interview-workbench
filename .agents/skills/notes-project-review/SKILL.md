@@ -21,7 +21,7 @@ description: >-
 
 **与本人对稿时按[工作台写作协作方式](references/collaboration.md)执行。** 先查全本块和相关专题，首轮就交一版能直接审阅的候选。旧稿先判断改动能增加什么信息或消除哪处歧义。能原样保留的直接保留，有必要改时给替换文字与一句理由。批注后只改受影响处，沿用其余确认原句。单纯审阅不改线上内容。
 
-**先判位置，再选例。** 动笔前读[写作方法与选例](references/writing-method.md)、[同位置正反例](references/user_edits_corpus.md#card00)与[表达规范](references/voice_style_guide.md)。成组标题和简洁用词参考 同位置的定稿。具体放哪些内容，按[各层写法和例子](references/writing-method.md#routes)选择相同用途的页面，核对本人最后认可的范围。新建岗位不能直接拿别场的题库、演练或个人判断当作定稿。
+**先判位置，再选例。** 动笔前读[写作方法与选例](references/writing-method.md)、[同位置正反例](references/user_edits_corpus.md#card00)与[表达规范](references/voice_style_guide.md)。成组标题和简洁用词参考同位置的定稿。具体放哪些内容，按[各层写法和例子](references/writing-method.md#routes)选择相同用途的页面，核对本人最后认可的范围。新建岗位不能直接拿别场的题库、演练或个人判断当作定稿。
 
 **同一内容只维护一份。** 在面试中复用已有工作总表和通用问答，用[本场入口](references/study-contract.md#reading)。保留专题原有分组和短题名。验收时从「全部资料」、搜索和追问速查分别进入，核对所属场次、页签、具体落点和后退的位置。简历备查只核覆盖，不复制成左栏专题。
 

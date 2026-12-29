@@ -165,6 +165,38 @@ class Workflow(unittest.TestCase):
         with self.assertRaises(ValueError):
             notes.session_route(self.demo, "first", ask="book/first-item-0-q-0-more")
 
+    def test_interview_review_sees_the_answer_only_in_its_rendered_scope(self):
+        self.seed()
+        self.op("ledger", id="second", step=1, conclusion="业务复试")
+        g = next(g for g in self.demo["groups"] if g["id"] == "case-second")
+        t = self.op("propose", kind="group", record=g, ledger="second",
+                    direct="演练只收录复试项目", sources=["本轮材料不可给裸读者"])
+        self.ready(t)
+        for panel in ("facts", "reading"):
+            packet = self.op("packet", ticket=t["ticket"], panel=panel)
+            q = packet["candidate"]["items"][1]["children"][0]
+            ref = q["references"][0]
+            self.assertIn("活动条件保持一致", ref["displayed_answer"]["body_html"])
+            self.assertEqual("source" in ref, panel == "facts")
+            if panel == "reading":
+                self.assertNotIn("本轮材料不可给裸读者", w.dump(packet))
+                self.assertNotIn("faq/common/faq-proof", w.dump(packet))
+        self.assertNotIn("displayed_answer", w.dump(self.read()))
+
+    def test_review_excerpt_does_not_expose_other_paragraphs_or_raw_notes(self):
+        row = deepcopy(self.demo["groups"][-1])
+        q = row["items"][1]["children"][0]
+        q.update(review_excerpt=True, review_point="02")
+        source = self.demo["groups"][0]["items"][0]
+        source["notes"] = "私下备注"
+        source["body_html"] = ("<p><strong>01 另一个要点</strong></p><p>非选中段落</p>"
+                               "<p><strong>02 本次采用</strong></p><p>只读这一段。</p>")
+        candidate = w.view_for_review(row, True)
+        w.resolve_review_answers(self.demo, row, candidate, "reading")
+        displayed = candidate["items"][1]["children"][0]["references"][0]["displayed_answer"]
+        self.assertEqual(displayed, {"title": "本次采用", "body_html": "<p>只读这一段。</p>"})
+
+
     def test_no_bypass_and_reviews_are_distinct(self):
         self.rejected("propose", **self.build)
         t = self.begin()

@@ -3,7 +3,7 @@
 复制到你的私人笔记里，挑一条简历原文练习。不要把填好的内容提交到公共仓库。<br>
 Make a private copy and start with one résumé bullet. Keep the completed worksheet off public repositories.
 
-[在线练一题](https://nevery-qiao.github.io/interview-workbench/) · [Practice in English](https://nevery-qiao.github.io/interview-workbench/en/) · [中文打印版](project-review.pdf) · [Printable PDF](project-review-en.pdf)
+[在线练一题](https://nevery-qiao.github.io/interview-workbench/practice/growth/) · [Practice in English](https://nevery-qiao.github.io/interview-workbench/en/) · [中文打印版](project-review.pdf) · [Printable PDF](project-review-en.pdf)
 
 ## 先写原句 / Start with your exact words
 

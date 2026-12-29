@@ -2938,6 +2938,7 @@ body.is-mobile-sim .hs-foot { padding: 8px 14px 10px; }
 }
 .wb-ref-focus { outline: 2px solid var(--accent-line); outline-offset: 3px; border-radius: 5px; }
 .wb-inline.wb-local::after { content: '\2060↓'; }
+.wb-inline.wb-local.points-up::after { content: '\2060↑'; }
 /* References in the reading pane use the existing hover popover and drawer.
    Explicit navigation and local jumps keep their original arrows. */
 @media (min-width: 901px) {

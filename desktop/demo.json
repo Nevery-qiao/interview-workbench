@@ -542,6 +542,7 @@
               "references": [
                 {
                   "source": "card/book/root/work/stage3/child/w32",
+                  "label": "核对两家店的取书人数和计算方法",
                   "part": "full"
                 }
               ],

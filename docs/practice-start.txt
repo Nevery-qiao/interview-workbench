@@ -4,7 +4,7 @@
 先读简历原句，回答卡片上的问题，再扫码对照思路。
 使用 docs/project-review.pdf 打印自测，或把 docs/project.md 复制到私人笔记里。
 12 道题索引见 docs/practice.md。在线练习可直接访问
-https://nevery-qiao.github.io/interview-workbench/
+https://nevery-qiao.github.io/interview-workbench/practice/growth/
 
 本包只含虚构示例，别公开你填过的个人资料。
 

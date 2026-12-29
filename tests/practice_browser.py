@@ -63,13 +63,14 @@ def exercise(browser, base, shots=None, live=False):
                     fits()
                     if n == 0 and case["slug"] == "growth":
                         shot(lang + "-" + str(w))
-                    page.locator("summary").click()
+                    page.locator(".turn summary").click()
                     expect(page.locator(".answer")).to_be_visible()
                     fits()
                     if w == 1280:
                         page.locator('[data-copy="share"]').click()
                         assert page.evaluate("window.savedCopy") == site.SITE + rel
                         page.locator(".notice").wait_for()
+                        page.locator(".setup summary").click()
                         page.locator('[data-copy="prompt"]').click()
                         assert site.REPO in page.evaluate("window.savedCopy")
                     if n == 2:
@@ -84,7 +85,7 @@ def exercise(browser, base, shots=None, live=False):
     for case in content:
         for n, step in enumerate(case["pages"]):
             page.goto(base + site.path("zh", case["slug"], step))
-            page.locator("summary").click()
+            page.locator(".turn summary").click()
             page.locator(".answer a").click()
             expect(page.locator("#app")).to_contain_text(
                 case["zh"]["name"] if case["slug"] != "systems" or n < 2 else "新读者首次借阅优化"
@@ -93,20 +94,62 @@ def exercise(browser, base, shots=None, live=False):
             if "?ref=" in case["links"][n]:
                 expect(page.locator("#app .leaf.is-open").first).to_be_visible()
             fits()
-    page.set_viewport_size({"width": 375, "height": 744})
-    page.goto(base)
-    page.locator(".intro .textlink").click()
-    expect(page.locator(".leaf.is-open").filter(has_text="为什么还不推广").first).to_be_visible()
-    fits()
-    page.goto(base)
-    page.locator(".solid").click()
-    expect(page.locator("#prompt")).to_be_in_viewport()
+    def check_home(width):
+        page.set_viewport_size({"width": width, "height": 810})
+        page.goto(base)
+        start = page.locator(".example-story")
+        expect(start).to_contain_text("项目整理")
+        expect(start).to_contain_text("面试备战")
+        expect(page.locator(".turn,.switch,.example-story form")).to_have_count(0)
+        assert page.url.split("#")[-1] == "start"
+        fits()
+        if shots:
+            shot("workbench-" + str(width))
+        start.locator("[data-install]").click()
+        dialog = page.locator("#notes-dialog")
+        expect(dialog).to_contain_text("Python")
+        dialog.locator("[data-copy]").click()
+        assert site.REPO in page.evaluate("window.savedCopy")
+        expect(dialog.locator("[data-copy]")).to_have_text("已复制")
+        page.keyboard.press("Escape")
+        start.locator(".leaf-btn").first.click()
+        expect(start.locator(".leaf-body").first).to_contain_text("246/600")
+        expect(start.locator("[data-hint-key]").first).to_be_visible()
+        fits()
+        start.locator(".example-line a").click()
+        expect(page.locator("#app .leaf.is-open").first).to_contain_text("246/600")
+        page.go_back()
+        expect(start).to_be_visible()
+        if width > 900:
+            expect(start.locator(".leaf.is-open")).to_have_count(1)
+        for index, phrase in enumerate(["为什么还不推广", "新门店能直接沿用"]):
+            start.locator(".example-question").nth(index).click()
+            expect(page.locator("#app .leaf.is-open").filter(has_text=phrase).first).to_be_visible()
+            fits()
+            if width > 900 and not index:
+                page.locator("#app").get_by_text("核对两家店的取书人数和计算方法").first.click()
+                expect(page.locator("#drawer")).not_to_be_visible()
+                expect(page.locator("#app .leaf.is-open").filter(has_text="为什么还不推广")).to_have_count(1)
+                expect(page.locator("#app .leaf.is-open").filter(has_text="246/600")).to_have_count(1)
+                assert not page.locator(".hint-popover:visible").count()
+                page.go_back()
+                expect(page.locator("#app")).to_contain_text(phrase)
+            page.go_back()
+            expect(start).to_be_visible()
+
+    for width in (1350, 390, 320) if not live else (1350, 390):
+        check_home(width)
+    page.set_viewport_size({"width": 1280, "height": 810})
+    for case in content[1:]:
+        page.goto(base + case["slug"] + "/#practice")
+        expect(page.locator("#app")).to_contain_text(case["zh"]["name"])
+        page.locator(".local-tools [data-home]").click()
+        expect(page.locator(".example-story")).to_be_visible()
+    for alias in ("#practice", "demo/"):
+        page.goto(base + alias)
+        expect(page.locator(".example-story")).to_be_visible()
     assert not errors, errors
-    print(
-        "PASS",
-        visits,
-        "practice views, language switch, copy buttons, all 12 source paths and mobile trial.",
-    )
+    print("PASS", visits, "optional views, links, the workbench start page, install prompt, two interviews and old URLs.")
     page.close()
 
 

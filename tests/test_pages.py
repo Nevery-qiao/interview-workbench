@@ -42,6 +42,7 @@ class PracticePages(unittest.TestCase):
         cls.dist = Path(cls.tmp.name) / "site"
         site.generate(cls.dist)
         cls.pages = [p.text for p in ET.parse(cls.dist / "sitemap.xml").findall(".//{*}loc")]
+        assert cls.pages.pop(0) == site.SITE
         cls.cases = json.loads((ROOT / "showcase/rounds.json").read_text(encoding="utf8"))
 
     def path(self, url):
@@ -53,6 +54,19 @@ class PracticePages(unittest.TestCase):
         self.assertIn(self.dist.resolve(), path.parents)
         self.assertTrue(path.is_file(), url)
         return path
+
+    def test_home_is_the_workbench(self):
+        root = self.path(site.SITE)
+        demo = (ROOT / "index.html").read_text(encoding="utf8")
+        html = root.read_text(encoding="utf8")
+        self.assertEqual(html.split("<body>", 1)[1], demo.split("<body>", 1)[1])
+        self.assertIn('rel="canonical" href="' + site.SITE + '"', html)
+        self.assertNotIn("noindex", html)
+        self.assertIn("noindex", demo)
+        self.assertTrue(self.path(site.SITE + "cards/repo-zh.png").is_file())
+        for case in self.cases[1:]:
+            old = self.path(site.SITE + case["slug"] + "/").read_text(encoding="utf8")
+            self.assertIn("../#" + case["links"][0], old)
 
     def test_shared_links_and_previews(self):
         self.assertEqual(24, len(set(self.pages)))
@@ -111,7 +125,11 @@ class PracticePages(unittest.TestCase):
             "practice.js",
             "style.css",
             "mark.svg",
-            "preview.png",
+            "index.html",
+            "cards/repo-zh.png",
+            "campus/index.html",
+            "systems/index.html",
+            "operations/index.html",
             "project-review.pdf",
             "project-review-en.pdf",
             "demo/index.html",

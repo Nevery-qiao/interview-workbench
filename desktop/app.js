@@ -520,7 +520,7 @@
   }
   function area() {
     if (state.view==='study' || sessionGroup() || state.activeFaqGroup==='all-prep' && state.view==='faq') return 'prep';
-    if (state.view==='catalog' || state.view==='card' || (state.view==='faq' && state.faqFilterCardId)) return 'cards';
+    if (state.view==='start' || state.view==='catalog' || state.view==='card' || (state.view==='faq' && state.faqFilterCardId)) return 'cards';
     if (state.view==='resume') return 'resume';
     return 'faq';
   }
@@ -538,6 +538,7 @@
   }
   function rememberArea(hash,place) {
     if (!place) return;
+    if (state.view==='start') return;
     if (sessionGroup() && validStudyHash(book.current,hash)) {
       const key='case.'+book.current.id;
       // Save only reading UI state, never answers, editor input or queries.
@@ -579,6 +580,13 @@
 
   function parseWorkspace(raw) {
     book.materialGroup='';
+    if (demo && raw==='start') {
+      state.view='start';
+      state.activeFaqGroup='all';
+      state.faqFilterCardId='';
+      state.activeCardId='book';
+      return true;
+    }
     if (isMob()) return false;
     if (!raw) {
       const landing=lastStudyPage();
@@ -695,7 +703,16 @@
         if (fromLookup && link.hash===location.hash) revealLinkedReference();
         return;
       }
+      // Moving from the citation drawer to the same chapter must not
+      // collapse the question the reader is comparing with the paragraph.
+      const compare=link.dataset.compare && link.hash.split('?')[0]===location.hash.split('?')[0];
+      const opened=compare ? [...appEl.querySelectorAll('.leaf.is-open[data-faq-id]')]
+        .map(el=>el.dataset.faqId) : [];
       visit(link.hash,link.hasAttribute('data-continue'));
+      for (const id of opened) {
+        const leaf=appEl.querySelector('.leaf[data-faq-id="'+CSS.escape(id)+'"]');
+        if (leaf) setAnswerOpen(leaf,true);
+      }
     } else if (e.target.closest('[data-study-resume]')) {
       if (!state.activeEditKey) selectResume({restoreScroll:true});
     }
@@ -1226,6 +1243,54 @@
     if (target.dataset.switchTo) selectScene(target.dataset.switchTo);
   });
 
+  // Guide inside the sample reader. Never render example prompts or data in a personal library.
+  function renderExampleStart() {
+    const card = state.cardMap.get('book');
+    const part = refIndex.nodes.get('card/book/root/work/stage3/child/w32').item;
+    const repo='https://github.com/Nevery-qiao/interview-workbench';
+    const questions=[['case-first','first-item-0','first-item-0-q-0'],['case-second','second-book','proof-again']];
+    const rounds=questions.map(([gid,itemId,qid])=>{
+      const g=state.data.faq.groups.find(group=>group.id===gid);
+      const row=g.items.find(item=>item.id===itemId);
+      const q=row.children.find(q=>q.id===qid);
+      return '<a class="example-question" href="'+entryUrl(g,row)+'/tab/root?ask='+qid+'"><strong>'+
+        esc(book.byGroup.get(gid).round)+'</strong><span>'+esc(q.title)+'</span><span aria-hidden="true">→</span></a>';
+    }).join('');
+    viewMarkup(`<article class="example-story">
+      <div class="example-top">
+        <div class="example-brand"><span class="example-mark" aria-hidden="true">记</span>面试手记 <small>工作台示例</small></div>
+        <nav aria-label="面试手记"><a href="`+repo+`">GitHub</a><button data-guide>使用说明</button>
+        <button class="example-install" data-install>如何安装</button></nav>
+      </div>
+      <h1>和 AI 助手聊项目，用工作台准备面试</h1>
+      <p class="example-lead">把两份技能装给能在你电脑上运行命令的 AI 助手，例如 Codex 或 Claude Code。你可以先聊一段经历，也可以直接发岗位截图和简历。</p>
+      <section class="example-dialogue">
+        <h2>用「项目整理」聊清你做了什么</h2>
+        <dl>
+          <dt>我</dt><dd>我让读者先选取书时间，再填资料。两家店的首次借阅率从 <span class="example-rate">32% 涨到了 41%</span>。</dd>
+          <dt>助手</dt><dd>那段时间门店还做了什么？你当时建议把新版推到其他店吗？</dd>
+          <dt>我</dt><dd>两家店都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。</dd>
+        </dl>
+      </section>
+      <section class="example-project">
+        <div class="example-line"><h2>工作总表里的记录</h2><a href="#book?ref=work%2Fstage3%2Fchild%2Fw32">查看完整项目 →</a></div>
+        <p>你同意收录后，助手安排审阅，通过后把这段决定写进「`+esc(card.title)+`」。点开下方原文看取书人数和计算方法。</p>
+        <div class="example-original"></div>
+      </section>
+      <section class="example-interviews">
+        <h2>用「面试备战」准备两轮面试</h2>
+        <p>一面和复试都要讲这个项目。点开任一题，看看助手为这一轮准备了什么追问。</p>
+        `+rounds+`
+      </section>
+      <footer><a href="`+repo+`/blob/main/docs/journey.md">从安装到复试，跟着图文示例走一遍 ↗</a>
+        <a href="`+repo+`/blob/main/README.en.md" lang="en">English guide</a></footer>
+    </article>`, 'start');
+    appEl.querySelector('.example-original').innerHTML=renderLeaf({...part,title:part.title.replace(/^\d+\.\d+\s+/, '')},false,'',null,refIndex.byItem.get(part));
+    bindCardInteractions(card);
+    document.title='面试手记 · 从项目经历到面试备战';
+  }
+
+
   function renderEmptyLibrary() {
       viewMarkup('<div class="local-start"><h1>从一段经历开始</h1><p>选一句开场白，发给刚才帮你安装的 Agent。已经在聊项目了，直接接着聊就好。</p>'+
       '<h2>先聊项目</h2>'+opener('我想整理一个项目。请从我们刚才聊过的内容开始，先帮我定一下主线，一次问我一个最关键的问题。')+
@@ -1355,6 +1420,10 @@
     const tabBar=document.querySelector('.sb-mode');
     tabBar.hidden=!catalog;
     const shortcuts=document.querySelector('.local-tools');
+    if (demo) {
+      shortcuts.querySelector('[data-home]').hidden=state.view==='start';
+      shortcuts.querySelector('[data-install]').hidden=state.view==='start';
+    }
     shortcuts.querySelector('[data-go="prep"]').hidden=reviewing || current==='prep';
     shortcuts.querySelector('[data-resumes]').hidden=current==='resume' || reviewing && book.route==='overview' && !!selectedResume();
     library.hidden=catalog;
@@ -2033,7 +2102,8 @@
 
   function syncHash(push = true) {
     let target = '#' + state.activeCardId;
-    if (caseProjectOpen()) target=caseProjectUrl(book.current,book.project.id,book.project.tab);
+    if (state.view==='start') target='#start';
+    else if (caseProjectOpen()) target=caseProjectUrl(book.current,book.project.id,book.project.tab);
     else if (state.view === 'library') target='#questions';
     else if (state.view === 'resume') {
       target = '#resume'+(!isMob() && desk.resumeId ? '/'+desk.resumeId : '');
@@ -4156,7 +4226,11 @@
       dMeta.append(back);
     }
     const original = document.createElement('a');
-    original.href=readingHref(node);
+    // The definition is already visible in the drawer. At the source, show
+    // the containing paragraph so a pinned popover cannot cover the evidence.
+    const originalNode=node.hint && node.cid ? refIndex.nodes.get(node.parent) : node;
+    original.href=readingHref(originalNode || node);
+    original.dataset.compare='true';
     original.setAttribute('data-workspace-link','');
     original.setAttribute('data-reading-link','');
     original.textContent='查看原文';
@@ -4423,6 +4497,7 @@
       const section = local?.closest('[data-sec-label]')?.dataset.secLabel;
       link.setAttribute(citationDescriptionAttr(),'在本页查看' + (section || '引用内容'));
       link.classList.add('wb-local');
+      link.classList.toggle('points-up', !!(link.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_PRECEDING));
       link.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
         e.preventDefault();
@@ -7142,6 +7217,7 @@
     markReadingEntry();
     renderSidebars();
     if (state.view === 'study') renderStudyPage();
+    else if (state.view === 'start') renderExampleStart();
     else if (state.view === 'catalog') renderEmptyLibrary();
     else if (state.view === 'library') renderLibrary();
     else if (state.view === 'resume') renderResumeView();
@@ -8375,7 +8451,7 @@
   document.getElementById('sb-search-btn').onclick = openSearch;
   // Switching workspaces and navigating within them are separate actions.
   // A second click on the active tab must not navigate or drop an edit.
-  modeCardsBtn.onclick = () => { if (area()!=='cards') visit('#library'); };
+  modeCardsBtn.onclick = () => { if (state.view==='start') visit('#book'); else if (area()!=='cards') visit('#library'); };
   modeFaqBtn.onclick = () => { if (area()!=='faq') visit(desk.lastVisit.get('questions') || '#questions'); };
 
   mobBtnDir.onclick = openDirSheet;

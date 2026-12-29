@@ -1,4 +1,4 @@
-"""Generate a public, static practice site from an explicit set of fictional inputs."""
+"""Publish the actual workbench with sample data and optional bilingual reading exercises."""
 
 import argparse
 import json
@@ -13,14 +13,9 @@ REPO = "https://github.com/Nevery-qiao/interview-workbench"
 SITE = "https://nevery-qiao.github.io/interview-workbench/"
 SLUGS = ("growth", "systems", "operations", "campus")
 ICONS = {
-    "external": "M6 18 18 6M7 6h11v11",
     "arrow": "M3 12h17m-6-6 6 6-6 6",
-    "shield": "M12 3 4 6v6c0 4 3 7 8 10 5-3 8-6 8-10V6l-8-3Zm-4 9 3 3 5-6",
     "link": "M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2",
     "copyicon": "M9 9h12v12H9zM15 5V3H3v12h2",
-    "paper": "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4",
-    "edit": "m4 15-1 6 6-1L21 8l-5-5L4 15Zm9-9 5 5",
-    "download": "M5 17v4h14v-4M12 3v13m-5-5 5 5 5-5",
     "down": "m6 9 6 6 6-6",
 }
 
@@ -33,6 +28,8 @@ def path(lang, slug, step=""):
     prefix = "en/" if lang == "en" else ""
     if step:
         return prefix + slug + "/" + step + "/"
+    if lang == "zh":
+        return "practice/" + slug + "/"
     return prefix + ("" if slug == "growth" else slug + "/")
 
 
@@ -49,23 +46,16 @@ def copy(lang):
             brand="面试手记",
             skip="跳到练习",
             nav="站点导航",
-            choose="选择一段经历",
-            tour="打开示例工作台",
+            tour="回到工作台示例",
             print="项目追问自测单",
             language="EN",
             otherlang="en",
-            kicker="翻开一段经历，试答三轮",
-            headline="简历上的一句话，<br>能答好<em>几轮追问</em>？",
+            kicker="面试手记 · 补充练习",
             pitch="和 AI 助手一起复盘做过的项目，把关键决定和依据留在自己的经历库。下次面试，换个问法也能接着讲。",
-            get="用自己的经历开始",
-            local="示例无需登录，不用上传简历",
-            quote="虚构简历 · 一句话",
+            local="这是一道示例题，个人面试准备在你的 AI 助手里进行。",
+            quote="项目背景",
             position="选择追问",
             share="分享这道题",
-            now="从一段经历开始",
-            ready="换成你自己的项目",
-            help="选一句写在简历里的话，试着讲清楚你负责哪一步、为什么那样做、拿什么判断结果。可以先拿一页纸练习，也可以直接发给助手。",
-            worksheet="可编辑的复盘模板",
             to="发给本机 AI 助手",
             copy="复制开场白",
             prompt="请安装面试手记 "
@@ -73,14 +63,7 @@ def copy(lang):
             + "\n先读 AGENTS.md 和 docs/install.md，检查已有安装并保留我的资料。装好两份技能，验证后给我本机链接。\n然后和我聊一段经历，一次只问一题。等我确认收录范围、通过审阅后再写进工作台。",
             launch="需要能在本机读写文件和执行命令的助手，如 Codex 或 Claude Code，以及 Python 3.9 及以上版本。",
             guide="安装与备份",
-            library="一份原文，多场面试",
-            once="下次面试，不用从头再讲",
-            flow="一面问为什么暂缓推广，复试问新门店能不能复用。项目原文保留一份，每场有自己的重点和追问。在「全部资料」里翻到方法小节，浏览器后退就能回到原题。",
-            inside="看一面的追问和依据",
-            imagealt="书屋项目中的追问、待讨论项和原文引用",
             note="示例均为虚构。练习页不收集答案，网站由 GitHub Pages 托管。",
-            repoName="面试手记源码",
-            feedback="反馈问题",
             sheet="project-review.pdf",
             show="看回答思路",
             hide="收起回答",
@@ -96,23 +79,16 @@ def copy(lang):
         brand="Interview Notes",
         skip="Skip to practice",
         nav="Navigation",
-        choose="Choose a story",
-        tour="Demo in Chinese",
+        tour="Open the workbench in Chinese",
         print="Project interview worksheet",
         language="中文",
         otherlang="zh-CN",
-        kicker="One story, three follow-ups",
-        headline="Can your résumé<br>stand up to<br><em>follow-up questions?</em>",
+        kicker="Interview Notes · Optional exercise",
         pitch="Use your AI assistant to turn real projects into a personal story bank. Practice explaining your decisions and the evidence behind them.",
-        get="Start with my project",
         local="Fictional examples. No login or résumé upload.",
-        quote="Sample résumé",
+        quote="Project context",
         position="Choose a question",
         share="Share this question",
-        now="Practice on your own",
-        ready="Try your own project",
-        help="Pick one bullet from your résumé. What did you own? Why did you make that decision? What evidence supports the result? Try the worksheet or ask your local assistant.",
-        worksheet="Editable story template",
         to="Ask your local AI assistant",
         copy="Copy prompt",
         prompt="Install Interview Notes from "
@@ -120,14 +96,7 @@ def copy(lang):
         + ".\nRead AGENTS.md and docs/install.md first. Check for an existing install and preserve my files. Install both skills and verify the local link.\nThen ask about one project, one question at a time. Reply in English. Only save material after my approval and independent reviews.",
         launch="Requires a local assistant with shell and file access, such as Codex or Claude Code, plus Python 3.9+. The desktop reader and skills are currently in Chinese.",
         guide="English guide",
-        library="One story, many interviews",
-        once="Keep the evidence. Change the questions.",
-        flow="A first round might probe why you paused a rollout. A second might ask about other locations. Both can point to one reviewed project, with separate priorities and follow-ups. The workbench demo is in Chinese.",
-        inside="Open the case in Chinese",
-        imagealt="The Chinese workbench showing a project, a follow-up and a source passage",
         note="Fictional examples. This exercise collects no answers. Hosted by GitHub Pages.",
-        repoName="Source code",
-        feedback="Report an issue",
         sheet="project-review-en.pdf",
         show="See reasoning",
         hide="Hide answer",
@@ -154,7 +123,7 @@ def render(data, case, lang, index):
         guideurl=REPO + "/blob/main/" + ("docs/guide.md" if lang == "zh" else "README.en.md"),
         name=escape(item["name"]),
         root=root,
-        home=root + path(lang, "growth"),
+        home=root,
         other=root + path(other, slug, step),
         repo=REPO,
         canonical=canonical,
@@ -164,17 +133,6 @@ def render(data, case, lang, index):
         title=escape(item["rounds"][index][1] + " · " + d["label"]),
         description=escape(item["claim"].replace("**", "") + " " + d["pitch"]),
         claim=re.sub(r"\*\*([^*]+)\*\*", r"<mark>\1</mark>", escape(item["claim"])),
-        cases="".join(
-            '<a href="'
-            + root
-            + path(lang, c["slug"])
-            + '#practice"'
-            + (' aria-current="page"' if c["slug"] == slug else "")
-            + ">"
-            + escape(c[lang]["tab"])
-            + "</a>"
-            for c in data
-        ),
         dots="".join(
             '<a href="'
             + root
@@ -193,9 +151,6 @@ def render(data, case, lang, index):
             for l, loc in [("zh-CN", "zh"), ("en", "en"), ("x-default", "zh")]
         ),
         **{key: icon(key) for key in ICONS},
-    )
-    d["git"] = (
-        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.8-.26.8-.57v-2.24c-3.25.71-3.94-1.37-3.94-1.37-.52-1.36-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.18.08 1.79 1.21 1.79 1.21 1.04 1.78 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.33-1.3-5.33-5.81 0-1.28.45-2.33 1.2-3.15-.12-.29-.52-1.49.12-3.1 0 0 .98-.32 3.2 1.2a11 11 0 0 1 5.84 0c2.23-1.52 3.21-1.2 3.21-1.2.63 1.61.24 2.81.12 3.1.75.82 1.2 1.87 1.2 3.15 0 4.52-2.74 5.5-5.35 5.8.42.37.8 1.08.8 2.18v3.25c0 .31.21.68.81.56A11.6 11.6 0 0 0 12 .7Z"/></svg>'
     )
     sections = []
     for n, ((tag, q, point, answer, ask), href) in enumerate(zip(item["rounds"], case["links"]), 1):
@@ -237,7 +192,30 @@ def generate(dest):
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / source, out)
 
-    entries = []
+    # Keep the offline app's noindex policy and local mode untouched.
+    meta = f'''<meta name="robots" content="index,follow">
+<link rel="canonical" href="{SITE}">
+<meta name="description" content="两份 AI 助手技能和一个本机工作台。平时整理项目经历，收到岗位描述后选项目、准备追问，在工作台复习。">
+<meta property="og:title" content="面试手记 · 用自己的项目经历准备面试">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{SITE}">
+<meta property="og:description" content="和 AI 助手聊过的项目，怎样用在下一场面试？打开工作台，查看一段经历和它在两轮面试里的追问。">
+<meta property="og:image" content="{SITE}cards/repo-zh.png">
+<meta property="og:image:alt" content="面试手记 · 两份技能和本机工作台">
+<meta name="twitter:card" content="summary_large_image">'''
+    app = (ROOT / "index.html").read_text(encoding="utf8")
+    put("index.html", app.replace('<meta name="robots" content="noindex, nofollow, noarchive">', meta))
+    cp("docs/media/repo-zh.png", "cards/repo-zh.png")
+    # Preserve bookmarks to the former tabs by opening the same project in the real reader.
+    for case in data[1:]:
+        route = escape(case["links"][0])
+        name = escape(case["zh"]["name"])
+        url = "../#" + route
+        put(case["slug"] + "/index.html",
+            f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+            f'<meta http-equiv="refresh" content="0;url={url}"><title>{name} · 面试手记</title>'
+            f'<a href="{url}">在工作台打开「{name}」</a></html>')
+    entries = [f"<url><loc>{SITE}</loc></url>"]
     for case in data:
         for lang in ["zh", "en"]:
             for index in range(3):
@@ -251,7 +229,6 @@ def generate(dest):
         cp("showcase/" + name, name)
     for name in ("project-review.pdf", "project-review-en.pdf", "project.md"):
         cp("docs/" + name, name)
-    cp("docs/materials.png", "preview.png")
     cp("index.html", "demo/index.html")
     put(".nojekyll", "")
     put("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")
@@ -263,9 +240,9 @@ def generate(dest):
     )
     put(
         "404.html",
-        f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>面试手记</title><h1>面试手记</h1><p><a href="{SITE}">返回练习页 / Back to practice</a></p></html>',
+        f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>面试手记</title><h1>面试手记</h1><p><a href="{SITE}">返回面试手记 / Open Interview Notes</a></p></html>',
     )
-    print("Generated", len(entries), "practice pages and the standalone fictional demo.")
+    print("Generated", len(entries) - 1, "optional exercises and the sample workbench.")
 
 
 if __name__ == "__main__":

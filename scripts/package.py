@@ -35,6 +35,12 @@ for name in SKILLS:
     ]:
         files[item.relative_to(root).as_posix()] = item
 for name in (
+    "prd.md",
+    "journey.md",
+    "journey/preview.png",
+    "journey/project.png",
+    "journey/first.png",
+    "journey/second.png",
     "practice.md",
     "project.md",
     "project-review.pdf",

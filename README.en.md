@@ -1,27 +1,10 @@
 # Interview Notes
 
-**Practice the follow-ups behind your résumé.** Build a local library of real project stories with your usual AI assistant, then reuse the same evidence across interviews.
+**Use your usual AI assistant to organize your projects and prepare for interviews.** Install two skills and a local workbench. You can start with a conversation, a file, or a job posting. Keep one account of each project and return to it with different questions for each interview.
 
-**[Try a question in English](https://nevery-qiao.github.io/interview-workbench/en/)** · [Printable worksheet](https://nevery-qiao.github.io/interview-workbench/project-review-en.pdf) · [Editable template](docs/project.md) · [Download question cards](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.zip) · [中文说明](README.md)
+[Open the sample workbench](https://nevery-qiao.github.io/interview-workbench/) · [Install with your assistant](#start-with-your-own-project) · [Walk through a first project with screenshots](docs/journey.md) · [中文说明](README.md)
 
-The practice site has English and Chinese versions. The full desktop workbench and the two skill guides are currently in Chinese. You can ask your assistant to run the conversation in English.
-
-## One résumé bullet, three follow-ups
-
-> After we changed the reservation flow, first-time borrowing rose from 32% to 41% at two stores.
-
-1. [If it worked so well, why didn’t you roll it out?](https://nevery-qiao.github.io/interview-workbench/en/)
-2. [Would you count someone who reserved a book but never collected it?](https://nevery-qiao.github.io/interview-workbench/en/growth/measurement/)
-3. [How would you separate the effect of the promotion?](https://nevery-qiao.github.io/interview-workbench/en/growth/next-test/)
-
-<details>
-<summary>Check the evidence behind the first answer</summary>
-
-Before the change, 160 of 500 new readers collected a book within seven days. Afterward, 246 of 600 did. Both stores ran a back-to-school promotion during the second period. The nine-point gain is real in this fictional example, but the numbers cannot tell us how much the redesign contributed.
-
-</details>
-
-Try another case in [systems design](https://nevery-qiao.github.io/interview-workbench/en/systems/), [operations](https://nevery-qiao.github.io/interview-workbench/en/operations/) or [a student project](https://nevery-qiao.github.io/interview-workbench/en/campus/). Each link works without an account, an AI subscription or a résumé upload. Use **Share this question** to practice with a friend.
+The reader, the skill instructions and the illustrated walkthrough are in Chinese. You can ask your assistant to work in English. The sample workbench uses fictional data. Open the local link your assistant returns to work with your own materials.
 
 ## What you get
 
@@ -32,6 +15,8 @@ Try another case in [systems design](https://nevery-qiao.github.io/interview-wor
 | [Desktop workbench](https://nevery-qiao.github.io/interview-workbench/demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0) | Keeps a single version of each project, with different follow-ups per interview. Search a number, check a source and return to your place. |
 
 [![The Chinese workbench in action, with the fictional bookshop project](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/demo/#book)
+
+<a id="start-with-your-own-project"></a>
 
 ## Start with your own project
 
@@ -56,6 +41,10 @@ python3 notes.py install --agent codex
 
 For Claude Code use `--agent claude` instead. For another local assistant use `--agent manual` and give it both skill directories and the returned command. Open the returned URL on the same computer. Reopen later with `python3 ~/.interview-notes/notes.py start`. Opening `index.html` directly shows the fictional demo.
 
+## When you get a job description
+
+Send the posting and the résumé you submitted to your assistant. Ask it to explain the role first, then decide together which projects matter and what could be challenged. You can rehearse before you save anything. Ask the assistant to keep a progress record if you want to resume later. Once a project has been approved and reviewed, the workbench links it to each interview that draws on it.
+
 ## Before you share anything
 
 - Keep the returned URL private. The local app stores your data in `~/.interview-notes/`, outside this repository. Back up that folder and any edited skills before upgrading.
@@ -63,4 +52,21 @@ For Claude Code use `--agent claude` instead. For another local assistant use `-
 - Discussion and rehearsal can happen before saving. Formal inclusion requires approval, automated checks and two independent reviews. One reviewer checks the evidence. Another reads the draft on its own. Two separate AI sessions or human readers can do this. Without them, keep a preview.
 - Online examples are fictional. For help, [open an issue](https://github.com/Nevery-qiao/interview-workbench/issues/new/choose) using sample data. For a security concern use [private reporting](SECURITY.md).
 
-[Download](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip) · [Contribute](CONTRIBUTING.md) · [Release history](CHANGELOG.md) · [MIT](LICENSE)
+## Optional practice in English
+
+> After we changed the reservation flow, first-time borrowing rose from 32% to 41% at two stores.
+
+1. [If it worked so well, why didn’t you roll it out?](https://nevery-qiao.github.io/interview-workbench/en/)
+2. [Would you count someone who reserved a book but never collected it?](https://nevery-qiao.github.io/interview-workbench/en/growth/measurement/)
+3. [How would you separate the effect of the promotion?](https://nevery-qiao.github.io/interview-workbench/en/growth/next-test/)
+
+<details>
+<summary>Check the evidence behind the first answer</summary>
+
+Before the change, 160 of 500 new readers collected a book within seven days. Afterward, 246 of 600 did. Both stores ran a back-to-school promotion during the second period. The nine-point gain is real in this fictional example, but the numbers cannot tell us how much the redesign contributed.
+
+</details>
+
+Try another case in [systems design](https://nevery-qiao.github.io/interview-workbench/en/systems/), [operations](https://nevery-qiao.github.io/interview-workbench/en/operations/) or [a student project](https://nevery-qiao.github.io/interview-workbench/en/campus/). Each link works without an account, an AI subscription or a résumé upload. Use **Share this question** to practice with a friend.
+
+[Printable worksheet](docs/project-review-en.pdf) · [All 12 practice questions](docs/practice.md) · [Download](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip) · [Contribute](CONTRIBUTING.md) · [Release history](CHANGELOG.md) · [MIT](LICENSE)

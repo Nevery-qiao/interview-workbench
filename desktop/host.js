@@ -1,12 +1,12 @@
 // Standalone example and local connected edition use the same desktop client.
 const connected = document.documentElement.dataset.shared === 'true'
+const onlineExample = !connected && ['http:', 'https:'].includes(location.protocol)
 const params = new URLSearchParams(location.hash.slice(1))
 const mode = new URLSearchParams(location.search)
 const demo = !connected || params.has('example') || (!params.has('key') && mode.has('example'))
 const preview = demo ? '' : (params.has('key') ? params.get('preview') : mode.get('preview')) || ''
 const workspacePrefix =
   'notes.' + (demo ? 'example' : preview ? 'preview.' + preview : 'library') + '.'
-const onlineExample = !connected && ['http:', 'https:'].includes(location.protocol)
 const creds = connected ? params.get('key') || sessionStorage.getItem('notes.connection') : ''
 const example = JSON.parse(document.querySelector('#sample-data').textContent)
 const draftCache = {}
@@ -126,8 +126,8 @@ function oldData() {
 }
 function startup() {
   if (connected && params.has('key')) sessionStorage.setItem('notes.connection', creds)
-  if (params.has('key') || params.has('example') || !location.hash) {
-    const address = params.get('to') || (demo ? 'book' : '')
+  if (params.has('key') || params.has('example') || !location.hash || (demo && location.hash === '#practice')) {
+    const address = params.get('to') || (demo ? 'start' : '')
     const selected =
       connected && demo ? '?example=1' : preview ? '?preview=' + encodeURIComponent(preview) : ''
     history.replaceState(null, '', location.pathname + selected + (address ? '#' + address : ''))
@@ -145,41 +145,49 @@ function popup(title, content) {
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
 }
-function opener(text) {
+function opener(text, label = '复制开场白') {
   return (
     '<div class="starter"><p>' +
     escapeText(text) +
-    '</p><button data-copy>复制开场白</button></div>'
+    '</p><button data-copy>' + escapeText(label) + '</button></div>'
   )
 }
 const install =
-  '请从 https://github.com/Nevery-qiao/interview-workbench 安装面试手记。按 docs/install.md 检查本机和已有资料，配置两个技能。给我本机链接，先讨论，等我确认写入范围再发布。'
-function guide() {
+  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。检查已有安装，保留我的资料和其他技能。验证两份技能和工作台后，把本机链接发给我。等我明确同意收录并通过审阅后再写入。'
+const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。缺什么先问最重要的一处。'
+const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
+function installation() {
   popup(
-    '第一次用面试手记',
-    '<p>' +
-      (demo
-        ? '这里是独立的虚构样例。所有暂存只用于试读，刷新后清空。'
-        : '这里是本机正式资料库。网页修改先暂存，Agent 按你的确认范围接收。') +
-      '</p>' +
-      '<h3>先看一份完整项目</h3><p>点「主要工作」，先顺着 01 至 03 读一次，再展开 3.2。按 / 或 ⌘K 搜 41%，看两批读者的分母与同期活动。按 Esc 返回。</p>' +
-      (demo
-        ? '<button data-go="book?ref=work%2Fstage3%2Fchild%2Fw32">打开示例 3.2 →</button>'
-        : '<button data-sample>打开独立示例 →</button>') +
-      (demo ? '<button data-go="prep/first">试读一面 · 全部资料 →</button>' : '') +
-      '<h3>在自己的 Agent 中讨论</h3><p>先提供你愿意交给助手的原始材料。已有经历以工作台的正式阅读页和你最新的更正为准。</p>' +
-      (demo ? opener(install) : '') +
-      opener(
-        '我想整理一个项目。请先读工作台里已经写好的原文，帮我梳理目标、分工、决定和依据。先讨论结构，不写正式库。',
-      ) +
-      opener(
-        '这是我实际投递的简历和岗位描述。请先跟我聊清楚业务和岗位，再逐步选项目、定追问和优先级。',
-      ) +
-      '<h3>讨论清楚后再收录</h3><p>助手先给你看草稿。确认收录范围后，它会检查格式与引用，分别请两位独立读者核对事实和表达。审阅通过后，助手写入资料库。网页改稿先暂存，接收后保留原字并上锁。</p>' +
-      '<h3>准备这次面试</h3><p>从「全部面试」选一场，面试中可点左上角的场次名切换。左栏列出重点项目和本场问题。当前项目点正文上方的「追问速查」，其他项目点左栏题数。临时查其他经历、问答或方法时，悬停「全部资料」，点击可固定。查完仍在这场面试里。</p><h3>找原文，再回到原题</h3><p>按 / 或 ⌘K 搜题名或数字。整题在正文里读，浏览器后退回原处。数字、段落可先预览，按 Esc 关闭，或点「查看原文」。再按 / 接着搜，清空关键词可看本场问题。要离开这一场，点「个人资料库」，从左上角返回面试。</p>' +
-      '<p>保管好本机链接。升级前先备份，原件副本在本机材料箱中单独保管。</p>',
+    '让你的 AI 助手安装面试手记',
+    '<div class="setup-install"><p>把这段话发给能在这台电脑上运行命令的助手，例如 Codex 或 Claude Code。需要 Python 3.9 或更高版本。</p>' +
+    opener(install,'复制安装说明') +
+    '</div><h3>收到本机链接后</h3><p>第一次安装会看到空的工作总表。回到刚才的对话，挑一个项目聊，或者直接发岗位截图和简历。你不用先填表。</p>' +
+    '<p>「项目整理」帮你记下做过的事，「面试备战」帮你选项目、练回答。你同意收录后，助手会分别请两位读者核对事实和表达。缺少审阅意见时先看草稿。</p>' +
+    '<p>这里的书屋是示例。个人材料只交给你信任的助手。</p>' +
+    '<a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/guide.md">查看图文指南 ↗</a>'
   )
 }
+function guide() {
+  const sample = demo ?
+    '<p>这是面试手记的示例工作台。书屋经历是为演示编写的。试改的内容刷新后清空。</p>' +
+    '<h3>顺着一件事看下去</h3><p>先看书屋为什么暂缓推广。展开原文，按 / 搜 41%，核对两批读者人数。回到一面，在「全部资料」里查项目和方法。</p>' +
+    '<button data-go="book?ref=work%2Fstage3%2Fchild%2Fw32">查看试点决定 →</button> ' +
+    '<button data-go="prep/first">打开一面 →</button> <button data-go="start">回到示例首页 →</button>' +
+    '<h3>开始整理自己的经历</h3><p>把下面这段发给能在你电脑上运行命令的 AI 助手。装好后打开它发来的本机链接。</p>' +
+    opener(install,'复制安装说明') :
+    '<p>这是你的本机工作台。把下面任意一句发给帮你安装的 AI 助手。你也可以直接发简历、岗位截图或项目材料。</p>'
+  popup(
+    '怎样使用面试手记',
+    sample +
+    '<h3>平时用「项目整理」记经历</h3>' + opener(startProject) +
+    '<p>由你决定收录哪些段落。助手负责核对结构与引用，再分别请两位读者检查事实和表达。通过后写入工作总表，发回对应段落。在网页上改字后点「暂存」，回到对话告诉助手要收录哪一句。</p>' +
+    '<h3>有岗位就用「面试备战」</h3>' + opener(startInterview) +
+    '<p>请助手保存进度后，可从「备战总账」接着聊。确认收录这场面试后，点「全部面试」选场次。左栏看重点，项目上方的「追问速查」查本场问题。悬停「全部资料」可以看其他项目和方法，仍留在这场面试。</p>' +
+    '<h3>临时查一句话</h3><p>按 / 或 ⌘K 搜问法或数字。短证据可以预览，按 Esc 关闭。点「查看原文」在正文读，浏览器后退回到刚才的位置。</p>' +
+    (!demo ? '<button data-sample>打开示例工作台 →</button>' : '')
+  )
+}
+
 function saveAs(name, data) {
   const a = document.createElement('a')
   a.download = name
@@ -301,11 +309,12 @@ function installTools() {
   nav.className = 'local-tools'
   nav.innerHTML =
     '<button data-go="prep">全部面试</button><button data-resumes>简历</button>' +
-    '<button data-conversation>和 Agent 聊</button><button data-progress>备战总账</button>' +
+    (demo ? '<button data-install>如何安装</button>' : '<button data-conversation>对话开场白</button>') +
+    '<button data-progress>备战总账</button>' +
     (!demo ? '<button data-materials>材料箱</button>' : '') +
     '<button data-guide>使用说明</button>' +
     (demo
-      ? '<span>虚构示例 · 改动只保留到刷新</span>'
+      ? '<span>示例资料 · 刷新后还原</span>'
       : preview
         ? '<span>候选预览 · 未发布</span>'
         : '<span>本机资料库 · 修改只暂存</span>')
@@ -316,11 +325,11 @@ function installTools() {
       saveAs('面试手记-旧版备份.json', new Blob([oldData()], { type: 'application/json' }))
     nav.append(button)
   }
-  if (onlineExample && location.pathname.endsWith('/demo/')) {
-    const home = document.createElement('a')
-    home.className = 'practice-return'
-    home.href = '../'
-    home.textContent = '返回在线练习'
+  if (demo) {
+    const home = document.createElement('button')
+    home.dataset.home = ''
+    home.dataset.go = 'start'
+    home.textContent = '示例首页'
     nav.prepend(home)
   }
   if (demo) document.body.classList.add('example-workbench')
@@ -335,6 +344,7 @@ function installTools() {
       location.hash = d.go
     }
     if (d.guide !== undefined) guide()
+    if (d.install !== undefined) installation()
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
     if (d.progress !== undefined) progress()
     if (d.materials !== undefined) files()
@@ -361,20 +371,18 @@ function installTools() {
     }
     if (d.conversation !== undefined) {
       const current = byID('app').querySelector('h1')?.textContent?.trim().slice(0, 70)
-      const phrase = demo
-        ? '这是虚构演练，不读写我的真实资料。'
-        : '请读面试手记当前生效的原文，保留已确认内容。'
+      const phrase = '请读面试手记里已有的原文，保留已确认的内容。'
       popup(
-        '回到 Agent 对话',
+        '复制到你的 AI 助手',
         opener(
           phrase +
             '结合「' +
             (current || '这个项目') +
-            '」，先问我最关键的一处取舍。只讨论，不发布。',
+            '」，先问我最关键的一处取舍。先讨论，不写进工作台。',
         ) +
           opener(phrase + '我准备一场新面试。我们先看业务和岗位，再一步一步定复习范围。') +
           opener(phrase + '请当面试官，只问我一题。等我实际回答后再继续追问。') +
-          '<p>如果只是讨论，不会覆盖正式记录。收到明确写入要求后，助手按块对稿、机检、独立审阅和确认。</p>',
+          '<p>如果只是讨论，不会覆盖正式记录。你明确同意收录后，助手检查内容、安排独立审阅，通过后再写入。</p>',
       )
     }
     if (d.copy !== undefined) {

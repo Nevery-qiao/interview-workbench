@@ -4,11 +4,11 @@
 
 ## 产品增长 · 一项结果能证明什么
 
-[![首次借阅率从 32% 提高到 41%，为什么没有全面推广？](media/growth-zh.png)](https://nevery-qiao.github.io/interview-workbench/)
+[![首次借阅率从 32% 提高到 41%，为什么没有全面推广？](media/growth-zh.png)](https://nevery-qiao.github.io/interview-workbench/practice/growth/)
 
 | 练习 | 中文 | English |
 | --- | --- | --- |
-| 结果归因 | [为什么没有全面推广？](https://nevery-qiao.github.io/interview-workbench/) | [Why pause the rollout?](https://nevery-qiao.github.io/interview-workbench/en/) |
+| 结果归因 | [为什么没有全面推广？](https://nevery-qiao.github.io/interview-workbench/practice/growth/) | [Why pause the rollout?](https://nevery-qiao.github.io/interview-workbench/en/) |
 | 统计口径 | [预约后没取书，算成功吗？](https://nevery-qiao.github.io/interview-workbench/growth/measurement/) | [What counts as success?](https://nevery-qiao.github.io/interview-workbench/en/growth/measurement/) |
 | 下一轮验证 | [怎么排除活动的影响？](https://nevery-qiao.github.io/interview-workbench/growth/next-test/) | [How would you test the change?](https://nevery-qiao.github.io/interview-workbench/en/growth/next-test/) |
 
@@ -16,7 +16,7 @@
 
 | 练习 | 中文 | English |
 | --- | --- | --- |
-| 状态变化 | [为什么提交时还要再查库存？](https://nevery-qiao.github.io/interview-workbench/systems/) | [Why check stock twice?](https://nevery-qiao.github.io/interview-workbench/en/systems/) |
+| 状态变化 | [为什么提交时还要再查库存？](https://nevery-qiao.github.io/interview-workbench/practice/systems/) | [Why check stock twice?](https://nevery-qiao.github.io/interview-workbench/en/systems/) |
 | 异常处理 | [盘点时没有数量，算没库存吗？](https://nevery-qiao.github.io/interview-workbench/systems/unknown-stock/) | [Does unknown mean zero?](https://nevery-qiao.github.io/interview-workbench/en/systems/unknown-stock/) |
 | 技术边界 | [两个人同时预约最后一本，再查一次就够了吗？](https://nevery-qiao.github.io/interview-workbench/systems/last-copy/) | [Can both readers book the last copy?](https://nevery-qiao.github.io/interview-workbench/en/systems/last-copy/) |
 
@@ -24,7 +24,7 @@
 
 | 练习 | 中文 | English |
 | --- | --- | --- |
-| 方案取舍 | [为什么不直接群发？](https://nevery-qiao.github.io/interview-workbench/operations/) | [Why not message everyone?](https://nevery-qiao.github.io/interview-workbench/en/operations/) |
+| 方案取舍 | [为什么不直接群发？](https://nevery-qiao.github.io/interview-workbench/practice/operations/) | [Why not message everyone?](https://nevery-qiao.github.io/interview-workbench/en/operations/) |
 | 约束改变 | [离开场只剩十分钟，还等吗？](https://nevery-qiao.github.io/interview-workbench/operations/deadline/) | [What if the event starts in ten minutes?](https://nevery-qiao.github.io/interview-workbench/en/operations/deadline/) |
 | 实际结果 | [怎么知道空位减少了？](https://nevery-qiao.github.io/interview-workbench/operations/attendance/) | [What would you count?](https://nevery-qiao.github.io/interview-workbench/en/operations/attendance/) |
 
@@ -32,7 +32,7 @@
 
 | 练习 | 中文 | English |
 | --- | --- | --- |
-| 个人贡献 | [大家一起做的书单，你做了什么？](https://nevery-qiao.github.io/interview-workbench/campus/) | [What did you own?](https://nevery-qiao.github.io/interview-workbench/en/campus/) |
+| 个人贡献 | [大家一起做的书单，你做了什么？](https://nevery-qiao.github.io/interview-workbench/practice/campus/) | [What did you own?](https://nevery-qiao.github.io/interview-workbench/en/campus/) |
 | 需求判断 | [为什么不能直接搜群聊？](https://nevery-qiao.github.io/interview-workbench/campus/real-need/) | [Why was chat search insufficient?](https://nevery-qiao.github.io/interview-workbench/en/campus/real-need/) |
 | 没有数据 | [只做了两门课，怎么证明有用？](https://nevery-qiao.github.io/interview-workbench/campus/no-metrics/) | [How can you show it helped?](https://nevery-qiao.github.io/interview-workbench/en/campus/no-metrics/) |
 

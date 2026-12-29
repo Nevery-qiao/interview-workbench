@@ -78,7 +78,7 @@ def exercise(browser, url, out):
     try:
         page.goto(url)
         expect(content).to_contain_text("新读者首次借阅优化")
-        click("[data-guide]")
+        click(".example-top [data-guide]")
         click('#notes-dialog [data-go="prep/first"]')
         at("prep/first")
         expect(sidebar).to_contain_text("读者访谈")

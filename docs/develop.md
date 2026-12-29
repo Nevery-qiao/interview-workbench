@@ -1,5 +1,7 @@
 # 开发与验收
 
+先看[产品需求](prd.md)和[从零开始的用户流程](journey.md)。检查某一步时要能说清用户说了什么、助手读取了什么、哪些内容改变了，以及重开后还能不能继续。
+
 ## 工作台怎样接收内容
 
 两份技能在 .agents/skills/ 中。面试备战处理范围和试讲，项目整理处理正式写入。它们指向同一本机命令。给普通用户看的 [图文导览](tour.md) 与给作者的 [组件规范](../.agents/skills/notes-project-review/references/architecture.md)、[命令手册](../.agents/skills/notes-project-review/references/records.md) 分开维护。
@@ -34,6 +36,7 @@ python3 scripts/package_practice.py
 交互验收用 Python Playwright 和独立临时配置。下面使用 WebKit，其他可选参数包括 --channel chrome 和 --channel chromium。只使用临时资料与临时技能位置。命令行的模拟意见只用于检查程序，不能当成真人或独立审阅结论。
 
 ```sh
+python3 tests/first_use.py
 python3 tests/browser.py --channel webkit
 python3 tests/agent_browser.py --channel webkit
 python3 tests/navigation.py --channel webkit
@@ -46,9 +49,11 @@ python3 tests/practice_browser.py
 
 旧离线读写兼容演练可单独运行 `python3 scripts/build_portable.py` 和 `python3 tests/portable_browser.py`。生成的 portable.html 供迁移测试，不是安装入口。
 
-## 在线练习和公开发布
+## 工作台示例和公开发布
 
-练习内容在 `showcase/rounds.json`。同一问的英文、中文、题卡和工作台原文用同一个编号。旧的分享地址要继续可用，链接不要随着展示顺序改变。每个案例只使用虚构资料。
+首页直接使用打包给用户的阅读器、项目数据和面试入口。公开环境用示例，个人模式从本机资料库读取。首次使用测试在两个独立目录分别走先有项目、先有面试的流程，均不预先导入示例。解压后可运行 `python3 tests/first_use.py --root 解压目录` 复测安装包。
+
+练习内容在 `showcase/rounds.json`。同一问的英文、中文、题卡和工作台原文用同一个编号。旧的中文示例分类地址直达原项目，题卡从 `practice/` 下的第一题开始。不要为了入口改版另做一套阅读功能。每个案例只使用虚构资料。
 
 - `python3 scripts/build_pages.py <空目录>` 以明确的发布清单生成静态页面、原文示例、打印材料与站点地图。它不会访问个人安装目录。使用预览服务器时只把这个输出放到 `/interview-workbench/` 下，禁止把父目录或个人库作为站点目录。
 - `python3 tests/test_pages.py` 检查每道题的语言切换、预览图、链接与发布文件边界。浏览器检查另需安装 Playwright WebKit。`python3 tests/practice_browser.py --live` 只读核对公开站点。

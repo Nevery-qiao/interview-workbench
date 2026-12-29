@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -823,10 +824,50 @@ def checks(v, c):
     return lib
 
 
+def resolve_review_answers(lib, row, candidate, panel):
+    """Supply the text that the reader sees in place of a linked interview answer.
+
+    Use the validated reference index. Do not follow arbitrary paths, copy a
+    whole card, or expose a source key or attachments to the blind reader.
+    """
+    sources = L.contract._sources(mapping(lib), {g["id"]: g for g in lib["groups"]})
+    for item, visible in zip(row.get("items", []), candidate.get("items", [])):
+        for q, shown in zip(item.get("children", []), visible.get("children", [])):
+            for i, ref in enumerate(q.get("references", [])):
+                if not isinstance(ref, dict):
+                    continue
+                key = ref.get("source")
+                target = sources.get(key)
+                if not isinstance(target, dict):
+                    continue
+                link = shown["references"][i]
+                if panel == "facts":
+                    link["source"] = key
+                if not (q.get("review_source_only") or i == q.get("review_answer_ref")):
+                    continue
+                answer = {k: target[k] for k in ("title", "cue", "body_html") if k in target}
+                if q.get("review_excerpt"):
+                    # The contract validates numbered paragraphs and review_point.
+                    chunks = re.split(r'<p><strong>(\d{2})\s+([^<]+)</strong></p>', target["body_html"])
+                    for n, label, html in zip(chunks[1::3], chunks[2::3], chunks[3::3]):
+                        if n == q["review_point"]:
+                            answer = {"title": label, "body_html": html}
+                            break
+                    else:
+                        raise ValueError("原答的选中部分无法读出。")
+                if q.get("review_source_only"):
+                    tab = sources["/".join(key.split("/")[:3])]
+                    section = next(s for s in L.contract._sections(tab) if s["id"] == key.split("/")[3])
+                    if section.get("overview"):
+                        answer["overview"] = section["overview"]
+                link["displayed_answer"] = answer
+
+
+
 def review_packet(v, c, panel):
     require(panel in ("facts", "reading"), "请选择 facts 或 reading。")
     require(c.get("direction"), "请先记录本人对当前块的确认。")
-    checks(v, c)
+    lib = checks(v, c)
     out = dict(
         ticket=c["ticket"],
         digest=c["digest"],
@@ -834,6 +875,8 @@ def review_packet(v, c, panel):
         candidate=current_part(c["record"], c),
         context=context_tree(c["record"]),
     )
+    if c["kind"] == "group" and c["record"].get("prep_plan"):
+        resolve_review_answers(lib, c["record"], out["candidate"], panel)
     if panel == "facts":
         out["supplements"] = c["sources"]
         out["current"] = current_part(
