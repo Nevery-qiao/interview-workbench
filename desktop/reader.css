@@ -505,6 +505,23 @@
 .draft-editor .de-err summary { min-height:32px; line-height:1.7; padding:5px 0; font-size:var(--text-ui); color:var(--accent); cursor:pointer; }
 .draft-editor .de-err pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--surface); font:inherit; padding:10px 14px; margin:4px 0; }
 .draft-editor .de-err .starter { margin:4px 0 7px; }
+.draft-editor .unsaved-copy .starter {
+  display:flex; flex-wrap:wrap; gap:10px 17px; align-items:center; margin:12px 0 8px; padding:11px 14px;
+  background:var(--surface); border:1px solid var(--line); border-radius:6px;
+}
+.draft-editor .unsaved-copy .starter > p {
+  flex:1 1 260px; font-size:var(--text-ui); max-height:28vh; overflow:auto;
+}
+.draft-editor .unsaved-copy [data-copy] {
+  margin:0; padding:9px 13px; background:var(--accent); color:var(--surface); font-size:var(--text-ui);
+}
+.draft-editor .unsaved-copy [data-copy]:hover { background:var(--blue-dark); }
+.draft-editor .unsaved-copy [role=status] { color:var(--ink-2); font-size:var(--text-sm); }
+.draft-editor .unsaved-copy [data-copy] span { min-inline-size:6em; text-align:center; }
+.draft-editor:has(.unsaved-copy:not([hidden])) [data-de-save] {
+  background:var(--surface); color:var(--accent); border-color:var(--accent-line);
+}
+.draft-editor:has(.unsaved-copy:not([hidden])) [data-de-save]:hover { background:var(--accent-soft); }
 .drawer [data-draft-status] { margin:8px 0; }
 .drawer .dd-tip { gap:8px 14px; font-size:var(--text-ui); line-height:1.7; background:var(--panel); }
 .drawer .dd-tip #dd-clear-all { background:transparent; border:0; font-size:var(--text-sm); min-height:35px; }

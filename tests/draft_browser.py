@@ -76,11 +76,16 @@ def run(browser, folder, screens):
         expect(right.locator("[data-de-err]")).to_contain_text("另一个窗口")
         right.locator(".parallel-copy summary").click()
         expect(right.locator(".parallel-copy pre")).to_contain_text(theirs)
-        right.locator(".unsaved-copy summary").click()
         right.locator(".unsaved-copy [data-copy]").click()
+        expect(right.locator(".unsaved-copy [role=status]")).to_contain_text("已复制")
         assert delayed in right.evaluate("window.scratch")
         assert theirs not in right.evaluate("window.scratch")
         shot(right, "same-field")
+        field.fill(delayed + "等下一轮验证。")
+        expect(right.locator(".unsaved-copy [role=status]")).to_contain_text("输入有变化")
+        right.locator(".unsaved-copy [data-copy]").click()
+        assert delayed + "等下一轮验证。" in right.evaluate("window.scratch")
+        field.fill(delayed)
         assert trial.call("drafts")[a]["fields"]["cue"]["after"] == theirs
         assert trial.call("drafts")[b]["fields"]["cue"]["after"] == mine
         right.locator("#btn-open-drafts-diff").click()

@@ -70,6 +70,13 @@
       for (const id of ['hw-input', 'hw-generated', 'hw-selected', 'hw-assembly', 'hw-publish']) {
         root.querySelector('#' + id)?.classList.toggle('hw-active', active.includes(id));
       }
+      // The selected stage's full explanation is already above the chart.
+      // Keep its caption in the flow and restore the full sentence on the next step.
+      for (const [id, index] of [['hw-input',1],['hw-assembly',3],['hw-publish',4]]) {
+        const cell = root.querySelector('#' + id);
+        if (cell && !cell.children.length)
+          cell.textContent = stage === String(index) ? stages[index][1] : stages[index][2];
+      }
     }
 
     controls.addEventListener('keydown', event => {

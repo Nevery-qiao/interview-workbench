@@ -422,8 +422,7 @@ body.is-mobile-sim .sim-exit {
   z-index: 20;
   margin: 22px -12px 20px;
   padding: 0 12px;
-  background: rgba(250, 249, 246, 0.96);
-  backdrop-filter: blur(8px);
+  background: var(--paper);
 }
 .tabs-head-row {
   display: flex;
@@ -1476,8 +1475,7 @@ body.is-mobile-sim .mob-head {
   top: 0; left: 0; right: 0;
   height: var(--mob-head-h);
   padding: 0 14px;
-  background: rgba(250, 249, 246, 0.97);
-  backdrop-filter: blur(8px);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
   z-index: 25;
   opacity: 0;
@@ -1598,8 +1596,7 @@ body.is-mobile-sim .search-modal {
     top: 0; left: 0; right: 0;
     height: var(--mob-head-h);
     padding: 0 14px;
-    background: rgba(250, 249, 246, 0.97);
-    backdrop-filter: blur(8px);
+    background: var(--paper);
     border-bottom: 1px solid var(--line);
     z-index: 25;
     opacity: 0;
@@ -2007,8 +2004,7 @@ body.is-mobile-sim .search-modal {
   gap: 10px;
   margin: 14px -12px 18px;
   padding: 6px 12px;
-  background: rgba(250, 249, 246, 0.96);
-  backdrop-filter: blur(8px);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .sticky-nav-bar.is-empty-top {
@@ -4535,11 +4531,12 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
   min-width:0; padding:7px 5px; min-height:38px; font-size:var(--text-sm); line-height:1.45; overflow-wrap:anywhere;
   background:none; border-color:transparent; color:var(--ink-2);
 }
-.drawer #hw-controls button:hover { background:var(--surface); }
+.drawer #hw-controls button { transition:none; }
+.drawer #hw-controls button:hover:not([aria-pressed=true]) { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
 .drawer #hw-controls button > span { background:var(--surface); font-size:12px; font-variant-numeric:tabular-nums; }
 .drawer #hw-controls button[aria-pressed=true] {
   background:var(--surface); color:var(--accent);
-  border-color:var(--line); box-shadow:0 1px 3px #17262211;
+  border-color:var(--accent-line); box-shadow:0 1px 3px #17262211;
 }
 .drawer #hw-controls button[aria-pressed=true] > span { background:var(--accent); color:var(--surface); }
 .drawer #hw-explainer #hw-note {
@@ -4575,6 +4572,7 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 .drawer #hw-explainer[data-stage="4"] #hw-output-grid > div { border-color:var(--accent-line); background:var(--accent-soft); box-shadow:none; }
 .drawer #hw-explainer .hw-close { grid-area:close; margin:0 0 0 auto; padding-block:7px; min-height:37px; }
 .drawer #hw-process > :is(#hw-input,#hw-assembly,#hw-publish) { text-wrap:balance; }
+.drawer #hw-process > .hw-active { font-weight:620; color:var(--accent); }
 .drawer #hw-explainer .hw-slot.hw-ai { border-left:3px solid #8db8c9; }
 .drawer #hw-explainer .hw-slot.hw-question { border-left:3px solid #d6ac70; }
 .drawer #hw-explainer .hw-slot.hw-ai p { color:var(--hw-ai); }
@@ -5110,6 +5108,23 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 .draft-editor .de-err summary { min-height:32px; line-height:1.7; padding:5px 0; font-size:var(--text-ui); color:var(--accent); cursor:pointer; }
 .draft-editor .de-err pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--surface); font:inherit; padding:10px 14px; margin:4px 0; }
 .draft-editor .de-err .starter { margin:4px 0 7px; }
+.draft-editor .unsaved-copy .starter {
+  display:flex; flex-wrap:wrap; gap:10px 17px; align-items:center; margin:12px 0 8px; padding:11px 14px;
+  background:var(--surface); border:1px solid var(--line); border-radius:6px;
+}
+.draft-editor .unsaved-copy .starter > p {
+  flex:1 1 260px; font-size:var(--text-ui); max-height:28vh; overflow:auto;
+}
+.draft-editor .unsaved-copy [data-copy] {
+  margin:0; padding:9px 13px; background:var(--accent); color:var(--surface); font-size:var(--text-ui);
+}
+.draft-editor .unsaved-copy [data-copy]:hover { background:var(--blue-dark); }
+.draft-editor .unsaved-copy [role=status] { color:var(--ink-2); font-size:var(--text-sm); }
+.draft-editor .unsaved-copy [data-copy] span { min-inline-size:6em; text-align:center; }
+.draft-editor:has(.unsaved-copy:not([hidden])) [data-de-save] {
+  background:var(--surface); color:var(--accent); border-color:var(--accent-line);
+}
+.draft-editor:has(.unsaved-copy:not([hidden])) [data-de-save]:hover { background:var(--accent-soft); }
 .drawer [data-draft-status] { margin:8px 0; }
 .drawer .dd-tip { gap:8px 14px; font-size:var(--text-ui); line-height:1.7; background:var(--panel); }
 .drawer .dd-tip #dd-clear-all { background:transparent; border:0; font-size:var(--text-sm); min-height:35px; }
@@ -5748,6 +5763,7 @@ function opener(text, label = '复制开场白') {
 async function copyForAssistant(button) {
   const id=button.dataset.copy
   const text=id ? byID(id) : button.previousElementSibling
+  const recovery=button.closest('.unsaved-copy')?.querySelector('[role=status]')
   if (!text) return
   if (!button.dataset.label) button.dataset.label=button.textContent.trim()
   const label=button.dataset.label
@@ -5759,6 +5775,7 @@ async function copyForAssistant(button) {
   try {
     await navigator.clipboard.writeText(text.textContent)
     display('yes',id?'已复制指令':'已复制')
+    if (recovery) recovery.textContent='已复制。重新打开本页后，再对照最新草稿合并。'
   } catch {
     manual=true
     if (id && text.hidden) document.querySelector('[data-reveal="install-copy"]')?.click()
@@ -5766,6 +5783,7 @@ async function copyForAssistant(button) {
     const selection=window.getSelection()
     selection?.selectAllChildren(text)
     display('copy',selection?.toString()?'请手动复制':'请选中复制')
+    if (recovery) recovery.textContent='请先手动复制上面的文字，确认保留后再重新打开本页。'
     text.scrollIntoView({block:'nearest'})
   }
   button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
@@ -5965,7 +5983,7 @@ async function files(message='',failed=false,added=0) {
       }
     }
     if (!pane.isConnected || !byID('notes-dialog').open) return
-    const summary=(done?'已保存 '+done+' 份。':'')+problem
+    const summary=(done?'本次已保存 '+done+' 份。':'')+problem
     if (done) await files(summary,Boolean(problem),done)
     else {
       status.textContent=summary
@@ -6108,8 +6126,8 @@ function installTools() {
   const nav = document.createElement('div')
   nav.className = 'local-tools'
   nav.innerHTML =
-    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation aria-label="复制给助手的开场白">'+notesIcon('interview')+
-      '开场白</button><button type="button" data-materials>'+notesIcon('files')+
+    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation aria-label="AI 开场白，查看可以复制给助手的话">'+notesIcon('interview')+
+      'AI 开场白</button><button type="button" data-materials>'+notesIcon('files')+
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
       notesIcon('guide')+'使用指南</button><span class="edition-note">'+
@@ -6255,6 +6273,13 @@ installTools()
       }[stage] || [];
       for (const id of ['hw-input', 'hw-generated', 'hw-selected', 'hw-assembly', 'hw-publish']) {
         root.querySelector('#' + id)?.classList.toggle('hw-active', active.includes(id));
+      }
+      // The selected stage's full explanation is already above the chart.
+      // Keep its caption in the flow and restore the full sentence on the next step.
+      for (const [id, index] of [['hw-input',1],['hw-assembly',3],['hw-publish',4]]) {
+        const cell = root.querySelector('#' + id);
+        if (cell && !cell.children.length)
+          cell.textContent = stage === String(index) ? stages[index][1] : stages[index][2];
       }
     }
 
@@ -7776,13 +7801,13 @@ installTools()
           <dt>助手</dt><dd>除了改版，两家店当时还做了什么？</dd>
           <dt>我</dt><dd>都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。请把这个决定记下来。</dd>
         </dl>
-        <p>你同意收录、两份独立审阅通过后，助手把这段决定写进工作总表。展开下面的记录，看看借阅率怎么算、为什么暂缓推广。</p>
+        <p>你说可以收录后，助手会安排两次独立审阅，分别核对事实和表达。都通过后，助手就把这段经历写进工作总表。展开下面的记录，看看借阅率怎么算、为什么暂缓推广。</p>
         <div class="guide-path">工作总表<span aria-hidden="true">/</span>晴谷书屋<span aria-hidden="true">/</span>`+esc(card.title)+`</div>
         <div class="example-original"></div>
         <div class="example-line"><a href="`+sourceUrl+`">查看完整项目 `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
         <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
-          <p>你可以用两个独立的 AI 会话，也可以指定可信任的人。一位对照来源核对事实，另一位只看成稿是否读得懂。缺少审阅意见时可以先看候选稿，继续讨论和试讲。</p>
+          <p>两位审阅者可以是独立的 AI 会话，也可以是你信任的人。一位对照材料核实事实，另一位只看成稿是否读得懂。暂时找不到审阅者时，可以先看候选稿，继续讨论和试讲。</p>
           <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
         </details>
       </section>
@@ -7810,10 +7835,10 @@ installTools()
       </section>
       `+section(4,'先试讲，再按实际问法复盘')+`
         <p>告诉助手“现在你当面试官，一次问一题”。等你答完，它再顺着你的回答追问。</p>
-        <p>只记得 41%，忘了具体人数？搜这个数字，打开「首次借阅率上升，暂缓推广」，就能看到两批读者的取书记录。</p>
+        <p>只记得 41%，忘了具体人数？搜这个数字，点「试点复盘」，就能看到两家门店改版前后的取书人数。</p>
         <button type="button" class="guide-source" data-example-search="41%">`+notesIcon('search')+`在工作台搜 41% `+notesIcon('go')+`</button>
         <p>面试结束后，把对方的问法和你当时的回答发给助手。对其他岗位也有用的判断，可以放进「常见问题」。只跟这一轮有关的内容，就留在本场。</p>
-        <a href="#faq/group/common/item/faq-proof" class="guide-source">查看通用方法 · 怎样判断一次改版值不值得推广 `+notesIcon('go')+`</a>
+        <a href="#faq/group/common/item/faq-proof" class="guide-source">查看常见问题 · 如何判断一次改版值不值得推广？ `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>怎样改稿、核对和继续阅读？</summary>
           <p>在电脑上点「更多 → 改稿」，点段落旁的「改」，改完点「暂存草稿」。回到对话，告诉助手要收录哪一句。示例改动刷新后会清空。</p>
           <p>在面试里悬停「全部资料」，可以查其他项目和方法，查完还在原来那场面试。浏览器后退可回到上一处。</p>
@@ -7835,11 +7860,11 @@ installTools()
 
   function renderEmptyLibrary() {
     viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
-      '<h1>从一段经历开始</h1><p>回到帮你安装的 AI 助手，接着刚才的对话聊。还没开始的话，下面两句任选一句发给它。</p>'+
+      '<h1>从一段经历开始</h1><p>工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。</p>'+
       '<h2>先聊项目</h2>'+opener(startProject)+
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
-      '<section class="local-next"><h2>什么时候会出现在工作台？</h2>'+
-      '<p>告诉助手要收录哪一段。助手会安排两份独立审阅。通过后，这里会自动显示新项目，助手也会发回原文链接。</p>'+
+      '<section class="local-next"><h2>在哪儿看整理好的项目？</h2>'+
+      '<p>告诉助手想收录哪一段。事实和表达分别通过审阅后，项目会自动出现在左侧的「工作总表」里。助手也会把原文链接发给你。</p>'+
       '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
       '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
@@ -9493,7 +9518,7 @@ installTools()
     }
     sbNav.setAttribute('aria-label',({prep:'面试备战目录',faq:'常见问题与通用方法',resume:'简历目录',cards:'公司与业务导航'})[area()]);
     const localCommands=demo?'':'<div class="phone-tools">'+
-      '<button type="button" data-conversation>对话开场白</button><button type="button" data-materials>材料箱</button>'+
+      '<button type="button" data-conversation>AI 开场白</button><button type="button" data-materials>材料箱</button>'+
       '<button type="button" data-progress>备战总账</button></div>';
     const guideButton=demo ? '<button type="button" class="mobile-guide-link" data-guide data-go="start">'+notesIcon('guide')+'使用指南</button>' :
       '<button type="button" class="mobile-guide-link" data-guide data-sample>'+notesIcon('guide')+'使用指南</button>';
@@ -13464,8 +13489,24 @@ installTools()
     error.innerHTML='<p role="alert">'+esc(message)+'</p>';
     const messageNode=error.firstElementChild;
     const mine=draftSummary(fields,note,true);
-    if (mine) error.insertAdjacentHTML('beforeend','<details class="unsaved-copy"><summary>保留这次输入</summary>'+
-      opener(mine,'复制我的输入')+'</details>');
+    if (mine) error.insertAdjacentHTML('beforeend','<div class="unsaved-copy">'+
+      opener(mine,'复制我的输入')+'<p role="status">'+
+      (lookUp?'先复制要保留的文字，再打开最新草稿核对。':'可以先复制一份，连接恢复后再暂存。')+'</p></div>');
+    // If the reader continues typing after an error, never copy the stale attempt.
+    const recovery=error.querySelector('.unsaved-copy');
+    if (recovery) form.oninput=()=>{
+      if (!recovery.isConnected) return;
+      const now=new FormData(form);
+      const changes=Object.fromEntries(Object.entries(fields).map(([name,pair])=>
+        [name,{before:pair.before,after:now.get(name) ?? pair.after}]));
+      const next=draftSummary(changes,now.get('note'),true);
+      recovery.hidden=!next;
+      recovery.querySelector('.starter p').textContent=next;
+      const button=recovery.querySelector('[data-copy]');
+      clearTimeout(button._copyReset);
+      button.innerHTML=notesIcon('copy')+'<span>复制我的输入</span>';
+      recovery.querySelector('[role=status]').textContent='输入有变化，记得重新复制。';
+    };
     error.scrollIntoView({block:'nearest'});
     if (!lookUp) return;
     try {
@@ -13474,8 +13515,7 @@ installTools()
       const latest=(await res.json()).edits?.[key];
       if (!latest || !messageNode.isConnected || error.hidden) return;
       error.insertAdjacentHTML('beforeend','<details class="parallel-copy"><summary>查看另一个窗口暂存的文字</summary>'+
-        '<pre>'+esc(draftSummary(latest.fields,latest.note))+'</pre>'+
-        '<p>先复制要保留的输入，重新打开本页后再合并。暂存时不会覆盖另一个窗口的版本。</p></details>');
+        '<pre>'+esc(draftSummary(latest.fields,latest.note))+'</pre></details>');
     } catch { /* Input and its copy action remain available while offline. */ }
   }
 
@@ -13537,6 +13577,7 @@ installTools()
     if (!meta) return;
     const errEl = form.querySelector('[data-de-err]');
     const saveBtn = form.querySelector('[data-de-save]');
+    form.oninput=null;
     errEl.hidden=true;
     errEl.removeAttribute('role');
     errEl.replaceChildren();
@@ -15105,7 +15146,7 @@ installTools()
     const nearby=visible.filter(row=>row.local).length;
     const heading=nearby?book.current.name+' · 本场优先':'搜索结果';
     const focusScope=sBody.querySelector('[data-scope]:focus')?.dataset.scope;
-    let html='<div class="lookup-controls">'+
+    let html=!all.length && !state.draftSearchPending ? '' : '<div class="lookup-controls">'+
       '<strong>'+esc(heading)+'</strong><div role="group" aria-label="筛选来源" id="lookup-scope">'+options+'</div></div>';
     html+=lookupContext(q);
     if (desk.chip) html+='<div class="lookup-help">优先显示 '+esc(desk.chip.label)+' 的相关段落</div>';

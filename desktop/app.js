@@ -1482,13 +1482,13 @@
           <dt>助手</dt><dd>除了改版，两家店当时还做了什么？</dd>
           <dt>我</dt><dd>都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。请把这个决定记下来。</dd>
         </dl>
-        <p>你同意收录、两份独立审阅通过后，助手把这段决定写进工作总表。展开下面的记录，看看借阅率怎么算、为什么暂缓推广。</p>
+        <p>你说可以收录后，助手会安排两次独立审阅，分别核对事实和表达。都通过后，助手就把这段经历写进工作总表。展开下面的记录，看看借阅率怎么算、为什么暂缓推广。</p>
         <div class="guide-path">工作总表<span aria-hidden="true">/</span>晴谷书屋<span aria-hidden="true">/</span>`+esc(card.title)+`</div>
         <div class="example-original"></div>
         <div class="example-line"><a href="`+sourceUrl+`">查看完整项目 `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
         <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
-          <p>你可以用两个独立的 AI 会话，也可以指定可信任的人。一位对照来源核对事实，另一位只看成稿是否读得懂。缺少审阅意见时可以先看候选稿，继续讨论和试讲。</p>
+          <p>两位审阅者可以是独立的 AI 会话，也可以是你信任的人。一位对照材料核实事实，另一位只看成稿是否读得懂。暂时找不到审阅者时，可以先看候选稿，继续讨论和试讲。</p>
           <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
         </details>
       </section>
@@ -1516,10 +1516,10 @@
       </section>
       `+section(4,'先试讲，再按实际问法复盘')+`
         <p>告诉助手“现在你当面试官，一次问一题”。等你答完，它再顺着你的回答追问。</p>
-        <p>只记得 41%，忘了具体人数？搜这个数字，打开「首次借阅率上升，暂缓推广」，就能看到两批读者的取书记录。</p>
+        <p>只记得 41%，忘了具体人数？搜这个数字，点「试点复盘」，就能看到两家门店改版前后的取书人数。</p>
         <button type="button" class="guide-source" data-example-search="41%">`+notesIcon('search')+`在工作台搜 41% `+notesIcon('go')+`</button>
         <p>面试结束后，把对方的问法和你当时的回答发给助手。对其他岗位也有用的判断，可以放进「常见问题」。只跟这一轮有关的内容，就留在本场。</p>
-        <a href="#faq/group/common/item/faq-proof" class="guide-source">查看通用方法 · 怎样判断一次改版值不值得推广 `+notesIcon('go')+`</a>
+        <a href="#faq/group/common/item/faq-proof" class="guide-source">查看常见问题 · 如何判断一次改版值不值得推广？ `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>怎样改稿、核对和继续阅读？</summary>
           <p>在电脑上点「更多 → 改稿」，点段落旁的「改」，改完点「暂存草稿」。回到对话，告诉助手要收录哪一句。示例改动刷新后会清空。</p>
           <p>在面试里悬停「全部资料」，可以查其他项目和方法，查完还在原来那场面试。浏览器后退可回到上一处。</p>
@@ -1541,11 +1541,11 @@
 
   function renderEmptyLibrary() {
     viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
-      '<h1>从一段经历开始</h1><p>回到帮你安装的 AI 助手，接着刚才的对话聊。还没开始的话，下面两句任选一句发给它。</p>'+
+      '<h1>从一段经历开始</h1><p>工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。</p>'+
       '<h2>先聊项目</h2>'+opener(startProject)+
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
-      '<section class="local-next"><h2>什么时候会出现在工作台？</h2>'+
-      '<p>告诉助手要收录哪一段。助手会安排两份独立审阅。通过后，这里会自动显示新项目，助手也会发回原文链接。</p>'+
+      '<section class="local-next"><h2>在哪儿看整理好的项目？</h2>'+
+      '<p>告诉助手想收录哪一段。事实和表达分别通过审阅后，项目会自动出现在左侧的「工作总表」里。助手也会把原文链接发给你。</p>'+
       '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
       '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
@@ -3199,7 +3199,7 @@
     }
     sbNav.setAttribute('aria-label',({prep:'面试备战目录',faq:'常见问题与通用方法',resume:'简历目录',cards:'公司与业务导航'})[area()]);
     const localCommands=demo?'':'<div class="phone-tools">'+
-      '<button type="button" data-conversation>对话开场白</button><button type="button" data-materials>材料箱</button>'+
+      '<button type="button" data-conversation>AI 开场白</button><button type="button" data-materials>材料箱</button>'+
       '<button type="button" data-progress>备战总账</button></div>';
     const guideButton=demo ? '<button type="button" class="mobile-guide-link" data-guide data-go="start">'+notesIcon('guide')+'使用指南</button>' :
       '<button type="button" class="mobile-guide-link" data-guide data-sample>'+notesIcon('guide')+'使用指南</button>';
@@ -7170,8 +7170,24 @@
     error.innerHTML='<p role="alert">'+esc(message)+'</p>';
     const messageNode=error.firstElementChild;
     const mine=draftSummary(fields,note,true);
-    if (mine) error.insertAdjacentHTML('beforeend','<details class="unsaved-copy"><summary>保留这次输入</summary>'+
-      opener(mine,'复制我的输入')+'</details>');
+    if (mine) error.insertAdjacentHTML('beforeend','<div class="unsaved-copy">'+
+      opener(mine,'复制我的输入')+'<p role="status">'+
+      (lookUp?'先复制要保留的文字，再打开最新草稿核对。':'可以先复制一份，连接恢复后再暂存。')+'</p></div>');
+    // If the reader continues typing after an error, never copy the stale attempt.
+    const recovery=error.querySelector('.unsaved-copy');
+    if (recovery) form.oninput=()=>{
+      if (!recovery.isConnected) return;
+      const now=new FormData(form);
+      const changes=Object.fromEntries(Object.entries(fields).map(([name,pair])=>
+        [name,{before:pair.before,after:now.get(name) ?? pair.after}]));
+      const next=draftSummary(changes,now.get('note'),true);
+      recovery.hidden=!next;
+      recovery.querySelector('.starter p').textContent=next;
+      const button=recovery.querySelector('[data-copy]');
+      clearTimeout(button._copyReset);
+      button.innerHTML=notesIcon('copy')+'<span>复制我的输入</span>';
+      recovery.querySelector('[role=status]').textContent='输入有变化，记得重新复制。';
+    };
     error.scrollIntoView({block:'nearest'});
     if (!lookUp) return;
     try {
@@ -7180,8 +7196,7 @@
       const latest=(await res.json()).edits?.[key];
       if (!latest || !messageNode.isConnected || error.hidden) return;
       error.insertAdjacentHTML('beforeend','<details class="parallel-copy"><summary>查看另一个窗口暂存的文字</summary>'+
-        '<pre>'+esc(draftSummary(latest.fields,latest.note))+'</pre>'+
-        '<p>先复制要保留的输入，重新打开本页后再合并。暂存时不会覆盖另一个窗口的版本。</p></details>');
+        '<pre>'+esc(draftSummary(latest.fields,latest.note))+'</pre></details>');
     } catch { /* Input and its copy action remain available while offline. */ }
   }
 
@@ -7243,6 +7258,7 @@
     if (!meta) return;
     const errEl = form.querySelector('[data-de-err]');
     const saveBtn = form.querySelector('[data-de-save]');
+    form.oninput=null;
     errEl.hidden=true;
     errEl.removeAttribute('role');
     errEl.replaceChildren();
@@ -8811,7 +8827,7 @@
     const nearby=visible.filter(row=>row.local).length;
     const heading=nearby?book.current.name+' · 本场优先':'搜索结果';
     const focusScope=sBody.querySelector('[data-scope]:focus')?.dataset.scope;
-    let html='<div class="lookup-controls">'+
+    let html=!all.length && !state.draftSearchPending ? '' : '<div class="lookup-controls">'+
       '<strong>'+esc(heading)+'</strong><div role="group" aria-label="筛选来源" id="lookup-scope">'+options+'</div></div>';
     html+=lookupContext(q);
     if (desk.chip) html+='<div class="lookup-help">优先显示 '+esc(desk.chip.label)+' 的相关段落</div>';

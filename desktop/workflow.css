@@ -499,11 +499,12 @@
   min-width:0; padding:7px 5px; min-height:38px; font-size:var(--text-sm); line-height:1.45; overflow-wrap:anywhere;
   background:none; border-color:transparent; color:var(--ink-2);
 }
-.drawer #hw-controls button:hover { background:var(--surface); }
+.drawer #hw-controls button { transition:none; }
+.drawer #hw-controls button:hover:not([aria-pressed=true]) { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
 .drawer #hw-controls button > span { background:var(--surface); font-size:12px; font-variant-numeric:tabular-nums; }
 .drawer #hw-controls button[aria-pressed=true] {
   background:var(--surface); color:var(--accent);
-  border-color:var(--line); box-shadow:0 1px 3px #17262211;
+  border-color:var(--accent-line); box-shadow:0 1px 3px #17262211;
 }
 .drawer #hw-controls button[aria-pressed=true] > span { background:var(--accent); color:var(--surface); }
 .drawer #hw-explainer #hw-note {
@@ -539,6 +540,7 @@
 .drawer #hw-explainer[data-stage="4"] #hw-output-grid > div { border-color:var(--accent-line); background:var(--accent-soft); box-shadow:none; }
 .drawer #hw-explainer .hw-close { grid-area:close; margin:0 0 0 auto; padding-block:7px; min-height:37px; }
 .drawer #hw-process > :is(#hw-input,#hw-assembly,#hw-publish) { text-wrap:balance; }
+.drawer #hw-process > .hw-active { font-weight:620; color:var(--accent); }
 .drawer #hw-explainer .hw-slot.hw-ai { border-left:3px solid #8db8c9; }
 .drawer #hw-explainer .hw-slot.hw-question { border-left:3px solid #d6ac70; }
 .drawer #hw-explainer .hw-slot.hw-ai p { color:var(--hw-ai); }

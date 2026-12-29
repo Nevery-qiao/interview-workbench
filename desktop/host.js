@@ -169,6 +169,7 @@ function opener(text, label = '复制开场白') {
 async function copyForAssistant(button) {
   const id=button.dataset.copy
   const text=id ? byID(id) : button.previousElementSibling
+  const recovery=button.closest('.unsaved-copy')?.querySelector('[role=status]')
   if (!text) return
   if (!button.dataset.label) button.dataset.label=button.textContent.trim()
   const label=button.dataset.label
@@ -180,6 +181,7 @@ async function copyForAssistant(button) {
   try {
     await navigator.clipboard.writeText(text.textContent)
     display('yes',id?'已复制指令':'已复制')
+    if (recovery) recovery.textContent='已复制。重新打开本页后，再对照最新草稿合并。'
   } catch {
     manual=true
     if (id && text.hidden) document.querySelector('[data-reveal="install-copy"]')?.click()
@@ -187,6 +189,7 @@ async function copyForAssistant(button) {
     const selection=window.getSelection()
     selection?.selectAllChildren(text)
     display('copy',selection?.toString()?'请手动复制':'请选中复制')
+    if (recovery) recovery.textContent='请先手动复制上面的文字，确认保留后再重新打开本页。'
     text.scrollIntoView({block:'nearest'})
   }
   button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
@@ -386,7 +389,7 @@ async function files(message='',failed=false,added=0) {
       }
     }
     if (!pane.isConnected || !byID('notes-dialog').open) return
-    const summary=(done?'已保存 '+done+' 份。':'')+problem
+    const summary=(done?'本次已保存 '+done+' 份。':'')+problem
     if (done) await files(summary,Boolean(problem),done)
     else {
       status.textContent=summary
@@ -529,8 +532,8 @@ function installTools() {
   const nav = document.createElement('div')
   nav.className = 'local-tools'
   nav.innerHTML =
-    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation aria-label="复制给助手的开场白">'+notesIcon('interview')+
-      '开场白</button><button type="button" data-materials>'+notesIcon('files')+
+    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation aria-label="AI 开场白，查看可以复制给助手的话">'+notesIcon('interview')+
+      'AI 开场白</button><button type="button" data-materials>'+notesIcon('files')+
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
       notesIcon('guide')+'使用指南</button><span class="edition-note">'+
