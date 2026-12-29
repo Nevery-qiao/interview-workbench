@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 首次使用和安装 · Getting started
+    url: https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/guide.md
+    about: 先看示例、使用方法和常见问题。 Start with the guide and examples.
+  - name: 私下报告安全问题 · Private security reports
+    url: https://github.com/Nevery-qiao/interview-workbench/security/advisories/new
+    about: 涉及隐私或访问权限的问题请勿公开。 Please keep sensitive issues private.

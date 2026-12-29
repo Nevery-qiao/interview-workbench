@@ -1,0 +1,20 @@
+面试手记 · 项目追问练习包
+
+不需要安装。打开 docs/media，挑一张题卡发给练习搭档。
+先读简历原句，回答卡片上的问题，再扫码对照思路。
+使用 docs/project-review.pdf 打印自测，或把 docs/project.md 复制到私人笔记里。
+12 道题索引见 docs/practice.md。在线练习可直接访问
+https://nevery-qiao.github.io/interview-workbench/
+
+本包只含虚构示例，别公开你填过的个人资料。
+
+Interview Notes · Practice kit
+
+No installation required. Choose a question card ending in -en.png in docs/media.
+Say your answer out loud, then scan the QR code to check the reasoning.
+Print docs/project-review-en.pdf or make a private copy of docs/project.md.
+Practice online at https://nevery-qiao.github.io/interview-workbench/en/
+
+These examples are fictional. Keep your personal answers private.
+
+https://github.com/Nevery-qiao/interview-workbench

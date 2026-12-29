@@ -14,6 +14,11 @@ for script, args in [("build", ["--check"]), ("check_demo", [])]:
 target = root / "interview-notes.zip"
 files = {
     "README.md": root / "README.md",
+    "README.en.md": root / "README.en.md",
+    **{
+        name: root / name
+        for name in ("CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md")
+    },
     "START.txt": root / "docs/start.txt",
     "AGENTS.md": root / "AGENTS.md",
 }
@@ -30,6 +35,14 @@ for name in SKILLS:
     ]:
         files[item.relative_to(root).as_posix()] = item
 for name in (
+    "practice.md",
+    "project.md",
+    "project-review.pdf",
+    "project-review-en.pdf",
+    "media/growth-zh.png",
+    "media/systems-last-copy-zh.png",
+    "media/operations-deadline-zh.png",
+    "media/campus-no-metrics-zh.png",
     "install.md",
     "develop.md",
     "guide.md",

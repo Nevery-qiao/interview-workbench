@@ -1,0 +1,134 @@
+"""Open every drill in a clean WebKit context, including its matching source."""
+
+import argparse
+import json
+import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_pages as site
+
+
+class SilentFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def exercise(browser, base, shots=None, live=False):
+    content = json.loads((ROOT / "showcase/rounds.json").read_text(encoding="utf8"))
+    page = browser.new_page()
+    page.set_default_timeout(3700 if not live else 15000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(e.message[:150]))
+    page.on("response", lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None)
+    page.on(
+        "request",
+        lambda r: (
+            errors.append("unexpected request")
+            if r.method != "GET" or urlsplit(r.url).netloc != urlsplit(base).netloc
+            else None
+        ),
+    )
+    page.add_init_script(
+        """Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.savedCopy=s}}})"""
+    )
+
+    def shot(name):
+        if shots:
+            shots.mkdir(exist_ok=True, parents=True)
+            page.screenshot(path=shots / (name + ".png"))
+
+    def fits():
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), page.url
+        assert not errors, errors
+
+    visits = 0
+    for w in (1280, 390, 320) if not live else (1280, 390):
+        page.set_viewport_size({"width": w, "height": 810})
+        for lang in ("zh", "en"):
+            for case in content:
+                page.goto(base + site.path(lang, case["slug"]))
+                for n, step in enumerate(case["pages"]):
+                    rel = site.path(lang, case["slug"], step)
+                    assert page.url.split("#")[0] == base + rel, page.url
+                    expect(page.locator(".turn h2")).to_have_text(case[lang]["rounds"][n][1])
+                    fits()
+                    if n == 0 and case["slug"] == "growth":
+                        shot(lang + "-" + str(w))
+                    page.locator("summary").click()
+                    expect(page.locator(".answer")).to_be_visible()
+                    fits()
+                    if w == 1280:
+                        page.locator('[data-copy="share"]').click()
+                        assert page.evaluate("window.savedCopy") == site.SITE + rel
+                        page.locator(".notice").wait_for()
+                        page.locator('[data-copy="prompt"]').click()
+                        assert site.REPO in page.evaluate("window.savedCopy")
+                    if n == 2:
+                        page.locator("#language").click()
+                        expect(page.locator(".turn h2")).to_have_text(
+                            case["en" if lang == "zh" else "zh"]["rounds"][n][1]
+                        )
+                    else:
+                        page.locator(".next").click()
+                    visits += 1
+    page.set_viewport_size({"width": 1250, "height": 815})
+    for case in content:
+        for n, step in enumerate(case["pages"]):
+            page.goto(base + site.path("zh", case["slug"], step))
+            page.locator("summary").click()
+            page.locator(".answer a").click()
+            expect(page.locator("#app")).to_contain_text(
+                case["zh"]["name"] if case["slug"] != "systems" or n < 2 else "新读者首次借阅优化"
+            )
+            assert case["links"][n] in page.url, page.url
+            if "?ref=" in case["links"][n]:
+                expect(page.locator("#app .leaf.is-open").first).to_be_visible()
+            fits()
+    page.set_viewport_size({"width": 375, "height": 744})
+    page.goto(base)
+    page.locator(".intro .textlink").click()
+    expect(page.locator(".leaf.is-open").filter(has_text="为什么还不推广").first).to_be_visible()
+    fits()
+    page.goto(base)
+    page.locator(".solid").click()
+    expect(page.locator("#prompt")).to_be_in_viewport()
+    assert not errors, errors
+    print(
+        "PASS",
+        visits,
+        "practice views, language switch, copy buttons, all 12 source paths and mobile trial.",
+    )
+    page.close()
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser()
+    args.add_argument("--live", action="store_true")
+    args.add_argument("--screens", type=Path)
+    opts = args.parse_args()
+    with TemporaryDirectory() as d, sync_playwright() as pw:
+        server = None
+        if opts.live:
+            base = site.SITE
+        else:
+            site.generate(Path(d) / "interview-workbench")
+            server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SilentFiles, directory=d))
+            Thread(target=server.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{server.server_port}/interview-workbench/"
+        b = pw.webkit.launch()
+        try:
+            exercise(b, base, opts.screens, opts.live)
+        finally:
+            b.close()
+            if server:
+                server.shutdown()
+                server.server_close()

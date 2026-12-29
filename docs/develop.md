@@ -28,6 +28,7 @@ python3 scripts/check_demo.py
 python3 -m unittest discover -s tests -p 'test_*.py'
 node --test tests/core.test.js
 python3 scripts/package.py
+python3 scripts/package_practice.py
 ```
 
 交互验收用 Python Playwright 和独立临时配置。下面使用 WebKit，其他可选参数包括 --channel chrome 和 --channel chromium。只使用临时资料与临时技能位置。命令行的模拟意见只用于检查程序，不能当成真人或独立审阅结论。
@@ -36,6 +37,7 @@ python3 scripts/package.py
 python3 tests/browser.py --channel webkit
 python3 tests/agent_browser.py --channel webkit
 python3 tests/navigation.py --channel webkit
+python3 tests/practice_browser.py
 ```
 
 导航验收核对两场的原文、全部资料浮层、查题、查项目、拆分追问、来源预览、阅读位置、后退、重复入口和跨区返回。测试生成截图时加 --screens 指定临时输出目录。README 动图只用虚构项目录制，步骤标题和鼠标提示为演示标注。
@@ -43,3 +45,13 @@ python3 tests/navigation.py --channel webkit
 发布前用干净环境解压包和克隆源码各走一次。验证命令、技能实际路径、材料字节、只讨论、先看候选、网页手改、独立双审、回看原段、同项目跨场和恢复。另用真实独立 Agent 测试两份技能。审阅反馈需回原人复验。公开仓库与下载包只含通用逻辑与虚构材料，发布前核查链接、路径、图片元数据和文件清单。
 
 旧离线读写兼容演练可单独运行 `python3 scripts/build_portable.py` 和 `python3 tests/portable_browser.py`。生成的 portable.html 供迁移测试，不是安装入口。
+
+## 在线练习和公开发布
+
+练习内容在 `showcase/rounds.json`。同一问的英文、中文、题卡和工作台原文用同一个编号。旧的分享地址要继续可用，链接不要随着展示顺序改变。每个案例只使用虚构资料。
+
+- `python3 scripts/build_pages.py <空目录>` 以明确的发布清单生成静态页面、原文示例、打印材料与站点地图。它不会访问个人安装目录。使用预览服务器时只把这个输出放到 `/interview-workbench/` 下，禁止把父目录或个人库作为站点目录。
+- `python3 tests/test_pages.py` 检查每道题的语言切换、预览图、链接与发布文件边界。浏览器检查另需安装 Playwright WebKit。`python3 tests/practice_browser.py --live` 只读核对公开站点。
+- 题卡源是 `showcase/poster.html`，更新题目后可在安装了 Playwright WebKit 和 qrcode 的开发环境运行 `python3 scripts/render_cards.py`。核对排版、二维码和题目后再提交。两份 A4 PDF 内嵌 Noto Sans SC 字形子集，字体采用 [SIL OFL 1.1](https://github.com/google/fonts/blob/main/ofl/notosanssc/OFL.txt)。
+- 站点由独立 gh-pages 分支的根目录发布。发布时先在干净副本重新生成空目录，将输出与该分支逐文件对照，确认只有静态公开材料，再以普通提交发布。发布后检查 Pages 状态并重走访客路径。不要将个人库、原始文件、测试输出或本地凭据带入站点。
+- 下载包从受控文件清单构建。全套分享图片和自测单另有独立下载，不要求用户先安装任何软件。

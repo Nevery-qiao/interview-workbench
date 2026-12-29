@@ -1,0 +1,254 @@
+[
+  {
+    "slug": "growth",
+    "zh": {
+      "tab": "产品增长",
+      "name": "新读者首次借阅优化",
+      "claim": "调整预约流程，两家试点店的首次借阅率从 **32% 提高到 41%**。",
+      "rounds": [
+        [
+          "结果归因",
+          "效果这么好，为什么没有全面推广？",
+          "先说清数字能证明什么，再讲当时的决定。",
+          "改版前 500 名新读者中有 160 人取了书，改版后 600 人中有 246 人取了书。两家店同期都办了开学季活动。提高的 9 个百分点里，还分不清有多少来自改版，所以我建议先保留两店试点。",
+          "换成你的项目，结果变化时还有什么一起变了？"
+        ],
+        [
+          "统计口径",
+          "点了预约却没去取书的人，算成功吗？",
+          "说出分母、动作和观察期。",
+          "分母是这批新注册的读者。每个人都从注册日往后看 7 天，实际到店取书才算首次借阅。同一个人去两家店也只算一次。只点预约不能说明最后拿到了书。",
+          "你的指标统计的是谁？完成哪一个动作才算数？"
+        ],
+        [
+          "下一步验证",
+          "如果再给你一轮试点，怎么排除活动的影响？",
+          "讲清下一轮想验证什么，别把计划说成已完成的成果。",
+          "我会在同一家店、同一时段随机分配新旧页面，两组读者享受相同的活动权益。仍然比较注册后 7 天内实际取书的比例，同时看取消预约和到店没取到书的情况。这一轮还没做。",
+          "你会保持哪些条件不变？什么结果会让你停下来？"
+        ]
+      ]
+    },
+    "en": {
+      "tab": "Growth",
+      "name": "First-time borrowing",
+      "claim": "After we changed the reservation flow, first-time borrowing rose **from 32% to 41%** at two stores.",
+      "rounds": [
+        [
+          "Attribution",
+          "If it worked so well, why didn’t you roll it out?",
+          "Separate what changed from what caused it.",
+          "Before the change, 160 of 500 new readers picked up a book. Afterward, 246 of 600 did. Both stores ran a back-to-school promotion at the same time. We couldn’t isolate how much of the nine-point increase came from the redesign, so I recommended keeping the pilot at two stores.",
+          "What else changed when your metric moved?"
+        ],
+        [
+          "Measurement",
+          "Would you count someone who reserved a book but never collected it?",
+          "Define the population, the action and the time window.",
+          "We counted all new sign-ups in each cohort. A reader had to collect a book within seven days of signing up. We counted each reader once across stores. A reservation alone didn’t count.",
+          "Who is in your denominator, and what counts as success?"
+        ],
+        [
+          "Next experiment",
+          "How would you separate the effect of the promotion?",
+          "Distinguish a proposed test from a completed one.",
+          "I would randomly show the old or new flow to readers at the same store during the same period, with identical offers. I’d compare seven-day pickup rates and check cancellations and failed pickups. We haven’t run this test yet.",
+          "What would you hold constant? Which result would change your mind?"
+        ]
+      ]
+    },
+    "links": [
+      "faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0",
+      "book?ref=work%2Fstage3%2Fchild%2Fw32",
+      "book?ref=next%2Fnext1"
+    ],
+    "pages": ["", "measurement", "next-test"]
+  },
+  {
+    "slug": "systems",
+    "zh": {
+      "tab": "系统设计",
+      "name": "馆藏检索与跨店找书",
+      "claim": "按书名合并不同版本，展示各门店库存，**提交预约时再核对**。",
+      "rounds": [
+        [
+          "状态变化",
+          "查书时明明有库存，为什么提交时还要再查？",
+          "把用户看到的状态和系统承诺的时点分开。",
+          "读者从选书到填完资料需要时间，最后一本书可能在这段时间被别人借走。查询时只展示当时可借的门店，提交时再确认门店和版本。只有确认成功，才告诉读者预约成立。",
+          "你的系统什么时候只是展示信息，什么时候才算承诺成功？"
+        ],
+        [
+          "异常处理",
+          "门店在盘点，接口没有返回数量。你会显示没库存吗？",
+          "把未知和已经确认的结果分开。",
+          "盘点中只能说明数量还没核对。我会明确提示稍后再查。确认已经借出的版本，才引导读者查看其他门店。这样既不承诺有书，也不把不确定的信息当成缺货。",
+          "你遇到过哪些看似一样、实际需要不同处理的失败？"
+        ],
+        [
+          "职责边界",
+          "两人同时预约最后一本书，再查一次就够了吗？",
+          "先说明你设计了什么，再说还有哪一步需要技术验证。",
+          "我和门店约定了页面状态和确认时点。只多查一次仍可能让两个人都看到有库存。还得和工程师核对最终扣减能否只成功一次，以及重复提交如何处理。现有材料不能证明后台已经怎样实现。",
+          "哪些约束是你定义的？哪些实现需要同事确认？"
+        ]
+      ]
+    },
+    "en": {
+      "tab": "Systems",
+      "name": "Cross-store inventory",
+      "claim": "Grouped editions by title, showed store availability and **rechecked stock at submission**.",
+      "rounds": [
+        [
+          "Changing state",
+          "Why check inventory twice if the book was available?",
+          "Separate the displayed state from a confirmed reservation.",
+          "The last copy could go while a reader completed the form. Search showed which stores had the edition at that instant. We rechecked the exact edition and location at submission, and confirmed the reservation only on success.",
+          "When does your system make a promise to a user?"
+        ],
+        [
+          "Exceptions",
+          "The store is doing a stocktake. Would you show zero copies?",
+          "Treat an unknown quantity differently from a known zero.",
+          "During a stocktake, availability is unconfirmed. I’d ask readers to check again later. Only when a copy is confirmed unavailable would I suggest another store for the same edition.",
+          "Which two failures need different recovery paths?"
+        ],
+        [
+          "Ownership",
+          "Can a second check stop two people booking the last copy?",
+          "Explain your decision and what engineering still needs to verify.",
+          "I defined the user-facing states and confirmation point with the stores. Two readers could still see the same availability. I’d check with engineering how the final reservation is made exclusive and how retries work. I can’t claim a particular backend implementation.",
+          "Which contract did you define? What do you still need to verify?"
+        ]
+      ]
+    },
+    "links": [
+      "catalog/tab/check?ref=work%2Fstock",
+      "catalog/tab/check?ref=work%2Fstock",
+      "book?ref=decision%2Ft2"
+    ],
+    "pages": ["", "unknown-stock", "last-copy"]
+  },
+  {
+    "slug": "operations",
+    "zh": {
+      "tab": "活动运营",
+      "name": "读书会报名与候补",
+      "claim": "设计读书会候补规则，空位按报名顺序**逐人通知**。",
+      "rounds": [
+        [
+          "方案取舍",
+          "只剩一个名额，为什么不直接在群里喊一声？",
+          "解释为什么选这个顺序，以及它带来的代价。",
+          "群发能更快碰到有空的人，但会让多人同时争一个名额。我把空位先留给排在最前的人。对方放弃就立即顺延，没回复就等确认期限结束。代价是可能等得更久。",
+          "你放弃过哪个更快的方案？你想保护谁的体验？"
+        ],
+        [
+          "条件变化",
+          "离开场只剩十分钟，还要按原来的时限等吗？",
+          "说出会改变决定的条件。",
+          "临近开场，等太久可能来不及通知下一位。我会缩短确认期限，仍按先后顺序通知，让领读人看到当前在等谁。十分钟是这道题的假设，实际规则没有给出固定分钟数。",
+          "留给你处理问题的时间减半时，什么能变，什么要保留？"
+        ],
+        [
+          "效果验证",
+          "怎么知道这条规则真的减少了空位？",
+          "给出可验证的比较方法，不编造结果。",
+          "我会统计每场退回的名额中最终有多少由候补者实际到场补上，再按距离开场的时间分组比较。只收到通知、点击确认都不能算到场。现有记录能说明流程变了，还不能报出提升幅度。",
+          "你能证明结果变好，还是只能证明方案上线了？"
+        ]
+      ]
+    },
+    "en": {
+      "tab": "Operations",
+      "name": "Reading club waitlist",
+      "claim": "Designed a waitlist that offers an open seat to **one reader at a time**.",
+      "rounds": [
+        [
+          "Trade-off",
+          "One seat is free. Why not just message everyone?",
+          "Explain what the queue protects and what it costs.",
+          "A broadcast might reach someone faster, but several readers would compete for one seat. The first person in line gets the offer. A decline moves the queue immediately. Silence moves it after a deadline. That can take longer.",
+          "Which faster option did you reject, and whose experience mattered?"
+        ],
+        [
+          "New constraints",
+          "The event starts in ten minutes. Would you still wait?",
+          "Identify the constraint that changes the decision.",
+          "With less time to fill a seat, I’d shorten the window but keep the order and let the host see who has the current offer. Ten minutes is a hypothetical, not a deadline from the project.",
+          "What would change if you had half the time?"
+        ],
+        [
+          "Evidence",
+          "How would you know if fewer seats went empty?",
+          "Measure attendance rather than messages.",
+          "I’d compare the share of returned seats filled by waitlisted people who actually attended, grouped by time until the event. A notification or confirmation isn’t attendance. The existing notes show a process change, with no measured uplift.",
+          "Can you prove an outcome or only that a change shipped?"
+        ]
+      ]
+    },
+    "links": ["wait?ref=work%2Fqueue", "wait", "wait?ref=work%2Fqueue"],
+    "pages": ["", "deadline", "attendance"]
+  },
+  {
+    "slug": "campus",
+    "zh": {
+      "tab": "校园经历",
+      "name": "校园闲置教材交换",
+      "claim": "和同学一起维护二手书单，先核对了**两门课的教材版本**。",
+      "rounds": [
+        [
+          "个人贡献",
+          "大家一起做的书单，哪部分是你完成的？",
+          "把团队成果和自己的动作分别讲清楚。",
+          "书单是大家一起维护的。我负责整理课程和教材版本的对应关系，先找两门课的任课老师核对指定教材和版次。这样同学拿到一本旧书时，可以先判断这门课能不能用。",
+          "团队项目里，哪一步是你亲手完成的？谁接着用了它？"
+        ],
+        [
+          "问题判断",
+          "群里搜一下书名不就行了吗？",
+          "从一次具体的使用困难说起。",
+          "低年级同学要判断的是手里的旧书能不能上这门课。同一个书名可能有多个版本。把课程和老师要求的版次放在一起，才方便他们核对。",
+          "用户最后需要做哪个决定？原来的办法缺了什么信息？"
+        ],
+        [
+          "没有数据",
+          "只做了两门课，怎么证明有用？",
+          "给出已经交付的东西，再提出一个能做的小验证。",
+          "我能确认的是两门课的对应关系已经核对，不能据此推算全校效果。下一步可以请没参与整理的同学各拿一本旧书，看他们能不能凭书单判断是否合用，再跟老师的要求对照。",
+          "没有增长数字时，你能拿出什么产物，又能如何验证它？"
+        ]
+      ]
+    },
+    "en": {
+      "tab": "Campus",
+      "name": "Campus textbook exchange",
+      "claim": "Maintained a used-book list with classmates and **verified editions for two courses**.",
+      "rounds": [
+        [
+          "Ownership",
+          "It was a team project. What did you personally do?",
+          "Name your own contribution within the team’s work.",
+          "We maintained the list together. I mapped each course to its required textbook and checked the title and edition with two instructors. Students could compare a used copy against the requirements before choosing it.",
+          "Which step did you own, and who used the result?"
+        ],
+        [
+          "Diagnosis",
+          "Why couldn’t students just search the group chat?",
+          "Start with the decision someone needed to make.",
+          "Students wanted to know whether a particular used copy would work for their class. A title alone could match several editions. Pairing the course with its required edition made the comparison possible.",
+          "Which decision did the old process fail to support?"
+        ],
+        [
+          "Limited data",
+          "Two courses is a small start. How can you show it helped?",
+          "Use the artifact you have and propose a small test.",
+          "I verified the requirements for two courses. I can’t extrapolate to the whole campus. I’d ask classmates who didn’t build the list to check a used copy against it, then compare their decisions with the instructors’ requirements.",
+          "What did you deliver, and how could you test it?"
+        ]
+      ]
+    },
+    "links": ["school", "school", "school"],
+    "pages": ["", "real-need", "no-metrics"]
+  }
+]

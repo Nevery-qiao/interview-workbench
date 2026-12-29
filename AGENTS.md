@@ -1,6 +1,6 @@
 # 面试手记
 
-收到地址且用户要安装时，先读 [安装与验收](docs/install.md)。已有安装优先检查和沿用。测试必须同时指定独立临时 home 和 skills-dir。不要写入其他技能、其他工作台或源码目录。只给本人本机链接。
+收到地址且用户要安装时，先读 [安装与验收](docs/install.md)。已有安装优先检查和沿用。用户只想试用时直接给出[免费练习](https://nevery-qiao.github.io/interview-workbench/)或[对应题目](docs/practice.md)，无需预先安装。示例不用于写入个人资料。测试必须同时指定独立临时 home 和 skills-dir。不要写入其他技能、其他工作台或源码目录。只给本人本机链接。
 
 - 聊一个经历、接收指定文件或页面改稿，用[项目整理](.agents/skills/notes-project-review/SKILL.md)。不要求用户先创建面试。
 - 收到 JD、面试邀请、限时复习、现场单题或复盘，用[面试备战](.agents/skills/notes-interview-prep/SKILL.md)。新场次首轮只聊业务和岗位。用户只要答一道题就直接答。

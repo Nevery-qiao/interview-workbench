@@ -1,10 +1,12 @@
 # 第一次用面试手记
 
-在你的 AI 助手（Agent）里聊，工作台里看。只有一段经历也能开始。想先体验成品，可以[跟着书屋示例走一遍](tour.md)。
+在你的 AI 助手（Agent）里聊，工作台里看。只有一段经历也能开始。
+
+想先试试？[在线答一道追问](https://nevery-qiao.github.io/interview-workbench/) 或者[在完整示例中看原文](https://nevery-qiao.github.io/interview-workbench/demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0)。这两处都是虚构资料，个人经历从你自己的助手开始。也可以[打印一页自测单](project-review.pdf)，先自己练。
 
 ## 第一次打开
 
-已经装好时，向 Agent 说“帮我打开面试手记”。用它返回的本机链接进入。只有书屋示例时，你打开的是演示文件。把下方文字交给能在本机运行命令的助手。
+已经装好时，向 Agent 说“帮我打开面试手记”。用它返回的本机链接进入。看到书屋示例时，你打开的是公开演示。把下方文字交给能在本机运行命令的助手。
 
 ```text
 请从 https://github.com/Nevery-qiao/interview-workbench 安装面试手记。

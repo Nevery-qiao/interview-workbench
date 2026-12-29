@@ -6,6 +6,7 @@ const demo = !connected || params.has('example') || (!params.has('key') && mode.
 const preview = demo ? '' : (params.has('key') ? params.get('preview') : mode.get('preview')) || ''
 const workspacePrefix =
   'notes.' + (demo ? 'example' : preview ? 'preview.' + preview : 'library') + '.'
+const onlineExample = !connected && ['http:', 'https:'].includes(location.protocol)
 const creds = connected ? params.get('key') || sessionStorage.getItem('notes.connection') : ''
 const example = JSON.parse(document.querySelector('#sample-data').textContent)
 const draftCache = {}
@@ -116,7 +117,7 @@ async function deskFetch(url, options = {}) {
   return res
 }
 function oldData() {
-  if (connected) return null
+  if (connected || onlineExample) return null
   try {
     return localStorage.getItem('interview-notes.v1')
   } catch {
@@ -315,6 +316,14 @@ function installTools() {
       saveAs('面试手记-旧版备份.json', new Blob([oldData()], { type: 'application/json' }))
     nav.append(button)
   }
+  if (onlineExample && location.pathname.endsWith('/demo/')) {
+    const home = document.createElement('a')
+    home.className = 'practice-return'
+    home.href = '../'
+    home.textContent = '返回在线练习'
+    nav.prepend(home)
+  }
+  if (demo) document.body.classList.add('example-workbench')
   byID('sidebar').append(nav)
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button')

@@ -1,26 +1,45 @@
 # 面试手记 · Interview Notes
 
-**和你常用的 AI 助手聊清楚做过的项目，留下一份能反复使用的个人经历库。** 拿到面试邀请后，把岗位描述和简历发给助手，一起选出这次值得讲的经历，练习最可能被追问的地方。
+**简历上的一句话，能答好几轮追问？** 用你自己的 AI 助手复盘项目，把做过的决定、证据和取舍留在本机。下一场面试，换个岗位也能接着用。
 
-[发给助手安装](#用自己的经历开始)　·　[下载完整包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip)　·　[先看图文示例](docs/tour.md)
+**[在线练一题](https://nevery-qiao.github.io/interview-workbench/)**　·　[打开完整工作台示例](https://nevery-qiao.github.io/interview-workbench/demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0)　·　[下载自测单 PDF](https://nevery-qiao.github.io/interview-workbench/project-review.pdf)　·　[发给助手安装](#用自己的经历开始)　·　[English](README.en.md)
 
-## 面试官顺着简历多问了一句
+## 如果面试官只追问这一句
 
-假设你在书屋实习过，简历上写着“负责新读者首次借阅优化，两家试点店的首次借阅率从 32% 升至 41%”。
+> **简历**　调整预约流程，两家试点店的首次借阅率从 32% 提高到 41%。<br>
+> **面试官**　效果这么好，为什么没有全面推广？
 
-> **面试官**　效果这么好，为什么还不推广？
+<details>
+<summary><strong>先自己答一句，再展开看这段虚构经历的依据</strong></summary>
 
-你在工作台里搜 `41%`，就能看到改版前有 500 名新读者，160 人取了书。改版后有 600 人，246 人取了书。两家店还同时办了开学季活动。**借阅率提高了 9 个百分点，但现有数据分不清活动和改版各自带来了多少变化。** 这就是暂缓推广的理由。
+改版前有 500 名新读者，160 人在注册后 7 天内取了书。改版后有 600 人，246 人取了书。两家店还同时办了开学季活动。
 
-下面这段 17 秒的操作演示用的是虚构项目。你可以在同一场面试里核对数字、翻到「决定是否扩大试点」这节方法，再退回刚才的追问。
+**借阅率提高了 9 个百分点，但还分不清活动和改版各自带来了多少变化。** 所以我建议保留两店试点，下一轮在相同活动条件下比较两个页面版本。
 
-![从一面打开试点追问，搜索 41% 核对分母，从全部资料查找通用方法，再后退回原题](docs/tour.gif)
+接着练 [只预约没取书，算成功吗？](https://nevery-qiao.github.io/interview-workbench/growth/measurement/) · [下一轮实验怎么做？](https://nevery-qiao.github.io/interview-workbench/growth/next-test/)
 
-**想自己点一点？** [下载完整包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip)，解压后双击 `index.html`，点「使用说明 → 试读一面」，再点「试点能否推广」。试读无需安装，刷新会清空示例改动。
+</details>
+
+下面是 17 秒的真实操作。搜 `41%` 核对人数，临时翻到「决定是否扩大试点」这节方法，再后退回刚才的追问。
+
+[![打开面试工作台，跟着书屋案例核对数字、查方法、回原题](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0)
+
+## 换个场景练
+
+4 段虚构经历，每段 3 轮追问，中英文都能练。手机点开就能读，无需登录或上传简历。想和朋友互相提问，点「分享这道题」复制当前题目的链接。
+
+| 你的经历 | 面试官可能问 | 想清楚什么 |
+| --- | --- | --- |
+| [产品增长](https://nevery-qiao.github.io/interview-workbench/) | 结果涨了，怎么知道是你改的？ | 指标的分母和同期变化 |
+| [系统设计](https://nevery-qiao.github.io/interview-workbench/systems/) | [两个人同时预约最后一本书，再查一次就够了吗？](https://nevery-qiao.github.io/interview-workbench/systems/last-copy/) | 页面规则和技术实现的边界 |
+| [活动运营](https://nevery-qiao.github.io/interview-workbench/operations/) | 只剩一个名额，为什么不群发？ | 效率、公平和例外处理 |
+| [校园经历](https://nevery-qiao.github.io/interview-workbench/campus/) | [只做了两门课，怎么证明有用？](https://nevery-qiao.github.io/interview-workbench/campus/no-metrics/) | 没有增长数字时，拿什么证明贡献 |
+
+[全部 12 道题](docs/practice.md)　·　[30 秒竖屏案例](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.mp4)　·　[下载中英文练习包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-practice.zip)　·　[可编辑的复盘模板](docs/project.md)　·　[图文导览](docs/tour.md)
 
 ## 用自己的经历开始
 
-你需要一个能在电脑上读写文件、运行命令的 AI 助手（Agent），比如 Codex 或 Claude Code。**复制下面这段话发给它。** 安装需要 Python 3.9 或更新版本，助手可以先帮你检查。
+**有一段经历就能开始，不用先建面试。** 把下面这段话发给能在本机读写文件和执行命令的 AI 助手（例如 Codex、Claude Code）。安装需要 Python 3.9 及以上版本。助手负责检查环境，安装器只使用 Python 标准库。
 
 ```text
 请帮我在这台电脑上安装面试手记。
@@ -29,45 +48,31 @@ https://github.com/Nevery-qiao/interview-workbench
 先读 AGENTS.md 和 docs/install.md，检查 Python 版本和已有安装。
 保留我的资料和其他技能，安装面试手记的两份技能。
 确认工作台能打开后，把本机链接发给我。
-接下来就在这里聊。等我确认收录范围后，再按技能要求审阅、写入。
+接着和我聊一段经历，一次只问一题。等我确认收录范围、通过审阅后再写入。
 ```
 
-用助手发回的**本机链接**打开自己的工作台。第一次看到空白经历库很正常。回到刚才的对话，从你手头有的东西开始，不用先建面试或填表。
+用助手返回的**本机链接**查看自己的工作台。第一次打开是空库。在线示例和 [完整下载包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip) 中直接双击打开的 `index.html` 都是虚构书屋，刷新会清空示例改稿。
 
-| 你现在的情况 | 可以直接对助手说 |
+没有能安装软件的助手？可以用 [一页纸自测](https://nevery-qiao.github.io/interview-workbench/project-review.pdf) 或复制[纯对话练习](docs/project.md#chat)，先把一个项目讲清楚。
+
+## 两份技能和工作台怎么配合
+
+**在你原本的 AI 助手里聊，在工作台里读、查和改。** 两份技能（Skills）给助手一套可复用的工作方法。对话、图片、简历 PDF、招聘截图和文档都可以作为起点。助手只能读取你指定且它有权限处理的内容。
+
+| 你可以这样说 | 助手会怎样做 |
 | --- | --- |
-| 还没投简历 | “把我们刚聊的实习项目理一理，分清我做了什么、同事做了什么。先聊，不写入。” |
-| 有旧对话、文档或照片 | “只看我指定的这些材料，帮我还原当时为什么这么选。先问我最关键的一处。” |
-| 收到面试邀请 | “这是招聘截图和我投的简历 PDF。先聊这个岗位要解决什么问题，再一起选项目。” |
-| 明天就要面试 | “从简历里挑一句最容易被追问的话。你当面试官，一次问一题，等我回答。” |
-| 刚面完一轮 | “这题我没答好。对照我当时的回答，看看是缺事实、没讲清理由，还是没找到已有的答案。” |
+| “整理刚才那段实习，先分清我做了什么、同事做了什么。” | [经历整理](.agents/skills/notes-project-review/SKILL.md) 帮你还原目标、分工、关键决定和结果。确认收录后，保留一份可反复查阅的项目原文 |
+| “这是岗位描述和投递简历，先判断岗位看重什么。” | [面试备战](.agents/skills/notes-interview-prep/SKILL.md) 逐步讨论岗位、能力、项目、问法和优先级，把本场进度记在「备战总账」 |
+| “现在模拟面试。一次问一题，等我回答。” | 根据你的真实回答继续追问。面后可以对照原文，找出没讲清的决定或依据 |
 
-文件可以直接发给助手，也可以放进工作台的「材料箱」，再请助手读取。能读哪些文件和旧对话取决于助手的能力与权限。
+一面问为什么暂缓推广，复试问新门店能否沿用试点结果。两场分别准备，共用项目原文。临时查其他经历和通用方法，从「全部资料」进入，仍然留在本场。
 
-## 助手、技能和工作台怎么配合
+![面试左栏保留本场重点，全部资料里可直接打开方法小节](docs/materials.png)
 
-你在原来的 AI 助手里对话，在工作台里查看和改稿。两份技能（Skills）是助手的操作指南，告诉它怎样追问、整理和核对。你只需说想做什么。
+## 确认和隐私
 
-**平时积累经历**　[经历整理](.agents/skills/notes-project-review/SKILL.md) 帮你把项目背景、分工、关键决定和结果逐段理清。工作台的「工作总表」保留确认过的原文，收起看主线，展开看做法，点词旁的问号查统计口径。
+- **什么时候保存？** 只讨论时不会自动收录。网页改稿先暂存。正式写入要经过本人授权、规则检查和两份独立审阅，一位核对事实，另一位只看成稿能否读懂。可由两个独立 AI 会话或真人完成。暂缺审阅时可以先预览草稿。
+- **资料放在哪里？** 默认在本机 `~/.interview-notes/`，与源码分开。网页不会自动扫描历史对话、唤起助手或调用系统文字识别。助手是否把材料发送给远端模型，取决于你的工具和设置。先去掉不便分享的内容。
+- **如何反馈？** [提问题或建议](https://github.com/Nevery-qiao/interview-workbench/issues/new/choose) 请用虚构数据，别公开简历、工作材料或带访问凭据的本机链接。涉及隐私或安全问题请看[私下报告方式](SECURITY.md)。
 
-**准备具体一场面试**　[面试备战](.agents/skills/notes-interview-prep/SKILL.md) 先带你判断岗位看重哪些能力，再对照简历选项目、推演问法、排复习顺序。可以先把讨论进度记进「备战总账」。同一项目在一面和复试可以有不同追问，两场共用项目原文。
-
-**临时被问到另一个项目**　左栏常驻本场重点和按专题分组的问题。悬停或点击「全部资料」，可以查工作总表、常见问题和通用方法，仍然留在本场。想按公司连续翻阅原卡，就进「个人资料库」，读完点左上角返回原来的面试。
-
-![一面里的全部资料菜单，工作总表和常见问题共用资料库原来的分类](docs/materials.png)
-
-| 想做什么 | 操作 |
-| --- | --- |
-| 找到一道追问 | 点当前项目的「追问速查」，或点左栏其他项目旁的题数。也能按 `/` 搜题名 |
-| 核对一个数字 | 按 `/` 或 `⌘K` 搜索，点段落预览。按 Esc 关闭，点「查看原文」展开上下文 |
-| 回到刚才的位置 | 完整页面用浏览器后退，恢复页签、展开项和滚动位置。重开搜索可继续上次查找，清空关键词看本场问题 |
-
-## 聊完后，什么会保存？
-
-只讨论时不会自动收录。你可以说“把刚才确认的背景和职责写进去，结果先留空”。助手会检查格式和引用，再请两位独立读者分别核对事实和表达。可以由两个独立 AI 会话或真人完成。两份审阅通过、你同意收录后，助手才写入正式资料。暂时缺少审阅者时，可以先预览草稿。
-
-网页上的修改会先暂存，确认接收后按原字保存并上锁。整份项目定稿后可以冻结，防止误改。
-
-资料默认保存在电脑的 `~/.interview-notes/`，与 GitHub 仓库分开。工作台不会自行扫描聊天记录、唤起助手或调用系统文字识别。助手是否把材料发送给远端模型取决于你的工具和设置。请先去掉不便分享的信息，别公开含访问凭据的本机链接。
-
-[第一次使用](docs/guide.md)　·　[安装、升级与备份](docs/install.md)　·　[组件与验收规范](.agents/skills/notes-project-review/references/architecture.md)　·　[开发与验证](docs/develop.md)　·　[MIT 许可证](LICENSE)
+[新手指南](docs/guide.md)　·　[安装、升级与备份](docs/install.md)　·　[参与贡献](CONTRIBUTING.md)　·　[开发与验收](docs/develop.md)　·　[更新记录](CHANGELOG.md)　·　[MIT](LICENSE)

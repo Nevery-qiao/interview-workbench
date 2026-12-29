@@ -1,0 +1,26 @@
+name: 新增一道追问 · Suggest a question
+description: 提一个虚构项目和具体问法，不需要写代码。 Suggest a fictional case.
+title: "[追问] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请使用原创虚构材料，不复制真实简历、公司文档或未经许可的面试原题。
+        Please invent an original example. Do not include personal or employer information.
+  - type: input
+    id: case
+    attributes:
+      label: 简历中的一句话 / Fictional résumé bullet
+    validations:
+      required: true
+  - type: input
+    id: followup
+    attributes:
+      label: 你会接着问什么？ / What would you ask next?
+    validations:
+      required: true
+  - type: textarea
+    id: reasoning
+    attributes:
+      label: 回答时需要哪些依据？ / What evidence should the candidate bring?
+      description: 哪件事能确定，哪件事还要验证？ What is known, and what is still uncertain?

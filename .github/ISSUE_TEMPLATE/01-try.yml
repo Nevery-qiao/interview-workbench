@@ -1,0 +1,34 @@
+name: 试用反馈 · First impressions
+description: 在哪一步停下来了？ Tell us where you got stuck.
+title: "[体验] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这里是公开页面。** 只用书屋示例或自行虚构的内容，不要上传真实简历、面试记录、工作资料或本机链接。
+        This is public. Please use fictional examples only. Never paste a local URL or personal material.
+  - type: dropdown
+    id: where
+    attributes:
+      label: 你试到了哪一步？ / Where did you get to?
+      options:
+        - 打开练习页 / Online practice
+        - 查看完整示例 / Demo
+        - 让助手安装 / Installation
+        - 梳理自己的经历 / Project review
+        - 准备一场面试 / Interview prep
+        - 审阅与保存 / Review and saving
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: moment
+    attributes:
+      label: 你想做什么，实际发生了什么？ / What did you expect and what happened?
+      placeholder: 比如我想看复试怎么问，没找到切换场次的位置。
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: 哪一处最有用，或者最值得改？ / What would you keep or change?

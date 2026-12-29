@@ -1,6 +1,8 @@
 面试手记 · Interview Notes
 
 先看效果
+在线练习 https://nevery-qiao.github.io/interview-workbench/
+离线可以直接用 docs/project-review.pdf 或 docs/project.md。
 双击 index.html，点左下角「使用说明」，打开书屋示例的 3.2。
 按 / 搜 41%，核对两批读者的分母。点「使用说明 → 试读一面」，进入「试点能否推广」。
 悬停「全部资料」，在常见问题里打开「决定是否扩大试点」，浏览器后退即可回原题。
@@ -15,3 +17,4 @@
 
 下次请 Agent 重新打开本机链接即可。
 需要看图文说明时读 README.md、docs/guide.md 和 docs/tour.md。
+English practice and setup instructions are in README.en.md.

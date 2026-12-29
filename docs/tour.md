@@ -1,6 +1,6 @@
 # 跟着书屋示例走一遍
 
-解压[下载包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip)，双击 `index.html`。示例资料全部虚构，刷新后清空暂存改动。下面的操作适用于电脑浏览器。
+可以[直接打开工作台](https://nevery-qiao.github.io/interview-workbench/demo/#book)，也可以解压[下载包](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip)，双击 `index.html`。示例资料全部虚构，刷新后清空暂存改动。下面的操作适用于电脑浏览器。
 
 ## 1　先看项目，再看面试官会追问什么
 

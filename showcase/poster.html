@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<title>Interview Notes</title>
+<style>
+*{box-sizing:border-box} body{margin:0;position:relative;background:#123e51;color:#fffdf7;font-family:-apple-system,"PingFang SC",sans-serif;width:1280px;height:640px;padding:57px 66px;overflow:hidden}
+.logo{display:flex;align-items:center;gap:15px;font-size:31px;font-weight:650}
+.logo img{width:52px;height:52px;outline:1px solid #67919d;border-radius:13px}
+.logo span{font:500 20px/1.4 -apple-system,sans-serif;color:#b4d3dc;letter-spacing:.03em;border-left:1px solid #57818d;padding-left:19px;margin-left:6px}
+.fill{position:absolute;top:0;bottom:0;right:0;width:510px;background:radial-gradient(#396273 1.2px,transparent 1.4px) 12px 0/20px 20px}
+.copy{display:flex;flex-direction:column;justify-content:center;height:363px;width:705px;gap:28px}
+.headline{margin:0;font:700 69px/1.32 "Songti SC",STSong,Georgia,serif;letter-spacing:-1.2px}
+em{color:#ffd186;font-style:normal}
+.lead{font-weight:400;margin:0;color:#c2dedf;font-size:26px;line-height:1.65}
+.card{color:#173942;background:#fffcf5;position:absolute;right:64px;top:109px;padding:38px;width:423px;min-height:422px;box-shadow:0 18px 45px #0922305c;border-radius:19px}
+.pin{position:absolute;right:35px;top:-5px;width:34px;height:63px;background:#ffbf60;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.small{color:#246958;font-size:18px;letter-spacing:.02em;font-weight:650}
+.quote{font-size:25px;line-height:1.5;margin:15px 0 20px;padding-bottom:25px;border-bottom:1.5px dashed #cbd8cf}
+mark{background:linear-gradient(transparent 59%,#ffda97 59%);color:inherit;font-weight:640}
+.question{font-size:31px;font-weight:640;line-height:1.45;margin:10px 0 0;letter-spacing:-.4px}
+.foot{position:absolute;bottom:49px;left:66px;display:flex;gap:22px;align-items:center}
+.qr{width:95px;height:95px;display:block;border-radius:8px;background:white;padding:4px}
+.qr svg{width:100%;height:100%;display:block}
+.foot b{font-size:22px;line-height:1.6;letter-spacing:.04em}
+.address{color:#bcd3d9;font-size:19px;line-height:1.5}
+.card:before,.card:after{content:"";position:absolute;inset:0 -6px -11px 4px;background:#dfeee8;transform:rotate(-3deg);border-radius:20px;z-index:-1}
+.card:after{inset:0 10px -4px -5px;transform:rotate(4deg);background:#accfc4;z-index:-2}
+.under{position:absolute;z-index:3;inset:0}
+html:lang(en) .headline{font-size:62px;line-height:1.15;font-weight:600;letter-spacing:-1.5px}
+html:lang(en) .lead{font-size:25px;line-height:1.52}
+html:lang(en) .quote{font-size:24px;line-height:1.42}
+html:lang(en) .question{font-size:28px;line-height:1.29}
+html:lang(en) .small{font-size:17px}
+</style>
+<div class="fill"></div>
+<div class="logo"><img alt="" src="mark.svg">{{brand}}<span>{{topic}}</span></div>
+<div class="copy"><h1 class="headline">{{headline}}</h1><p class="lead">{{lead}}</p></div>
+<div class="under"><div class="card">
+ <div class="pin"></div><div class="small">{{sample}}</div>
+ <div class="quote">{{claim}}</div>
+ <div class="small">{{follow}}</div>
+ <div class="question">{{question}}</div>
+</div></div>
+<div class="foot"><div class="qr">{{qr}}</div>
+<div><b>{{call}}</b><div class="address">{{url}}</div></div></div>
+</html>
