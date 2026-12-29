@@ -58,14 +58,14 @@
 
   <!-- Mobile Scroll-Aware Slim Context Header (Out-of-flow: zero layout jump!) -->
   <header class="mob-head" id="mob-head" aria-hidden="true">
-    <div class="mob-head-kicker" id="mob-head-kicker">个人面试作战工作台</div>
+    <div class="mob-head-kicker" id="mob-head-kicker">面试手记</div>
     <div class="mob-head-title" id="mob-head-title">加载中…</div>
   </header>
 
   <!-- Main Editorial Canvas -->
   <div class="main-wrap" id="main-wrap">
     <main class="page" id="app" aria-live="polite">
-      <div class="loading-state">正在加载个人面试作战工作台…</div>
+      <div class="loading-state">正在加载面试手记…</div>
     </main>
   </div>
 
@@ -85,7 +85,7 @@
     </button>
     <button type="button" class="mob-bar-btn" id="mob-btn-search">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <span>秒搜</span>
+      <span>搜索</span>
     </button>
   </nav>
 
@@ -96,8 +96,8 @@
       <div class="sheet-handle" aria-hidden="true"></div>
       <header class="sheet-head">
         <div>
-          <div class="sheet-kicker" id="dir-sheet-kicker">全量目录 · 公司与项目</div>
-          <h2 class="sheet-title" id="dir-sheet-title">切换业务卡</h2>
+          <div class="sheet-kicker" id="dir-sheet-kicker">公司与项目</div>
+          <h2 class="sheet-title" id="dir-sheet-title">选择项目</h2>
         </div>
         <button type="button" class="icon-close" id="dir-close" aria-label="关闭目录">× 关闭</button>
       </header>
@@ -135,10 +135,10 @@
 
   <!-- Global By-Business Cmd+K Search Modal -->
   <div class="overlay-bg search-bg" id="s-bg" hidden></div>
-  <section class="search-modal" id="s-modal" role="dialog" aria-modal="true" aria-label="全文极速检索" hidden>
+  <section class="search-modal" id="s-modal" role="dialog" aria-modal="true" aria-label="搜索工作台" hidden>
     <div class="search-top">
       <svg class="ico search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="text" id="s-input" class="search-input" placeholder="搜索业务卡、常见问题、详情、简历与底稿…" autocomplete="off" spellcheck="false">
+      <input type="text" id="s-input" class="search-input" aria-label="搜索工作台" placeholder="搜项目名、数字或一句面试问题" autocomplete="off" spellcheck="false">
       <button type="button" class="search-clear" id="s-clear" hidden aria-label="清空">清空</button>
       <button type="button" class="icon-close" id="s-close">关闭</button>
     </div>
@@ -155,7 +155,7 @@
   </div>
 </div>
 
-<dialog id="notes-dialog"></dialog>
+<dialog id="notes-dialog" aria-labelledby="panel-title"></dialog>
 <script id="workbench-study" type="application/json">{"questionLabels":{},"keywords":{},"career":[],"sessions":[],"projects":{},"references":{},"briefs":{},"applications":{},"redirects":{},"comparePeriod":[]}</script>
 <script id="sample-data" type="application/json">/*DEMO*/</script>
 <script>/*HOST*/</script><script>/*CLIENT*/</script></body></html>

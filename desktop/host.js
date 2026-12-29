@@ -46,7 +46,10 @@ async function deskFetch(url, options = {}) {
       for (const doc of example.docs_meta) {
         const fragment = document.createElement('div')
         fragment.innerHTML = doc.html
-        const words = doc.title + ' ' + fragment.textContent
+        // Table cells have no separating text nodes. Keep adjacent numbers distinct in results.
+        fragment.querySelectorAll('td,th').forEach(cell=>cell.append(cell.nextElementSibling?' · ':' '))
+        fragment.querySelectorAll('p,li,br').forEach(item=>item.after(' '))
+        const words = doc.title + ' ' + fragment.textContent.replace(/\s+/g,' ').trim()
         const pos = words.toLowerCase().indexOf(term)
         const card = example.cards.find((x) => x.doc_ids?.includes(doc.id))
         if (pos >= 0 && card)
@@ -133,12 +136,37 @@ function startup() {
     history.replaceState(null, '', location.pathname + selected + (address ? '#' + address : ''))
   }
 }
+// Line icons share the reader's colour and follow the size of their labels.
+const notesPaths = {
+  search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.3 15.3 21 21',
+  guide: 'M3 5c3.7-1.2 6.7-.7 9 1.2C14.3 4.3 17.3 3.8 21 5v14c-3.7-1.2-6.7-.7-9 1.2-2.3-1.9-5.3-2.4-9-1.2ZM12 6v14',
+  project: 'M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 9h18',
+  resume: 'M6 3h8l4 4v14H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5M9 12h5M9 16h5',
+  interview: 'M8 4h8M6 6H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4v3l5-3h7a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M8 11h8M8 14h4',
+  progress: 'M6 4h12a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2-2v4M16 2v4M4 9h16m-11 5 2 2 4-4',
+  files: 'M3 13h5l1.5 3h5l1.5-3h5M3 13l3-9h12l3 9v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z',
+  copy: 'M9 8h10a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm-5 8V4a1 1 0 0 1 1-1h10',
+  go: 'M5 12h13m-5-5 5 5-5 5',
+  down: 'm6 9 6 6 6-6',
+  back: 'M19 12H5m6-6-6 6 6 6',
+  yes: 'm5 12 4 4L19 6',
+  circle: 'M21 12A9 9 0 1 1 3 12a9 9 0 0 1 18 0Zm-9-4v.5m0 3v5',
+  add: 'M12 4v16M4 12h16',
+  close: 'M6 6l12 12M6 18 18 6',
+  open: 'M6 18 18 6M7 6h11v11',
+  archive:'M3 4h18v4H3ZM5 8v11h14V8m-9 4h4',
+  note: 'M14 3H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M9 15l4-1 8-8-3-3-8 8Z',
+}
+function notesIcon(name) {
+  return '<svg class="notes-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + notesPaths[name] + '"/></svg>'
+}
+
 function popup(title, content) {
   const modal = byID('notes-dialog')
   modal.innerHTML =
-    '<header><h2>' +
+    '<header><h2 id="panel-title">' +
     escapeText(title) +
-    '</h2><button id="dismiss-notes">关闭 ×</button></header><section>' +
+    '</h2><button type="button" id="dismiss-notes" aria-label="关闭">'+notesIcon('close')+'</button></header><section>' +
     content +
     '</section>'
   byID('dismiss-notes').onclick = () => modal.close()
@@ -149,45 +177,13 @@ function opener(text, label = '复制开场白') {
   return (
     '<div class="starter"><p>' +
     escapeText(text) +
-    '</p><button data-copy>' + escapeText(label) + '</button></div>'
+    '</p><button type="button" data-copy>'+notesIcon('copy')+'<span>' + escapeText(label) + '</span></button></div>'
   )
 }
 const install =
   '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。检查已有安装，保留我的资料和其他技能。验证两份技能和工作台后，把本机链接发给我。等我明确同意收录并通过审阅后再写入。'
-const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。缺什么先问最重要的一处。'
+const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。如果信息不够，先问最关键的一点。'
 const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
-function installation() {
-  popup(
-    '让你的 AI 助手安装面试手记',
-    '<div class="setup-install"><p>把这段话发给能在这台电脑上运行命令的助手，例如 Codex 或 Claude Code。需要 Python 3.9 或更高版本。</p>' +
-    opener(install,'复制安装说明') +
-    '</div><h3>收到本机链接后</h3><p>第一次安装会看到空的工作总表。回到刚才的对话，挑一个项目聊，或者直接发岗位截图和简历。你不用先填表。</p>' +
-    '<p>「项目整理」帮你记下做过的事，「面试备战」帮你选项目、练回答。你同意收录后，助手会分别请两位读者核对事实和表达。缺少审阅意见时先看草稿。</p>' +
-    '<p>这里的书屋是示例。个人材料只交给你信任的助手。</p>' +
-    '<a href="https://github.com/Nevery-qiao/interview-workbench/blob/main/docs/guide.md">查看图文指南 ↗</a>'
-  )
-}
-function guide() {
-  const sample = demo ?
-    '<p>这是面试手记的示例工作台。书屋经历是为演示编写的。试改的内容刷新后清空。</p>' +
-    '<h3>顺着一件事看下去</h3><p>先看书屋为什么暂缓推广。展开原文，按 / 搜 41%，核对两批读者人数。回到一面，在「全部资料」里查项目和方法。</p>' +
-    '<button data-go="book?ref=work%2Fstage3%2Fchild%2Fw32">查看试点决定 →</button> ' +
-    '<button data-go="prep/first">打开一面 →</button> <button data-go="start">回到示例首页 →</button>' +
-    '<h3>开始整理自己的经历</h3><p>把下面这段发给能在你电脑上运行命令的 AI 助手。装好后打开它发来的本机链接。</p>' +
-    opener(install,'复制安装说明') :
-    '<p>这是你的本机工作台。把下面任意一句发给帮你安装的 AI 助手。你也可以直接发简历、岗位截图或项目材料。</p>'
-  popup(
-    '怎样使用面试手记',
-    sample +
-    '<h3>平时用「项目整理」记经历</h3>' + opener(startProject) +
-    '<p>由你决定收录哪些段落。助手负责核对结构与引用，再分别请两位读者检查事实和表达。通过后写入工作总表，发回对应段落。在网页上改字后点「暂存」，回到对话告诉助手要收录哪一句。</p>' +
-    '<h3>有岗位就用「面试备战」</h3>' + opener(startInterview) +
-    '<p>请助手保存进度后，可从「备战总账」接着聊。确认收录这场面试后，点「全部面试」选场次。左栏看重点，项目上方的「追问速查」查本场问题。悬停「全部资料」可以看其他项目和方法，仍留在这场面试。</p>' +
-    '<h3>临时查一句话</h3><p>按 / 或 ⌘K 搜问法或数字。短证据可以预览，按 Esc 关闭。点「查看原文」在正文读，浏览器后退回到刚才的位置。</p>' +
-    (!demo ? '<button data-sample>打开示例工作台 →</button>' : '')
-  )
-}
-
 function saveAs(name, data) {
   const a = document.createElement('a')
   a.download = name
@@ -195,92 +191,160 @@ function saveAs(name, data) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
-async function progress() {
-  if (demo) {
-    popup(
-      '示例总账',
-      '<p>这是虚构示例，正式版在这里分场次显示五步讨论、待讨论项、已确认结论和实际试讲。示例不会读取你的个人资料。</p>',
-    )
-    return
-  }
-  const info = await (await deskRequest('/api/progress')).json()
-  popup(
-    '备战总账与改稿记录',
-    '<p>待处理草稿 ' +
-      info.drafts +
-      ' 处 · 定稿字段 ' +
-      info.locks.length +
-      ' 项 · 冻结 ' +
-      info.frozen.length +
-      ' 项</p>' +
-      (Object.keys(info.proposals).length
-        ? '<h3>审阅进度</h3>' +
-          Object.entries(info.proposals)
-            .map(
-              ([id, status]) =>
-                '<p>' +
-                escapeText(id) +
-                '　' +
-                escapeText(
-                  {
-                    candidate: '候选',
-                    reviewing: '审阅中',
-                    reviewed: '双审通过，待发布',
-                    revise: '待返修',
-                  }[status] || status,
-                ) +
-                '</p>',
-            )
-            .join('')
-        : '') +
-      (Object.keys(info.ledgers).length
-        ? Object.values(info.ledgers)
-            .map((t) => '<pre>' + escapeText(t) + '</pre>')
-            .join('')
-        : '<p>尚无面试记录。给助手发送 JD，先讨论业务和岗位。未确认的建议不进入项目原文。</p>') +
-      '<button data-backup>备份本机文字库与审阅记录</button>',
-  )
+function localMessage(error) {
+  return error instanceof TypeError ? '暂时连不上本机工作台，请让助手重新打开本机链接。' : error.message
 }
-async function files() {
-  const items = (await (await deskRequest('/materials')).json()).files
-  popup(
-    '本机材料箱',
-    '<p>文件保留在这台电脑。也可把原件直接发给能阅读它的 Agent。不要上传保密信息。</p><input id="local-files" type="file" multiple><p id="upload-status"></p>' +
-      items
-        .map(
-          (f) =>
-            '<p>' +
-            escapeText(f.name) +
-            ' · ' +
-            (f.processed ? '已整理' : '待处理') +
-            ' <button data-raw="' +
-            escapeText(f.id) +
-            '">下载副本</button> <button data-remove="' +
-            escapeText(f.id) +
-            '">移除副本</button></p>',
-        )
-        .join('') +
-      opener(
-        '请读取我放到材料箱的这批文件，先列出值得整理的项目和最关键的一处缺口，等我确认再写入。',
-      ),
-  )
-  byID('local-files').onchange = async (event) => {
-    const list = Array.from(event.target.files)
-    for (const f of list) {
-      const res = await deskRequest(
-        '/materials?name=' + encodeURIComponent(f.name) + '&kind=auto',
-        { method: 'POST', body: f },
-      )
-      if (!res.ok) {
-        byID('upload-status').textContent = (await res.json()).error || '无法保存该文件'
-        return
+async function localRequest(path, options) {
+  const res=await deskRequest(path,options)
+  const result=await res.json().catch(()=>null)
+  if (res.status===403) throw new Error('本机链接已失效。请让助手重新打开工作台。')
+  if (!res.ok || !result) throw new Error(result?.error || '工作台暂时无法读取。请稍后重试。')
+  return result
+}
+
+function ledgerView(markdown, single) {
+  // Render only the local report's fixed heading levels, keeping all user text escaped.
+  const [title,...rest]=String(markdown).split('\n')
+  const chapters=rest.join('\n').split(/^## /m)
+  const raw=chapters.shift().trim()
+  const summary=escapeText(title.replace(/^# /,'') || '面试进度')
+  const content=chapters.map(chapter=>{
+    const [name,...lines]=chapter.split('\n')
+    const label=name.replace(/ · 已落台$/,' · 已收录')
+    return '<section><h4>'+escapeText(label)+'</h4><p>'+escapeText(lines.join('\n').trim())+'</p></section>'
+  }).join('')
+  return '<details class="ledger-entry"'+(single?' open':'')+'><summary><span>'+summary+'</span>'+notesIcon('down')+
+    '</summary>'+(raw?'<p class="ledger-meta">'+escapeText(raw)+'</p>':'')+content+'</details>'
+}
+
+async function panelRequest(title,render) {
+  const modal=byID('notes-dialog')
+  popup(title,'<p role="status">正在读取…</p>')
+  const container=modal.querySelector(':scope > section')
+  try {
+    const html=await render()
+    if (!modal.open || !container.isConnected) return
+    container.innerHTML=html
+    return container
+  } catch (error) {
+    if (!modal.open || !container.isConnected) return
+    container.innerHTML='<p role="alert">'+escapeText(localMessage(error))+'</p><button type="button" data-retry>重新读取</button>'
+    container.querySelector('[data-retry]').onclick=()=>title==='本机材料箱'?files():progress()
+  }
+}
+
+async function progress() {
+  if (demo) return
+  await panelRequest('备战总账',async()=>{
+    const info=await localRequest('/api/progress')
+    const records=Object.values(info.ledgers)
+    const drafts=Object.entries(info.proposals)
+    const stages={candidate:'等待审阅',reviewing:'正在审阅',reviewed:'审阅通过，等待收录',revise:'需要修改'}
+    const body=records.map(t=>ledgerView(t,records.length===1)).join('')
+    const items=drafts.map(([id,state])=>'<li><span>候选稿 <code>'+escapeText(id)+'</code></span><strong>'+
+      escapeText(stages[state] || state)+'</strong></li>').join('')
+    return (body ?
+      '<p class="panel-intro">按面试查看已讨论的内容、需要补充的问题和试讲记录。</p>'+body :
+      '<div class="panel-empty">'+notesIcon('progress')+'<h3>还没有保存讨论进度</h3><p>把岗位和简历发给助手，聊完后请它记下本场的进度。下次打开这里，就能看到上次聊到了哪一步。</p></div>')+
+      '<h3>草稿与审阅</h3>'+
+      '<p class="record-stats">暂存草稿 '+info.drafts+' 处　·　已锁定 '+info.locks.length+' 处　·　已定稿 '+info.frozen.length+' 项</p>'+
+      (items?'<ul class="review-list">'+items+'</ul>':'<p class="panel-note">没有等待处理的候选稿。</p>')+
+      '<div class="panel-end"><button type="button" data-backup>'+notesIcon('archive')+'备份文字和审阅记录</button>'+
+      '<p class="panel-note" role="status">不含材料箱里的原件。请把备份保存在安全的位置。</p></div>'
+  })
+}
+
+function fileEntry(file) {
+  const id=escapeText(file.id)
+  const name=escapeText(file.name)
+  const image=/\.(?:png|jpe?g|webp)$/i.test(file.name)
+  return '<li class="material-row"><div class="material-main">'+notesIcon('resume')+
+    '<span class="material-name">'+name+'</span><small class="'+(file.processed?'done':'')+'">'+
+    (file.processed?'已整理':'待整理')+'</small></div>'+
+    '<div class="material-controls"><button type="button" data-raw="'+id+'" aria-label="'+(image?'预览':'下载')+name+'">'+
+    (image?'预览图片':'下载副本')+'</button><button type="button" data-remove="'+id+'" aria-label="移除 '+name+' 的副本">移除副本</button></div>'+
+    '<div class="remove-check" hidden><p>只移除这份副本？工作台里引用它的项目将无法打开原件，已收录的文字会保留。</p>'+
+    '<button type="button" data-keep>取消</button><button type="button" data-confirm-remove="'+id+'">确认移除</button></div></li>'
+}
+
+async function files(message='',failed=false) {
+  if (demo) return
+  const pane=await panelRequest('本机材料箱',async()=>{
+    const items=(await localRequest('/materials')).files
+    return '<p class="panel-intro">把材料放在这台电脑上，再告诉助手要整理哪几份。也可以直接把文件发给它。</p>'+
+      '<label class="file-field"><input type="file" id="local-files" multiple aria-label="选择本机文件">'+notesIcon('add')+
+      '<strong>选择文件</strong><span>图片、PDF、办公文档或文本，每份不超过 32 MB</span></label>'+
+      '<p class="upload-status" id="upload-status" role="status" data-failed="'+failed+'">'+escapeText(message)+'</p>'+
+      (items.length ? '<h3>已放入 '+items.length+' 份材料</h3><ul class="material-list">'+items.map(fileEntry).join('')+'</ul>':'')+
+      '<h3>回到刚才的对话</h3>'+opener('只看我刚放进面试手记材料箱的这批文件，帮我确认哪些是项目资料、哪些是岗位要求。先讨论，等我同意收录再写进工作台。')+
+      '<p class="panel-note">网页只保存副本。助手能读哪些文件、是否会发送给模型服务，取决于你的授权和设置。</p>'
+  })
+  if (!pane) return
+  const input=pane.querySelector('#local-files')
+  const status=pane.querySelector('#upload-status')
+  input.onchange=async event=>{
+    const list=Array.from(event.target.files)
+    if (!list.length) return
+    input.disabled=true
+    status.dataset.failed='false'
+    let done=0
+    let problem=''
+    for (const file of list) {
+      status.textContent='正在保存 '+(done+1)+' / '+list.length+'　'+file.name
+      try {
+        if (!file.size || file.size>32*1024*1024)
+          throw new Error(!file.size?'文件为空。':'单个文件不能超过 32 MB。')
+        await localRequest('/materials?name='+encodeURIComponent(file.name)+'&kind=auto',{method:'POST',body:file})
+        done++
+      } catch (error) {
+        problem=file.name+'　'+localMessage(error)
+        if (list.length>done+1) problem+=' 后面的 '+(list.length-done-1)+' 份尚未处理。'
+        break
       }
     }
-    files()
+    if (!pane.isConnected || !byID('notes-dialog').open) return
+    const summary=(done?'已保存 '+done+' 份。':'')+problem
+    if (done) await files(summary,Boolean(problem))
+    else {
+      status.textContent=summary
+      status.dataset.failed='true'
+      input.disabled=false
+      input.value=''
+    }
   }
 }
+
+async function removeLocal(button) {
+  const row=button.closest('.material-row')
+  if (!row) return
+  const choice=row.querySelector('.remove-check')
+  const controls=row.querySelector('.material-controls')
+  if (!button.hasAttribute('data-confirm-remove')) {
+    const ask=button.hasAttribute('data-remove')
+    choice.hidden=!ask
+    controls.hidden=ask
+    row.querySelector(ask?'[data-keep]':'[data-remove]').focus()
+    return
+  }
+  choice.querySelectorAll('button').forEach(b=>b.disabled=true)
+  try {
+    await localRequest('/remove',{method:'POST',body:button.dataset.confirmRemove})
+    if (row.isConnected && byID('notes-dialog').open) await files('已移除材料箱中的副本。')
+  } catch(error) {
+    choice.querySelector('p').textContent=localMessage(error)+' 请重新打开材料箱查看保存状态。'
+    choice.querySelector('[data-keep]').disabled=false
+  }
+}
+
+
 async function original(id, container) {
-  const meta = (await (await deskRequest('/materials')).json()).files.find((x) => x.id === id)
+  const previous=container.parentElement?.querySelector('img')
+  if (previous) {
+    previous.remove()
+    container.textContent='预览图片'
+    return
+  }
+  const meta = (await localRequest('/materials')).files.find((x) => x.id === id)
   if (!meta) {
     container.textContent = '没有找到原件副本，文字仍然可读。'
     return
@@ -298,26 +362,28 @@ async function original(id, container) {
       blob.slice(0, blob.size, 'image/' + (ext === 'jpg' ? 'jpeg' : ext)),
     )
     img.onload = () => URL.revokeObjectURL(u)
+    img.onerror = () => {
+      URL.revokeObjectURL(u)
+      img.remove()
+      container.textContent='图片无法预览'
+    }
+    container.textContent='收起图片'
     img.src = u
     img.alt = meta.name
     img.style.maxWidth = '100%'
-    container.after(img)
+    container.parentElement.append(img)
   } else saveAs(meta.name, blob)
 }
 function installTools() {
   const nav = document.createElement('div')
   nav.className = 'local-tools'
   nav.innerHTML =
-    '<button data-go="prep">全部面试</button><button data-resumes>简历</button>' +
-    (demo ? '<button data-install>如何安装</button>' : '<button data-conversation>对话开场白</button>') +
-    '<button data-progress>备战总账</button>' +
-    (!demo ? '<button data-materials>材料箱</button>' : '') +
-    '<button data-guide>使用说明</button>' +
-    (demo
-      ? '<span>示例资料 · 刷新后还原</span>'
-      : preview
-        ? '<span>候选预览 · 未发布</span>'
-        : '<span>本机资料库 · 修改只暂存</span>')
+    (demo ? '' : '<div class="local-actions"><button type="button" data-conversation>'+notesIcon('interview')+
+      '对话开场白</button><button type="button" data-materials>'+notesIcon('files')+
+      '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
+    '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
+      notesIcon('guide')+'使用指南</button><span class="edition-note">'+
+      (demo?'示例 · 刷新后还原':preview?'候选预览 · 未发布':'本机资料库')+'</span></div>'
   if (oldData()) {
     const button = document.createElement('button')
     button.textContent = '导出旧版离线记录'
@@ -325,14 +391,14 @@ function installTools() {
       saveAs('面试手记-旧版备份.json', new Blob([oldData()], { type: 'application/json' }))
     nav.append(button)
   }
-  if (demo) {
-    const home = document.createElement('button')
-    home.dataset.home = ''
-    home.dataset.go = 'start'
-    home.textContent = '示例首页'
-    nav.prepend(home)
-  }
   if (demo) document.body.classList.add('example-workbench')
+  // Keep help in one place. Everyday commands belong with the working controls.
+  const tools=nav.querySelector('.local-actions')
+  if (tools) {
+    tools.setAttribute('aria-label','与助手协作')
+    tools.setAttribute('role','group')
+    byID('sidebar').querySelector('.sb-top').append(tools)
+  }
   byID('sidebar').append(nav)
   document.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button')
@@ -343,22 +409,32 @@ function installTools() {
       if (modal.open) modal.close()
       location.hash = d.go
     }
-    if (d.guide !== undefined) guide()
-    if (d.install !== undefined) installation()
+    if (d.reveal !== undefined) {
+      const box = byID(d.reveal)
+      box.hidden=!box.hidden
+      b.setAttribute('aria-expanded',String(!box.hidden))
+      b.innerHTML=(box.hidden?'查看指令':'收起指令')+notesIcon('down')
+    }
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
     if (d.progress !== undefined) progress()
     if (d.materials !== undefined) files()
-    if (d.raw !== undefined) original(d.raw, b)
-    if (
-      d.remove !== undefined &&
-      confirm('只移除材料箱中的副本？已关联的项目可能无法再查看该原件。')
-    ) {
-      await deskRequest('/remove', { method: 'POST', body: d.remove })
-      files()
+    if (d.raw !== undefined) {
+      b.disabled=true
+      try { await original(d.raw, b) }
+      catch { b.textContent='无法读取，请稍后重试' }
+      finally { b.disabled=false }
     }
+    if (d.remove !== undefined || d.keep !== undefined || d.confirmRemove !== undefined) await removeLocal(b)
     if (d.backup !== undefined) {
-      const res = await deskRequest('/api/backup')
-      if (res.ok) saveAs('面试手记-完整备份.json', await res.blob())
+      b.disabled=true
+      try {
+        const res = await deskRequest('/api/backup')
+        if (!res.ok) throw new Error('暂时无法读取备份。')
+        saveAs('面试手记-完整备份.json', await res.blob())
+        b.nextElementSibling.textContent='已准备文字和审阅记录的备份。材料箱原件请另外保管。'
+      } catch (error) {
+        b.nextElementSibling.textContent=localMessage(error)
+      } finally { b.disabled=false }
     }
     if (d.resumes !== undefined) {
       const docs = livePayload?.resumes || []
@@ -370,27 +446,40 @@ function installTools() {
       else location.hash = 'resume/' + docs[0].id
     }
     if (d.conversation !== undefined) {
-      const current = byID('app').querySelector('h1')?.textContent?.trim().slice(0, 70)
-      const phrase = '请读面试手记里已有的原文，保留已确认的内容。'
+      const root = byID('app')
+      const current=root.querySelector('h1')?.textContent?.trim().slice(0,70)
+      const topic=['start','library','study','sessions','career','resume'].includes(root.dataset.cardId) ? '' : current
       popup(
-        '复制到你的 AI 助手',
-        opener(
-          phrase +
-            '结合「' +
-            (current || '这个项目') +
-            '」，先问我最关键的一处取舍。先讨论，不写进工作台。',
-        ) +
-          opener(phrase + '我准备一场新面试。我们先看业务和岗位，再一步一步定复习范围。') +
-          opener(phrase + '请当面试官，只问我一题。等我实际回答后再继续追问。') +
-          '<p>如果只是讨论，不会覆盖正式记录。你明确同意收录后，助手检查内容、安排独立审阅，通过后再写入。</p>',
+        '在你的 AI 助手里接着聊',
+        '<p class="panel-intro">复制一句话，发给安装了面试手记的助手。你也可以直接在原来的对话里继续。</p>'+
+        '<h3>整理项目</h3>'+opener(topic?'请看面试手记中「'+topic+'」的原文，帮我检查关键决定和依据。先讨论，不改工作台。':startProject)+
+        '<h3>准备新面试</h3>'+opener(startInterview)+
+        '<h3>模拟试讲</h3>'+opener('请当面试官，根据'+(topic?'「'+topic+'」和':'')+'这轮岗位要求问我一个问题。等我回答后再追问。')+
+        '<p class="panel-note">讨论不会覆盖原文。你同意收录的部分通过审阅后，助手会把相应的本机链接发给你。</p>',
       )
     }
     if (d.copy !== undefined) {
-      const el = b.previousElementSibling
+      const el = d.copy ? byID(d.copy) : b.previousElementSibling
+      if (!b.dataset.label) b.dataset.label=b.textContent.trim()
+      b.setAttribute('aria-live','polite')
       try {
         await navigator.clipboard.writeText(el.textContent)
-        b.textContent = '已复制'
+        if (d.copy) {
+          b.innerHTML=notesIcon('yes')+'<span>已复制，发给你的助手</span>'
+          clearTimeout(b._copyReset)
+          b._copyReset=setTimeout(()=>{
+            b.innerHTML=notesIcon('copy')+'<span>复制安装指令</span>'
+          }, 3300)
+        } else {
+          const original=b.dataset.label || b.textContent.trim()
+          b.dataset.label=original
+          b.innerHTML=notesIcon('yes')+'<span>已复制</span>'
+          clearTimeout(b._copyReset)
+          b._copyReset=setTimeout(()=>b.innerHTML=notesIcon('copy')+'<span>'+escapeText(original)+'</span>',3100)
+        }
       } catch {
+        clearTimeout(b._copyReset)
+        if (el.hidden && d.copy) document.querySelector('[data-reveal="install-copy"]')?.click()
         window.getSelection().selectAllChildren(el)
         b.textContent = '已选中，请手动复制'
       }

@@ -1,0 +1,272 @@
+"""UI checks with generated fictional fixtures and an isolated WebKit context.
+
+Run with python3 tests/reader_browser.py. No live vault or connected AI is used.
+"""
+
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import argparse
+import json
+import re
+import sys
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from companion.library import compile_library
+
+SAMPLE = json.loads((ROOT / "desktop/demo.json").read_text(encoding="utf8"))
+BUNDLE = (ROOT / "index.html").read_text(encoding="utf8")
+ASK = "faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0"
+
+
+def variant(folder, count):
+    data = deepcopy(SAMPLE)
+    data["resumes"] = data["resumes"][:count]
+    for group in data["groups"]:
+        if group.get("prep_plan") and count < 2:
+            group["prep_plan"].pop("resume", None)
+    if count:
+        data["resumes"][0]["submitted_for"] = ["first"]
+    for i in range(2, count):
+        data["resumes"].append(dict(
+            id="version-" + str(i),
+            label=f"读者产品岗位 · 第 {i} 轮材料，附多个用户研究案例和门店服务经历",
+            sections=[dict(title=f"第 {i} 份简历", chapter=True, body="只供切换测试。")],
+        ))
+    doc = json.dumps(compile_library(data), ensure_ascii=False).replace("<", r"\u003c")
+    left, middle = BUNDLE.split('<script id="sample-data" type="application/json">', 1)
+    right = middle.split("</script>", 1)[1]
+    target = folder / f"case-{count}.html"
+    target.write_text(left + '<script id="sample-data" type="application/json">' + doc
+                      + "</script>" + right, encoding="utf8")
+    return target.as_uri()
+
+
+class Screen:
+    def __init__(self, browser, width, shots=None):
+        self.p = browser.new_page(viewport={"width": width, "height": 854})
+        self.p.set_default_timeout(3400)
+        self.p.add_init_script("""Object.defineProperty(navigator,'clipboard',{
+            configurable:true, value:{writeText:async text=>{window.transfer=text}}})""")
+        self.errors = []
+        self.p.on("pageerror", lambda e: self.errors.append(e.stack[:350]))
+        self.width = width
+        self.shots = shots
+        self.loc = self.p.locator
+        self.app = self.loc("#app")
+
+    def open(self, route, base=None):
+        self.p.goto((base or (ROOT / "index.html").as_uri()) + "#" + route)
+        self.p.wait_for_function("!document.querySelector('.loading-state')")
+
+    def shot(self, name):
+        if self.shots:
+            self.shots.mkdir(exist_ok=True, parents=True)
+            self.p.screenshot(path=self.shots / f"{name}-{self.width}.png", animations="disabled")
+
+    def check(self):
+        assert not self.errors, self.errors
+        assert self.app.evaluate("el=>el.scrollWidth <= el.clientWidth+1")
+        assert self.p.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+    def close(self):
+        self.p.close()
+
+
+def resumes(s, temp):
+    loc, p = s.loc, s.p
+    s.open("resume/research")
+    expect(s.app).to_contain_text("取书决策访谈")
+    expect(s.app).not_to_contain_text("读书会报名与候补")
+    expect(loc("select#resume-choice")).to_have_count(0)
+    expect(loc('#resume-choice [aria-pressed="true"]')).to_contain_text("用户研究版")
+    s.shot("resume")
+    loc('[data-version="research"]').press("ArrowLeft")
+    expect(loc('[data-version="cv-first"]')).to_be_focused()
+    expect(s.app).to_contain_text("读书会报名与候补")
+    assert p.url.endswith("#resume/cv-first"), p.url
+    loc('[data-version="cv-first"]').press("End")
+    expect(loc('[data-version="research"]')).to_be_focused()
+    expect(s.app).to_contain_text("取书决策访谈")
+    s.check()
+    loc(".resume-jump-row a").first.click()
+    expect(s.app).to_contain_text("新读者首次借阅优化")
+    p.go_back()
+    expect(s.app).to_contain_text("取书决策访谈")
+    s.open("resume", variant(temp, 0))
+    expect(s.app).to_contain_text("还没有简历")
+    expect(loc("#resume-choice")).to_have_count(0)
+    s.check()
+    single = variant(temp, 1)
+    if s.width > 900:
+        s.open("prep/first", single)
+        expect(s.app).to_contain_text("实际投递版")
+        loc("#app [data-study-resume]").click()
+        expect(s.app).to_contain_text("这是本场实际投递的简历")
+    else:
+        s.open("resume/cv-first", single)
+    expect(loc("#resume-choice")).to_be_visible()
+    expect(loc("#resume-choice button")).to_have_count(0)
+    s.shot("one-version")
+    s.check()
+    many = variant(temp, 12)
+    s.open("resume/version-9", many)
+    expect(s.app).to_contain_text("第 9 份简历")
+    trigger = loc("#resume-choice summary")
+    trigger.press("ArrowDown")
+    expect(loc('[data-version="version-9"]')).to_be_focused()
+    s.shot("many-versions")
+    s.check()
+    p.keyboard.press("ArrowDown")
+    p.keyboard.press("Enter")
+    expect(s.app).to_contain_text("第 10 份简历")
+    trigger.click()
+    p.keyboard.press("Escape")
+    expect(trigger).to_be_focused()
+    expect(loc("#resume-choice[open]")).to_have_count(0)
+    s.check()
+    if s.width > 900:
+        s.open("prep/first", many)
+        loc("#app [data-study-resume]").click()
+        trigger.click()
+        loc('[data-version="research"]').click()
+        expect(s.app).not_to_contain_text("这是本场实际投递的简历")
+        s.open("prep/first", many)
+        expect(s.app).to_contain_text("用户研究版")
+        s.open("prep/second", many)
+        loc("#app [data-study-resume]").click()
+        trigger.click()
+        loc('[data-version="version-3"]').click()
+        s.open("prep/first", many)
+        p.reload()
+        expect(s.app).to_contain_text("用户研究版")
+        s.open("prep/second", many)
+        expect(s.app).to_contain_text("第 3 轮")
+        s.check()
+    print("PASS resume routing, version count, keyboard and isolation", s.width, flush=True)
+
+
+def guide(s):
+    p, loc = s.p, s.loc
+    s.open("start")
+    story = loc(".example-story")
+    expect(story).to_be_visible()
+    expect(story.locator("section[data-chapter]")).to_have_count(5)
+    expect(story.locator(".guide-ledger")).to_contain_text("待讨论")
+    expect(loc("#notes-dialog")).not_to_be_visible()
+    s.shot("guide")
+    desktop = s.width > 900
+    outline = "#sb-nav" if desktop else "#mob-nav"
+    for index, key in enumerate(("install", "project", "job", "rounds", "review")):
+        if not desktop:
+            loc("#mob-btn-dir").click()
+        step = loc(f'{outline} [data-guide-step="{key}"]')
+        step.click()
+        expect(step).to_have_attribute("aria-current", "location")
+        expect(loc(f'section[data-chapter="{key}"] h2')).to_be_in_viewport()
+        assert p.url.endswith("#start")
+        expect(loc("#notes-dialog")).not_to_be_visible()
+        s.check()
+        if key in ("rounds", "review"):
+            s.shot("guide-" + key)
+    p.locator("[data-example-search]").click()
+    expect(loc("#s-input")).to_have_value("41%")
+    expect(loc("#s-body")).to_contain_text("借阅")
+    loc("#s-close").click()
+    p.evaluate("()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}}")
+    p.locator("[data-install]").click()
+    expect(loc("#install-copy")).to_be_visible()
+    assert "github.com" in p.evaluate("String(window.getSelection())")
+    expect(loc("[data-install]")).to_contain_text("手动复制")
+    p.locator(".example-original .leaf-btn").first.click()
+    expect(p.locator(".example-original")).to_contain_text("246/600")
+    p.locator(".example-line a").scroll_into_view_if_needed()
+    top = p.locator("#main-wrap").evaluate("el=>el.scrollTop")
+    p.locator(".example-line a").click()
+    expect(s.app).to_contain_text("新读者首次借阅优化")
+    if desktop:
+        expect(loc(".local-tools button:visible")).to_have_count(1)
+        expect(loc(".local-tools button:visible")).to_have_text("使用指南")
+    p.go_back()
+    expect(loc("#install-copy")).to_be_visible()
+    expect(loc(".example-original .leaf.is-open")).to_have_count(1)
+    p.wait_for_function("y => Math.abs(document.querySelector('#main-wrap').scrollTop-y)<3", arg=top)
+    s.check()
+    print("PASS single guide, five chapters, search, fallback and back", s.width, flush=True)
+
+
+
+def read_and_review(s):
+    p, loc = s.p, s.loc
+    s.open("prep")
+    expect(s.app.locator(".case-row")).to_have_count(2)
+    expect(s.app).to_contain_text("全部面试")
+    loc('[data-shelve="second"]').click()
+    expect(loc(".local-choice")).to_contain_text("已归入历史")
+    p.reload()
+    expect(s.app.locator(".case-list").last).to_contain_text("历史面试")
+    loc('[data-shelve="second"]').click()
+    expect(loc(".local-choice")).to_contain_text("已恢复")
+    expect(s.app.locator(".case-list")).to_have_count(1)
+    s.open("prep/second")
+    expect(s.app).to_contain_text("新门店")
+    loc("#app [data-study-resume]").click()
+    expect(s.app).to_contain_text("取书决策访谈")
+    s.open("faq/group/case-second/item/second-book/tab/root?ask=proof-again")
+    answer = loc('#app [data-faq-id="proof-again"].is-open')
+    expect(answer).to_contain_text("新店的预期")
+    check = answer.get_by_text("核对两家店的取书人数和计算方法")
+    expect(check).to_be_visible()
+    check.click()
+    expect(loc("#app .leaf.is-open").filter(has_text="246/600").first).to_be_visible()
+    expect(answer).to_be_visible()
+    s.shot("second-comparison")
+    s.check()
+    s.open("book")
+    if s.width > 900:
+        loc("#sb-search-btn").click()
+    else:
+        loc("#mob-btn-search").click()
+    loc("#s-input").fill("41%")
+    expect(loc("#s-body")).to_contain_text("注册人数 600")
+    expect(loc("#s-body")).to_contain_text("取书人数 246")
+    expect(loc("#s-body")).not_to_contain_text("root work")
+    expect(loc("#s-body")).not_to_contain_text("…0）")
+    loc("#s-close").click()
+    if s.width <= 900:
+        loc("#mob-btn-search").click()
+        loc("#s-input").fill("取书决策访谈")
+        loc('[data-hit-resume][data-resume-version="research"]').first.click()
+        expect(s.app).to_contain_text("校园教材交换")
+    print("PASS archived interview, résumé, two-round evidence, searches", s.width, flush=True)
+
+
+
+def run(shots):
+    with TemporaryDirectory() as tmp, sync_playwright() as pw:
+        browser = pw.webkit.launch()
+        try:
+            for width in (1214, 390, 320, 901):
+                s = Screen(browser, width, shots)
+                try:
+                    guide(s)
+                    read_and_review(s)
+                    resumes(s, Path(tmp))
+                except Exception:
+                    s.shot("failed")
+                    print(s.errors, s.p.url, s.app.inner_text()[:95])
+                    raise
+                finally:
+                    s.close()
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--screens", type=Path)
+    args = parser.parse_args()
+    run(args.screens)

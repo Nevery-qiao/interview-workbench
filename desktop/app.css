@@ -3189,12 +3189,7 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
   .resume-directory button { color:var(--ink-2); padding:5px 9px; font-size:13px; }
   .resume-directory button.is-current { background:var(--accent-soft); color:var(--accent); font-weight:680; }
   .resume-directory .resume-chapter { font-weight:710; color:var(--ink); padding-top:9px; }
-  .resume-tools { position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:12px;
-    background:var(--paper); padding:12px 0; border-bottom:1px solid var(--line); margin:0 0 15px; flex-wrap:wrap; }
-  .resume-tools label { font-weight:680; font-size:14px; }
-  .resume-tools select { font:inherit; font-size:14px; color:var(--ink); border:1px solid var(--accent-line); background:var(--surface); border-radius:6px; padding:6px 10px; }
-  .resume-tools span,.study-brief small { font-size:12px; color:#735422; }
-  .resume-project { background:var(--accent-soft); padding:3px 8px; font-weight:650; }
+  .study-brief small { font-size:12px; color:var(--muted); }
   .resume-view h2,.resume-view h3,.resume-view h4 { scroll-margin-top:92px; }
   .evidence-note,.study-brief { font-size:13.5px; padding:10px 14px; background:#f0f5f5; border-radius:7px; line-height:1.65; }
   .evidence-note { margin:6px 0; border-left:3px solid var(--accent-line); }
@@ -3650,7 +3645,6 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 @media(min-width:901px) {
   .lookup-controls { align-items:center; justify-content:space-between; padding:5px 2px 10px; font-size:13px; color:var(--muted); }
   .lookup-controls strong { color:var(--ink); font-weight:650; font-size:14px; }
-  #lookup-scope { color:var(--muted); font:inherit; max-width:150px; border:1px solid var(--line); background:var(--paper); border-radius:5px; padding:3px 6px; }
   .search-index h3,.other-hits { font-size:13px; color:var(--accent); margin:15px 8px 4px; font-weight:630; }
   .search-index .quick-question { display:block; padding:8px; font-size:14px; text-decoration:none; color:var(--ink-2);
     line-height:1.55; margin:0; border:none; border-radius:5px; }

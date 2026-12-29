@@ -93,7 +93,7 @@ def run(folder, channel, shots):
         try:
             visit(url, "从一段经历开始")
             shot("empty")
-            p.locator('[data-go="prep"]').click()
+            p.locator('[data-go="prep"]:visible').click()
             expect(app).to_contain_text("还没有收录面试")
             p.locator('#app [data-go="library"]').click()
             expect(app).to_contain_text("从一段经历开始")
@@ -106,7 +106,64 @@ def run(folder, channel, shots):
                 "api/progress",
             ]:
                 assert p.request.get(url.split("#")[0] + endpoint).status == 403
-            p.locator("[data-materials]").first.click()
+            panel = p.locator("#notes-dialog")
+            close = p.locator("#dismiss-notes")
+            p.locator(".local-actions [data-conversation]").click()
+            expect(panel.locator("[data-copy]")).to_have_count(3)
+            shot("openers")
+            close.click()
+            p.locator(".local-actions [data-progress]").click()
+            expect(panel).to_contain_text("还没有保存讨论进度")
+            shot("no-progress")
+            close.click()
+            with p.expect_popup() as opened:
+                p.locator(".local-tools [data-guide]").click()
+            example = opened.value
+            try:
+                expect(example.locator(".example-story")).to_be_visible()
+                assert "#key=" not in example.url and "example=1" in example.url
+                expect(example.locator(".material-list")).to_have_count(0)
+                expect(p.locator("#app")).to_contain_text("从一段经历开始")
+            finally:
+                example.close()
+            p.locator(".local-actions [data-materials]").click()
+            expect(panel).to_contain_text("选择文件")
+            shot("materials-empty")
+            upload = p.locator("#local-files")
+            upload.set_input_files([
+                dict(name="暂存.txt", mimeType="text/plain", buffer=b"sample"),
+                dict(name="空文件.txt", mimeType="text/plain", buffer=b""),
+                dict(name="不应收到.txt", mimeType="text/plain", buffer=b"skip"),
+            ])
+            expect(panel).to_contain_text("文件为空")
+            expect(panel).to_contain_text("已保存 1 份")
+            expect(panel).to_contain_text("1 份尚未处理")
+            assert [entry["name"] for entry in call("inbox")] == ["暂存.txt"]
+            shot("material-error")
+            panel.locator("[data-remove]").click()
+            expect(panel.locator("[data-keep]")).to_be_focused()
+            panel.locator("[data-keep]").click()
+            assert len(call("inbox")) == 1
+            panel.locator("[data-remove]").click()
+            panel.locator("[data-confirm-remove]").click()
+            expect(panel).to_contain_text("已移除")
+            assert not call("inbox")
+            upload.set_input_files(dict(name="不支持.bin", mimeType="application/octet-stream", buffer=b"x"))
+            expect(panel).to_contain_text("请选择图片")
+            assert not call("inbox")
+            close.click()
+            p.set_viewport_size({"width": 390, "height": 795})
+            p.reload()
+            expect(app).to_contain_text("从一段经历开始")
+            p.locator("#mob-btn-dir").click()
+            p.locator(".phone-tools [data-materials]").click()
+            expect(panel).to_contain_text("选择文件")
+            shot("materials-mobile")
+            close.click()
+            p.set_viewport_size({"width": 1350, "height": 840})
+            p.reload()
+            expect(app).to_contain_text("从一段经历开始")
+            p.locator(".local-actions [data-materials]").click()
             pdf = b"%PDF-1.4 fake transport test"
             p.locator("#local-files").set_input_files(
                 [
@@ -115,6 +172,7 @@ def run(folder, channel, shots):
                 ]
             )
             expect(p.locator("#notes-dialog")).to_contain_text("JD.txt")
+            shot("materials-ready")
             pending = call("inbox")
             assert len(pending) == 2 and Path(pending[0]["path"]).read_bytes() == pdf
             p.locator("#dismiss-notes").click()
@@ -130,6 +188,7 @@ def run(folder, channel, shots):
             p.locator('[data-start-edit="' + key + '"]').first.click()
             sentence = "活动与新版同时上线，门店的变化不能单独算作新版的效果。"
             p.locator('textarea[name="cue"],input[name="cue"]').first.fill(sentence)
+            shot("draft-entry")
             dialogs = []
 
             def preserve(dialog):
@@ -137,7 +196,7 @@ def run(folder, channel, shots):
                 dialog.dismiss()
 
             p.on("dialog", preserve)
-            for dest in ("#mode-faq", '[data-go="prep"]'):
+            for dest in ("#mode-faq", '[data-go="prep"]:visible'):
                 p.locator(dest).click()
                 expect(p.locator('[name="cue"]').first).to_have_value(sentence)
                 assert not call("drafts")
@@ -148,6 +207,11 @@ def run(folder, channel, shots):
             ) as response:
                 p.locator("[data-de-save]").first.click()
             assert response.value.ok, response.value.text()[:200]
+            p.locator("#btn-open-drafts-diff").click()
+            expect(p.locator("#d-body")).to_contain_text(sentence)
+            expect(p.locator("#d-meta")).to_contain_text("暂存的内容还没写入正式记录")
+            shot("draft-diff")
+            p.keyboard.press("Escape")
             entry = call("drafts")[key]
             assert entry["fields"]["cue"]["after"] == sentence
 
@@ -204,7 +268,7 @@ def run(folder, channel, shots):
             assert not call("inbox") and len(call("inbox", "--all")) == 2
             assert "待讨论" in app.inner_text()
             for material, phrase in [
-                ("card/book/root/work/stage3/child/w32", "试点见效后暂缓推广"),
+                ("card/book/root/work/stage3/child/w32", "首次借阅率上升，暂缓推广"),
                 ("faq/method/reasoning/step-4", "决定是否扩大试点"),
                 ("faq/common/faq-proof", "如何判断一次改版值不值得推广"),
                 ("card/wait/root/work/queue", "读书会报名与候补"),
@@ -221,6 +285,12 @@ def run(folder, channel, shots):
 
             p.wait_for_timeout(350)
             shot("connected")
+            p.locator(".local-actions [data-progress]").click()
+            expect(panel.locator(".ledger-entry")).to_be_visible()
+            expect(panel.locator(".ledger-entry section h4").first).to_have_text("业务和岗位")
+            expect(panel.locator(".ledger-entry")).to_contain_text("已收录")
+            shot("ledger")
+            close.click()
             old = call("backup")
             call("stop")
             setup()

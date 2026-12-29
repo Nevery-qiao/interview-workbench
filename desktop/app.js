@@ -587,7 +587,7 @@
       state.activeCardId='book';
       return true;
     }
-    if (isMob()) return false;
+    if (isMob() && !raw && state.flatCardIds.length) return false;
     if (!raw) {
       const landing=lastStudyPage();
       history.replaceState(null,'',landing);
@@ -686,7 +686,11 @@
     return e.button===0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
   }
   appShell.addEventListener('click',e=>{
-    if (isMob() || !isOrdinaryClick(e)) return;
+    if (!isOrdinaryClick(e)) return;
+    if (isMob()) {
+      if (e.target.closest('[data-study-resume]')) selectResume();
+      return;
+    }
     const link=e.target.closest('[data-workspace-link]');
     if (link) {
       e.preventDefault();
@@ -737,12 +741,13 @@
   }
 
   function rememberReading(hash = location.hash) {
-    if (isMob() || !hash || state.editMode || !state.data) return;
+    if ((isMob() && state.view!=='start') || !hash || state.editMode || !state.data) return;
     const open = selector => [...appEl.querySelectorAll(selector)].flatMap((el,i) =>
       el.matches('.is-open,details[open],[aria-expanded="true"]') ? [i] : []);
     desk.places.delete(hash);
     desk.places.set(hash, {
       version:state.data.built_at, top:mainWrap.scrollTop, side:sbNav.scrollTop,
+      showInstall:state.view==='start' && !document.getElementById('install-copy')?.hidden,
       leaves:open('.leaf'), details:open('details'), meta:open('[data-toggle-meta]'),
       reader:state.view==='faq' ? {...state.faqReader} : null,
       points:[...appEl.querySelectorAll('.leaf[data-faq-id]')].map(leaf=>[
@@ -771,12 +776,14 @@
 
   function restoreReading(place) {
     if (!place || place.version !== state.data.built_at || place.view !== state.view) return false;
+    if (place.showInstall && document.getElementById('install-copy')?.hidden)
+      appEl.querySelector('[data-reveal="install-copy"]')?.click();
     appShell.classList.toggle('is-scrolled',place.top>72);
     appEl.querySelectorAll('.leaf').forEach((leaf,i)=>{
       if (leaf.querySelector(':scope > .leaf-row .leaf-btn')) setAnswerOpen(leaf,place.leaves.includes(i));
     });
     appEl.querySelectorAll('details').forEach((el,i)=>{
-      if (el.classList.contains('utility-menu')) el.open=false;
+      if (el.matches('.utility-menu,.cv-more')) el.open=false;
       else if (el.classList.contains('faq-point') && Array.isArray(place.points)) {
         const leaf=el.closest('.leaf[data-faq-id]');
         const open=place.points.find(item=>Array.isArray(item) && item[0]===leaf?.dataset.faqId)?.[1];
@@ -799,14 +806,14 @@
   }
 
   function resumeLabel(doc) {
-    return doc.label.replace(/^(\d{2}) · /,'方案 $1 · ');
+    return demo ? doc.label.replace(/^\d+ · /,'') : doc.label;
   }
 
-  function resumeCaption(doc) {
-    const reference = studyLinks.references[desk.group];
-    if (doc.submitted_for?.includes(book.current?.id)) return '本场实际投递版';
-    if (desk.resumeChoices.has(desk.group)) return '本机所选 · 仅供复习';
-    return reference && reference === doc.id ? '本场参考 · 实际投递版待核实' : '参考简历 · 请按投递版本核对';
+  function resumeCaption(doc,scene=book.current) {
+    if (!scene) return demo?'同一份经历可以有不同的写法。切换版本，点项目名查看当时的决定和依据。':'点项目链接查看工作总表里的原文。';
+    if (doc.submitted_for?.includes(scene.id)) return '这是本场实际投递的简历。';
+    if (demo) return '切换版本只影响本场复习。';
+    return '这份简历仅供本场复习。切换版本不会改变投递记录。';
   }
 
   // A title is the source of truth. Short questions are desktop navigation
@@ -953,7 +960,16 @@
     return co.groups.flatMap(g=>g.cards).filter(item=>state.cardMap.has(item.id));
   }
   function studySide(session) {
-    if (book.route==='all' || !session) return '';
+    if (book.route==='all' || !session) {
+      if (!book.sessions.length) return '<div class="rail-empty">'+notesIcon('interview')+'还没有面试记录</div>';
+      return '<div class="study-directory session-index">'+[false,true].map(archived=>{
+        const sessions=book.sessions.filter(s=>book.archived.has(s.id)===archived);
+        if (!sessions.length) return '';
+        return '<h2 class="dir-heading">'+(archived?'历史面试':'当前面试')+'</h2>'+sessions.map(s=>
+          '<button type="button" data-switch-to="'+esc(s.id)+'"><strong>'+esc(sessionTitle(s))+
+          '</strong>'+(s.round?'<span>'+esc(s.role)+'</span>':'')+'</button>').join('');
+      }).join('')+'</div>';
+    }
     const entries=entriesFor(session);
     const plan=projectPlan(session);
     const priority=plan.map(row=>projectEntry(row.entry.group,row.entry.item,row)).join('');
@@ -1221,7 +1237,7 @@
       '<div class="scene-options">'+studyLink(studyUrl(session),'面试背景')+
       (other.length?'<span>切换场次</span>'+other.map(s=>'<button type="button" data-switch-to="'+esc(s.id)+'">'+
         esc(sessionTitle(s))+'</button>').join(''):'')+
-      studyLink('#prep','全部场次与历史','archive-link')+'</div></details>';
+      studyLink('#prep','全部面试与历史记录','archive-link')+'</div></details>';
   }
   function dismissPicker(focus=false) {
     const picker=document.querySelector('.scene-picker[open]');
@@ -1243,59 +1259,162 @@
     if (target.dataset.switchTo) selectScene(target.dataset.switchTo);
   });
 
-  // Guide inside the sample reader. Never render example prompts or data in a personal library.
+  // One walkthrough in the real reader. Its outline and the mobile directory
+  // refer to the same sections. Only the published demo contains this example.
+  const guideChapters=[
+    ['install','让助手安装'],
+    ['project','整理项目经历'],
+    ['job','从岗位挑选项目'],
+    ['rounds','准备一面和复试'],
+    ['review','试讲与复盘'],
+  ];
+
+  function guideOutline() {
+    const parts=guideChapters.map(([id,label],i)=>
+      '<button type="button" data-guide-step="'+id+'"><span>0'+(i+1)+'</span>'+label+'</button>').join('');
+    return '<div class="guide-outline"><h2>'+notesIcon('guide')+'使用指南</h2>'+parts+'</div>';
+  }
+
+  function syncGuideOutline() {
+    if (state.view!=='start') return;
+    const edge=mainWrap.getBoundingClientRect().top+(isMob()?110:88);
+    const chapters=[...appEl.querySelectorAll('[data-chapter]')];
+    if (!chapters.length) return;
+    const end=mainWrap.scrollTop+mainWrap.clientHeight>=mainWrap.scrollHeight-3;
+    const last=chapters.filter(n=>n.getBoundingClientRect().top<=edge).at(-1);
+    const pinned=appEl.querySelector('[data-guide-position]');
+    const same=pinned && Math.abs(mainWrap.scrollTop-Number(pinned.dataset.guidePosition))<2;
+    if (pinned && !same) delete pinned.dataset.guidePosition;
+    const id=(same?pinned:end?chapters.at(-1):last || chapters[0]).dataset.chapter;
+    for (const b of appShell.querySelectorAll('[data-guide-step]')) {
+      if (b.dataset.guideStep===id) b.setAttribute('aria-current','location');
+      else b.removeAttribute('aria-current');
+    }
+  }
+  function jumpGuide(id) {
+    const part=[...appEl.querySelectorAll('[data-chapter]')].find(el=>el.dataset.chapter===id);
+    if (!part) return;
+    closeDirSheet(false);
+    const title=part.querySelector('h2');
+    const top=part.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top+mainWrap.scrollTop;
+    mainWrap.scrollTop=id==='install'?0:Math.max(0,top-(isMob()?56:18));
+    appEl.querySelector('[data-guide-position]')?.removeAttribute('data-guide-position');
+    part.dataset.guidePosition=String(mainWrap.scrollTop);
+    title.focus({preventScroll:true});
+    updateScrolledHeader();
+    syncGuideOutline();
+  }
+  appShell.addEventListener('click',event=>{
+    const step=event.target.closest('[data-guide-step]');
+    if (step) jumpGuide(step.dataset.guideStep);
+    const search=event.target.closest('[data-example-search]');
+    if (search) {
+      openSearch();
+      sInput.value=search.dataset.exampleSearch;
+      triggerSearch();
+    }
+  });
+  mainWrap.addEventListener('scroll',syncGuideOutline,{passive:true});
+
   function renderExampleStart() {
-    const card = state.cardMap.get('book');
-    const part = refIndex.nodes.get('card/book/root/work/stage3/child/w32').item;
+    const card=state.cardMap.get('book');
+    const part=refIndex.nodes.get('card/book/root/work/stage3/child/w32').item;
     const repo='https://github.com/Nevery-qiao/interview-workbench';
     const questions=[['case-first','first-item-0','first-item-0-q-0'],['case-second','second-book','proof-again']];
     const rounds=questions.map(([gid,itemId,qid])=>{
-      const g=state.data.faq.groups.find(group=>group.id===gid);
-      const row=g.items.find(item=>item.id===itemId);
+      const group=state.data.faq.groups.find(g=>g.id===gid);
+      const row=group.items.find(item=>item.id===itemId);
       const q=row.children.find(q=>q.id===qid);
-      return '<a class="example-question" href="'+entryUrl(g,row)+'/tab/root?ask='+qid+'"><strong>'+
-        esc(book.byGroup.get(gid).round)+'</strong><span>'+esc(q.title)+'</span><span aria-hidden="true">→</span></a>';
+      const session=book.byGroup.get(gid);
+      const href=entryUrl(group,row)+'/tab/root?ask='+qid;
+      return '<div class="guide-round"><a class="example-question" href="'+href+'"><strong>'+
+        esc(session.round)+'</strong><span>'+esc(q.title)+'</span>'+notesIcon('go')+'</a>'+
+        studyLink(studyUrl(session),'面试背景','guide-case')+'</div>';
     }).join('');
+    const section=(i,heading)=>'<section data-chapter="'+guideChapters[i][0]+'"><h2 tabindex="-1"><span>0'+(i+1)+'</span>'+heading+'</h2>';
+    const top=connected?'在你自己的工作台里，继续和帮你安装的助手聊。这里用书屋的例子演示完整过程。':
+      '把安装指令发给能在你电脑上运行命令的 AI 助手，例如 Codex 或 Claude Code。需要 Python 3.9 及以上版本。';
+    const setup=connected?'<p>已经装好，可以直接从下一步开始。这个示例和你的资料分开保存。</p>':
+      '<p>助手会装好「项目整理」「面试备战」两份技能，发给你工作台的本机链接。第一次打开时，工作总表是空的。</p>';
+    const sourceUrl='#book?ref=work%2Fstage3%2Fchild%2Fw32';
+    const position=book.byGroup.get('case-first');
     viewMarkup(`<article class="example-story">
-      <div class="example-top">
-        <div class="example-brand"><span class="example-mark" aria-hidden="true">记</span>面试手记 <small>工作台示例</small></div>
-        <nav aria-label="面试手记"><a href="`+repo+`">GitHub</a><button data-guide>使用说明</button>
-        <button class="example-install" data-install>如何安装</button></nav>
-      </div>
-      <h1>和 AI 助手聊项目，用工作台准备面试</h1>
-      <p class="example-lead">把两份技能装给能在你电脑上运行命令的 AI 助手，例如 Codex 或 Claude Code。你可以先聊一段经历，也可以直接发岗位截图和简历。</p>
-      <section class="example-dialogue">
-        <h2>用「项目整理」聊清你做了什么</h2>
-        <dl>
+      <header class="example-top">
+        <div class="guide-meta"><span>面试手记　/　使用指南</span><a href="`+repo+`">GitHub `+notesIcon('open')+`</a></div>
+        <h1>和 AI 助手聊项目，用工作台准备面试</h1>
+        <p>跟助手聊一件做过的事，它会帮你整理成一份项目记录。收到面试邀请后，再用它准备追问。跟着书屋预约改版的例子，看看同一个项目怎么准备两轮面试。</p>
+      </header>
+      `+section(0,'让你的 AI 助手安装面试手记')+`
+        <p>`+top+`</p>
+        <div class="guide-actions">
+          <button type="button" class="reader-primary" data-copy="install-copy" data-install>`+notesIcon('copy')+`<span>复制安装指令</span></button>
+          <button type="button" data-reveal="install-copy" aria-controls="install-copy" aria-expanded="false">查看指令 `+notesIcon('down')+`</button>
+        </div>
+        <pre id="install-copy" hidden>`+esc(install)+`</pre>`+setup+`
+      </section>
+      `+section(1,'把一次项目讨论记进工作总表')+`
+        <p>没有面试也可以开始。把一段对话、一个文件或一张截图交给助手，「项目整理」会帮你追问影响判断的细节。</p>
+        <dl class="guide-chat">
           <dt>我</dt><dd>我让读者先选取书时间，再填资料。两家店的首次借阅率从 <span class="example-rate">32% 涨到了 41%</span>。</dd>
           <dt>助手</dt><dd>那段时间门店还做了什么？你当时建议把新版推到其他店吗？</dd>
-          <dt>我</dt><dd>两家店都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。</dd>
+          <dt>我</dt><dd>两家店都在办开学季活动，分不清有多少是改版的效果。我建议保留两店试点，暂缓向其他门店推广。把这个决定记下来。</dd>
         </dl>
-      </section>
-      <section class="example-project">
-        <div class="example-line"><h2>工作总表里的记录</h2><a href="#book?ref=work%2Fstage3%2Fchild%2Fw32">查看完整项目 →</a></div>
-        <p>你同意收录后，助手安排审阅，通过后把这段决定写进「`+esc(card.title)+`」。点开下方原文看取书人数和计算方法。</p>
+        <p>两份独立审阅分别核对事实和表达，可以由两个独立的 AI 会话或你选择的人完成。你同意收录、审阅通过后，助手会把这段决定写进「`+esc(card.title)+`」。点开这段原文，能看到当时怎么计算和判断。</p>
         <div class="example-original"></div>
+        <div class="example-line"><a href="`+sourceUrl+`">查看完整项目 `+notesIcon('go')+`</a>
+        <details class="guide-extra"><summary>想整理自己的经历？</summary>`+opener(startProject)+`</details></div>
       </section>
-      <section class="example-interviews">
-        <h2>用「面试备战」准备两轮面试</h2>
-        <p>一面和复试都要讲这个项目。点开任一题，看看助手为这一轮准备了什么追问。</p>
-        `+rounds+`
+      `+section(2,'根据岗位和简历，选出要讲的项目')+`
+        <p>这次面试的岗位是<strong>`+esc(position.name+'的'+position.role)+`</strong>，要让更多新读者完成第一次借阅。把招聘信息和投递的简历发给助手，「面试备战」会先跟你核对岗位要解决的问题。</p>
+        <p>示例中的增长产品版简历有两段项目经历。预约改版能讲清楚读者为什么离开、怎么验证效果，值得主讲。读书会候补可以留着回答名额分配的问题。</p>
+        <a class="guide-source" href="#resume/cv-first">`+notesIcon('resume')+`看看增长产品版简历怎么写 `+notesIcon('go')+`</a>
+        <details class="guide-extra"><summary>已经有岗位，直接从这里开始</summary>`+opener(startInterview)+`</details>
       </section>
-      <footer><a href="`+repo+`/blob/main/docs/journey.md">从安装到复试，跟着图文示例走一遍 ↗</a>
+      `+section(3,'同一个项目，准备两轮面试')+`
+        <p>请助手记下讨论进度，它会为这一轮保留一份<strong>备战总账</strong>。下次只要说“继续准备初禾阅读的一面”，它就知道上次聊到了哪里。</p>
+        <div class="guide-ledger">
+          <h3>备战总账节选 <small>初禾阅读 · 一面</small></h3>
+          <dl><dt>主讲项目</dt><dd>新读者首次借阅优化</dd>
+          <dt>已经确认</dt><dd>两家店的首次借阅率上升了 9 个百分点。</dd>
+          <dt>待讨论</dt><dd>开学季活动和改版各自带来了多少变化？</dd></dl>
+        </div>
+        <p>你同意把本场安排收进工作台后，助手会沿用原来的项目，只补这一轮需要的追问。点开一面和复试，看看两轮分别要解释什么。</p>
+        <div class="guide-rounds">`+rounds+`</div>
+        `+('<a href="#prep" class="guide-source">'+notesIcon('interview')+'查看全部面试'+notesIcon('go')+'</a>')+`
+      </section>
+      `+section(4,'试讲、查原文，面试后接着用')+`
+        <p>告诉助手“现在你当面试官，一次问一题”。先自己回答，助手再根据你说的内容追问。如果只记得首次借阅率是 41%，忘了有多少人取书，搜这个数字，打开「首次借阅率上升，暂缓推广」。</p>
+        <button type="button" class="guide-source" data-example-search="41%">`+notesIcon('search')+`在工作台搜 41% `+notesIcon('go')+`</button>
+        <p>面试结束后，把对方的问法和你当时的回答发给助手。对其他岗位也有用的判断，可以放进「常见问题」。只跟这一轮有关的内容，就留在本场。</p>
+        <a href="#faq/group/common/item/faq-proof" class="guide-source">看看“如何判断一次改版值不值得推广” `+notesIcon('go')+`</a>
+        <details class="guide-extra"><summary>怎样改稿、核对和继续阅读？</summary>
+          <p>在电脑上点「更多」里的「改稿」，修改后点「暂存」。回到对话，告诉助手要收录哪一句。示例改动刷新后会清空。</p>
+          <p>在面试里悬停「全部资料」，可以查其他项目和方法，查完还在原来那场面试。浏览器后退可回到上一处。</p>
+          <p>个人资料保存在你自己的电脑上。附件由助手按你的授权读取，它是否把内容发给远端模型，取决于你的设置。</p>
+        </details>
+      </section>
+      <footer><a href="`+repo+`/blob/main/docs/journey.md">从空库到复试的实拍记录 `+notesIcon('open')+`</a>
         <a href="`+repo+`/blob/main/README.en.md" lang="en">English guide</a></footer>
     </article>`, 'start');
     appEl.querySelector('.example-original').innerHTML=renderLeaf({...part,title:part.title.replace(/^\d+\.\d+\s+/, '')},false,'',null,refIndex.byItem.get(part));
     bindCardInteractions(card);
-    document.title='面试手记 · 从项目经历到面试备战';
+    mobHeadKicker.textContent='面试手记';
+    mobHeadTitle.textContent='使用指南';
+    mobHeadActs.innerHTML='';
+    document.title='面试手记 · 使用指南';
+    syncGuideOutline();
   }
 
 
   function renderEmptyLibrary() {
-      viewMarkup('<div class="local-start"><h1>从一段经历开始</h1><p>选一句开场白，发给刚才帮你安装的 Agent。已经在聊项目了，直接接着聊就好。</p>'+
-      '<h2>先聊项目</h2>'+opener('我想整理一个项目。请从我们刚才聊过的内容开始，先帮我定一下主线，一次问我一个最关键的问题。')+
-      '<h2>已有面试邀请</h2>'+opener('这是岗位描述和简历。请先跟我聊业务和岗位，确认后再一起选主讲项目。')+
-      '<p>也可以把原件直接发给 Agent，或放进<button class="notes-btn" data-materials>本机材料箱</button>。讨论先留在对话，正式收录由你确认。</p><button class="notes-btn" data-guide>使用说明</button>　<button class="notes-btn" data-sample>打开独立示例 →</button></div>','library')
+    viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
+      '<h1>从一段经历开始</h1><p>回到帮你安装面试手记的助手，讲一件做过的事，或者直接发岗位和简历。已经在聊了，就接着说。</p>'+
+      '<h2>先聊项目</h2>'+opener(startProject)+
+      '<h2>已有面试邀请</h2>'+opener(startInterview)+
+      '<section class="local-next"><h2>聊完怎么在这里看到？</h2>'+
+      '<p>告诉助手你想收录哪一段。审阅通过后，它会把经历写进工作总表，发回原文链接。</p>'+
+      '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
+      '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
   function questionDirectory(inScene=false) {
     const groups=state.data.faq.groups.filter(g=>g.items.length && !book.byGroup.has(g.id));
@@ -1407,6 +1526,7 @@
   });
 
   function renderStudyNav() {
+    appShell.classList.toggle('showing-guide',state.view==='start');
     const nav=document.getElementById('study-nav');
     nav.replaceChildren();
     nav.hidden=isMob();
@@ -1419,25 +1539,34 @@
     const library=document.getElementById('open-catalog');
     const tabBar=document.querySelector('.sb-mode');
     tabBar.hidden=!catalog;
-    const shortcuts=document.querySelector('.local-tools');
-    if (demo) {
-      shortcuts.querySelector('[data-home]').hidden=state.view==='start';
-      shortcuts.querySelector('[data-install]').hidden=state.view==='start';
-    }
-    shortcuts.querySelector('[data-go="prep"]').hidden=reviewing || current==='prep';
-    shortcuts.querySelector('[data-resumes]').hidden=current==='resume' || reviewing && book.route==='overview' && !!selectedResume();
+    const guiding=state.view==='start';
+    const tools=document.querySelector('.local-tools');
+    tools.querySelector('[data-guide]').hidden=guiding;
     library.hidden=catalog;
-    if (reviewing) {
+    if (guiding) {
+      head.innerHTML='<div class="guide-brand"><span>'+notesIcon('guide')+'</span>面试手记</div>';
+    } else if (reviewing) {
       head.innerHTML=sessionMenu(session);
     } else if (current==='prep') {
       head.innerHTML='<strong class="space-title">面试备战</strong>';
+    } else if (session && desk.lastVisit.has(desk.group)) {
+      head.innerHTML='<button type="button" class="current-scene">'+notesIcon('back')+
+        '<span>返回'+esc(session.name)+'面试</span></button>';
+      head.querySelector('.current-scene').onclick=resumeStudy;
     } else {
-      const label=session && desk.lastVisit.has(desk.group) ? '← 返回'+session.name+'面试' : '← 面试备战';
-      head.innerHTML='<button type="button" class="current-scene">'+esc(label)+'</button>';
+      head.innerHTML='<button type="button" data-go="prep" class="current-scene">'+
+        notesIcon('interview')+'<span>全部面试</span></button>';
     }
-    const back=head.querySelector('.current-scene');
-    if (back) back.onclick=resumeStudy;
-    const shelfVisible=current==='cards' && state.flatCardIds.length>0;
+    if (!guiding && current!=='resume' && !reviewing) {
+      head.insertAdjacentHTML('beforeend','<button type="button" data-resumes class="rail-resume">'+
+        notesIcon('resume')+'简历</button>');
+    }
+    if (reviewing) {
+      const menu=head.querySelector('.scene-options');
+      menu.insertAdjacentHTML('afterbegin','<button type="button" data-resumes>查看本场简历</button>');
+    }
+    if (!demo) document.querySelector('.local-actions [data-progress]').hidden=current==='prep' && !reviewing;
+    const shelfVisible=!guiding && current==='cards' && state.flatCardIds.length>0;
     nav.hidden=!shelfVisible;
     if (shelfVisible) {
       const shelf=document.createElement('div');
@@ -1533,7 +1662,7 @@
     if (!controls.length || state.editMode) return;
     const menu=document.createElement('details');
     menu.className='utility-menu';
-    menu.innerHTML='<summary>更多</summary><div></div>';
+    menu.innerHTML='<summary>更多'+notesIcon('down')+'</summary><div></div>';
     for (const control of controls) menu.lastElementChild.append(control);
     tools.append(menu);
     const outline=appEl.querySelector('.side-indexed [data-faq-toggle]');
@@ -1595,27 +1724,44 @@
   }
   function renderAllSessions() {
     if (!book.sessions.length) {
-      viewMarkup('<section class="local-start"><h1>还没有收录面试</h1><p>把岗位描述发给 Agent，图片、文档或文字都可以。先聊业务和岗位，再看哪些经历能说明你的判断。</p>'+
-        opener('我有一场新面试。请先看这份 JD，从业务和岗位开始聊。我允许记录备战进度，等我确认要收录的部分再写到工作台。')+
+      viewMarkup('<section class="local-start"><h1>还没有收录面试</h1><p>先把岗位描述或截图发给 AI 助手。你可以先聊业务，也可以让助手把讨论到哪一步记在备战总账里。</p>'+
+        opener('我有一场新面试。先和我聊这份岗位描述，再把我们讨论过的内容记在备战总账里。我同意收录后再写进工作台。')+
         '<button class="notes-btn" data-progress>查看备战总账</button>　<button class="notes-btn" data-go="library">回到工作总表</button></section>','sessions')
       return
     }
-    const rows=section=>book.sessions.filter(s=>book.archived.has(s.id)===section).map(s=>{
+    const entries=archived=>book.sessions.filter(s=>book.archived.has(s.id)===archived);
+    const rows=archived=>entries(archived).map(s=>{
       const label=sessionTitle(s);
       const count=projectPlan(s).length;
       const resume=lastStudyPage(s)!==studyUrl(s);
       const place=resume && whereStopped(s);
+      const scope=[s.role,count?count+' 个重点项目':'按问题复习'].filter(Boolean).join(' · ');
+      const info=studyLinks.briefs?.[s.id];
+      const subtitle=resume && place ? place : info?.context || '';
       return `<article class="case-row">
-        <button type="button" data-open-session="${esc(s.id)}"><strong>${esc(label)}</strong>
-        <span>${s.round?esc(s.role)+' · ':''}${count?count+' 个重点项目':'按问题复习'}</span>
-        <span class="reading-place">${resume?'继续阅读'+(place?' · '+esc(place):''):'面试背景'}</span></button>
-        ${resume?studyLink(studyUrl(s),'面试背景','text-action'):''}
-        <button type="button" class="text-action quiet" data-shelve="${esc(s.id)}" aria-label="${esc((section?'恢复 ':'归入历史 ')+label)}">${section?'恢复':'归入历史'}</button></article>`;
+        <button type="button" data-open-session="`+esc(s.id)+`">
+          <span class="case-name"><strong>`+esc(s.name)+`</strong>`+(s.round?'<small>'+esc(s.round)+'</small>':'')+`</span>
+          <span class="case-meta">`+esc(scope)+`</span>
+          `+(subtitle?'<span class="case-summary">'+esc(subtitle)+'</span>':'')+`
+          <span class="reading-place">`+(resume?'继续上次阅读':'查看面试背景')+notesIcon('go')+`</span>
+        </button>
+        <div class="case-actions">
+          `+(resume?studyLink(studyUrl(s),'面试背景','text-action'):'')+`
+          <button type="button" class="text-action quiet" data-shelve="`+esc(s.id)+`" aria-label="`+esc((archived?'恢复 ':'归入历史 ')+label)+`">
+            `+notesIcon(archived?'back':'archive')+(archived?'恢复':'归入历史')+`
+          </button>
+        </div>
+      </article>`;
     }).join('');
-    viewMarkup(`<header class="study-header"><h1>全部场次</h1></header>
-      <section class="reading-list"><h2>我的场次</h2>${rows(false) || '<p>所有场次都在历史里，可随时恢复。</p>'}</section>
-      <section class="reading-list"><h2>历史备战</h2>${rows(true) || '<p>还没有归入历史的场次。</p>'}</section>
-      <p class="local-choice" role="status">归档只调整本浏览器的场次列表，原文、链接和搜索结果都会保留。</p>`,'sessions');
+    const archive=rows(true);
+    const active=rows(false);
+    viewMarkup('<header class="study-header"><div><div class="eyebrow">面试备战</div><h1>全部面试</h1></div>'+
+      (!demo?'<button type="button" class="notes-btn" data-progress>'+notesIcon('progress')+'备战总账</button>':'')+'</header>'+
+      '<section class="reading-list case-list"><h2>当前面试 <small>'+entries(false).length+'</small></h2>'+
+      (active || '<p>面试都已归入历史。需要继续准备时，点对应场次的「恢复」。</p>')+'</section>'+
+      (archive?'<section class="reading-list case-list"><h2>历史面试 <small>'+entries(true).length+'</small></h2>'+archive+'</section>':'')+
+      '<p class="local-choice" role="status">归入历史只影响这个浏览器里的列表。项目和面试记录都会保留。</p>','sessions');
+
     appEl.querySelectorAll('[data-open-session]').forEach(btn=>btn.onclick=()=>selectScene(btn.dataset.openSession));
     appEl.querySelectorAll('[data-shelve]').forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.shelve;
@@ -1632,30 +1778,41 @@
         writePreference('last',book.current?.id || '');
       }
       renderAll();
-      appEl.querySelector('[data-shelve="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+      appEl.querySelector('[data-shelve="'+CSS.escape(id)+'"]')?.focus();
       appEl.querySelector('[role="status"]').textContent=(undo?'已恢复。':'已归入历史。')+'只影响本浏览器的场次列表。';
     });
   }
 
   function sceneHeader(session,title) {
     const doc=selectedResume();
-    const caption=doc?.submitted_for?.includes(session.id)?'实际投递版':doc ? (desk.resumeChoices.has(desk.group)?'本场所选 · 仅供复习':studyLinks.references[desk.group]?'参考版 · 实投待核':'参考版') : '';
-    const docLabel=doc?.label.replace(/^\d+ · /,'').split(' (')[0];
-    const archive=book.archived.has(session.id) ? '历史备战':'面试背景';
-    return `<header class="study-header">
-      <div><div class="eyebrow">${title?studyLink(studyUrl(session),sessionTitle(session)):archive+(session.round?'　/　'+esc(session.round):'')}</div>
-        <h1>${title?esc(title):esc(session.name)+'<span>'+esc(session.role)+'</span>'}</h1></div>
-      ${doc?'<div class="case-resume">'+resumeControl('简历 · '+docLabel)+'<small>'+esc(caption)+'</small></div>':''}
-    </header>`;
+    const caption=doc?.submitted_for?.includes(session.id)?'实际投递版':'参考简历';
+    const trail=title ? studyLink(studyUrl(session),sessionTitle(session)):
+        studyLink('#prep',book.archived.has(session.id)?'历史面试':'全部面试')+
+        '<span aria-hidden="true"> / </span>'+ (session.round?esc(session.round)+' · ':'')+'面试背景';
+    const heading=title?esc(title):esc(session.name)+(session.role?'<span>'+esc(session.role)+'</span>':'');
+    return '<header class="study-header"><div><div class="eyebrow">'+trail+'</div><h1>'+heading+'</h1></div>'+
+      (doc?'<div class="case-resume">'+resumeControl(caption+' · '+resumeLabel(doc))+'</div>':'')+'</header>';
   }
   function renderCareer(session) {
     const rows=state.data.sidebar_companies.map(co=>{
       const cards=groupDirectory(co);
-      return '<section class="career-chapter"><h2>'+esc(co.name)+'</h2><p class="career-period">'+esc(co.period||'')+'</p>'+
-        cards.map(c=>'<p>'+studyLink(caseProjectUrl(session,c.id),projectLabel(c.id),'text-action')+' '+esc(state.cardMap.get(c.id)?.lead || '')+'</p>').join('')+'</section>';
+      const projects=cards.map(c=>{
+        const card=state.cardMap.get(c.id);
+        const desc=card?.lead || '';
+        return '<a class="career-project" data-workspace-link href="'+esc(caseProjectUrl(session,c.id))+'">'+
+          '<span class="career-name">'+esc(projectLabel(c.id))+'</span>'+
+          (desc?'<span class="career-summary">'+esc(desc)+'</span>':'')+notesIcon('go')+'</a>';
+      }).join('');
+      const periods=[...new Set(cards.map(c=>state.cardMap.get(c.id)?.period).filter(Boolean))];
+      const period=co.period || (periods.length===1?periods[0]:'');
+      return '<section class="career-chapter"><h2>'+esc(co.name)+
+        (period?'<span class="career-period">'+esc(period)+'</span>':'')+'</h2>'+projects+'</section>';
     }).join('');
-    viewMarkup(sceneHeader(session,'履历与职业选择')+rows,'career');
+    viewMarkup(sceneHeader(session,'履历与职业选择')+
+      '<p class="career-lead">按经历核对自己负责的事和做过的决定。点开项目，仍在这场面试里阅读。</p>'+
+      (rows || '<p>暂时没有收录项目。可以先在对话里准备这轮问题。</p>'),'career');
   }
+
 
   function interviewBrief(session) {
     const brief=studyLinks.briefs?.[session.id];
@@ -1677,9 +1834,9 @@
     for (const row of rows) {
       row.plan=plan.find(project=>project.entry && entryUrl(project.entry.group,project.entry.item)===row.url);
     }
-    const context=brief?.context?'<h2>'+esc(brief.heading)+'</h2><p>'+esc(brief.context)+'</p>':'';
+    const context=brief?.context?'<h2>'+esc(brief.heading || '这轮要讲清什么')+'</h2><p>'+esc(brief.context)+'</p>':'';
     const main=rows.map(row=>'<a data-workspace-link class="brief-row" href="'+esc(row.url)+'"><strong>'+
-      esc(row.title)+'</strong><span>'+esc(row.cue)+'</span></a>'+discussionLinks(row.plan,'brief-issue')).join('');
+      esc(row.title)+'</strong><span>'+esc(row.cue)+'</span>'+notesIcon('go')+'</a>'+discussionLinks(row.plan,'brief-issue')).join('');
     const also=(brief?.also || []).filter(([id])=>state.cardMap.has(id))
       .map(([id,label])=>'<a class="text-action" data-workspace-link href="'+esc(caseProjectUrl(session,id))+'">'+
         esc(label)+'</a>').join('');
@@ -1721,6 +1878,11 @@
 
   function renderStudyPage() {
     const session=book.current;
+    if (isMob()) {
+      mobHeadKicker.textContent='面试备战';
+      mobHeadTitle.textContent=book.route==='all'?'全部面试':sessionTitle(session);
+      mobHeadActs.innerHTML='';
+    }
     if (!session || book.route==='all') return renderAllSessions();
     if (book.route==='project') return renderCaseProject(session);
     if (book.route==='career') return renderCareer(session);
@@ -1732,10 +1894,14 @@
         '</strong>'+sourceLink(check.source,metricLabel(check))+'</div>').join('')+'</section>' : '';
     const link=home ? studyLink(entryUrl(home.group,home.item)+'?notes=1','完整备战笔记','text-action'):'';
     viewMarkup(sceneHeader(session)+main+checks+
-      '<section class="study-more"><div class="list-title"><h2>履历与取舍</h2>'+studyLink(studyUrl(session)+'/career','查看职业经历','text-action')+'</div>'+
+      '<section class="study-more"><div class="list-title"><h2>相关经历</h2>'+studyLink(studyUrl(session)+'/career','履历与职业选择 →','text-action')+'</div>'+
       '<div class="evidence-links"></div></section>'+(link?'<footer class="study-end">'+link+'</footer>':''),'study');
     const more=appEl.querySelector('.study-more');
     more.querySelector('.evidence-links').innerHTML=careerEvidence()+evidenceLinks(info.evidence || []);
+    if (!more.querySelector('.evidence-links a')) {
+      more.querySelector('h2').remove();
+      more.classList.add('only-link');
+    }
     if (info.debrief) more.insertAdjacentHTML('afterend','<div class="case-debrief"><h2>面后回看</h2><span>'+
       retrospectiveEvidence(info.debrief)+'</span></div>');
   }
@@ -1872,7 +2038,9 @@
       studyLink(target+'/question/'+ch.id,book.byGroup.has(group.id)?questionName(ch):faqNavLabel(ch),'text-action',ch.title)).join('');
     const direct=menu && related && book.byGroup.has(group.id) ? '<strong>'+esc(title)+'</strong>' : studyLink(target,title,'guide-title');
     return '<article class="guide-row"><div>'+direct+
-      '<span>'+esc(label)+'</span></div>'+(menu ? '<div class="guide-links">'+menu+'</div>':'')+'</article>';
+      '<span>'+esc(label)+'</span></div>'+
+      (item.goal && menu?'<p class="topic-purpose">'+esc(item.goal)+'</p>':'')+
+      (menu ? '<div class="guide-links">'+menu+'</div>':'')+'</article>';
   }
   function renderLibrary(related=null) {
     const groups=state.data.faq.groups;
@@ -1901,6 +2069,7 @@
     const heading = (entry) => entry.title.replace(/^[一二三四五]、|^项目 \d+：|科技有限公司|【|】/g,'')
       .replace(/（.*?）| · .+| ｜ .+/g,'');
     const directory = document.createElement('nav');
+    directory.innerHTML='<div class="rail-label">简历目录</div>';
     directory.className = 'resume-directory';
     directory.setAttribute('aria-label','按简历顺序复习');
     for (const section of doc.sections) {
@@ -1908,11 +2077,17 @@
       button.type='button';
       button.textContent=heading(section);
       button.title=section.title;
-      if (/工作经历|项目经历|教育经历|个人优势|基本信息/.test(section.title)) button.className='resume-chapter';
+      if (document.getElementById(section.id)?.tagName==='H2') button.className='resume-chapter';
       button.dataset.sectionId=section.id;
       button.onclick=()=>{
         const h = document.getElementById(section.id);
-        if (h) mainWrap.scrollTop+=h.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top-89;
+        if (h) {
+          const top=(appEl.querySelector('.resume-tools')?.offsetHeight || 58)+12;
+          mainWrap.scrollTop+=h.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top-top;
+          directory.querySelectorAll('button').forEach(b=>b.classList.toggle('is-current',b===button));
+          h.tabIndex=-1;
+          h.focus({preventScroll:true});
+        }
       };
       directory.append(button);
     }
@@ -1924,7 +2099,7 @@
   function updateResumeSection() {
     const buttons = [...sbNav.querySelectorAll('[data-section-id]')];
     if (!buttons.length) return;
-    const active = buttons.filter(b=>document.getElementById(b.dataset.sectionId)?.getBoundingClientRect().top<=107).at(-1);
+    const active=buttons.filter(b=>document.getElementById(b.dataset.sectionId)?.getBoundingClientRect().top<=107).at(-1) || buttons[0];
     if (!active || active.classList.contains('is-current')) return;
     for (const b of buttons) b.classList.toggle('is-current',b===active);
     const box=sbNav.getBoundingClientRect(), current=active.getBoundingClientRect();
@@ -1943,50 +2118,131 @@
     return '<a class="study-source wb-inline" href="'+esc(referenceHref(node))+'" data-ref-go="'+esc(id)+'" '+citationDescriptionAttr()+'="'+esc(node.title)+'">'+esc(label)+'</a>';
   }
 
+  function resumeSwitcher(doc) {
+    const docs=state.data.resumes;
+    if (docs.length===1) return '<strong class="cv-single" id="resume-choice">'+esc(resumeLabel(doc))+'</strong>';
+    const many=docs.length>4 || docs.some(d=>resumeLabel(d).length>14) ||
+      docs.reduce((n,d)=>n+resumeLabel(d).length,0)>34;
+    const options=docs.map(d=>'<button type="button" data-version="'+esc(d.id)+'" aria-pressed="'+
+      (doc.id===d.id)+'">'+(many?notesIcon('yes'):'')+'<span>'+esc(resumeLabel(d))+'</span></button>').join('');
+    const group='<div class="cv-options" role="group" aria-label="切换简历版本">'+options+'</div>';
+    return many?'<details id="resume-choice" class="cv-more"><summary aria-label="切换简历版本，当前为'+esc(resumeLabel(doc))+
+      '"><span>'+esc(resumeLabel(doc))+'</span>'+notesIcon('down')+'</summary>'+group+'</details>':
+      '<div id="resume-choice" class="cv-versions">'+group+'</div>';
+  }
+
+  function bindResumeSwitcher() {
+    const picker=appEl.querySelector('#resume-choice');
+    const buttons=[...picker.querySelectorAll('[data-version]')];
+    if (!buttons.length) return;
+    const trigger=picker.querySelector('summary');
+    if (trigger) {
+      picker.onkeydown=e=>{
+        if (e.key==='Escape' && picker.open) {
+          e.preventDefault();
+          e.stopPropagation();
+          picker.open=false;
+          trigger.focus({preventScroll:true});
+        } else if (e.target===trigger && e.key==='ArrowDown') {
+          e.preventDefault();
+          picker.open=true;
+          buttons.find(b=>b.getAttribute('aria-pressed')==='true').focus();
+        }
+      };
+      picker.onfocusout=e=>{if (e.relatedTarget && !picker.contains(e.relatedTarget)) picker.open=false;};
+    }
+    buttons.forEach((button,i)=>{
+      button.onkeydown=e=>{
+        const key=e.key;
+        if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(key)) return;
+        const n=buttons.length;
+        const next=key==='Home'?0:key==='End'?n-1:(i+(['ArrowLeft','ArrowUp'].includes(key)?-1:1)+n)%n;
+        e.preventDefault();
+        if (trigger) buttons[next].focus();
+        else buttons[next].click();
+      };
+      button.onclick=()=>{
+        const id=button.dataset.version;
+        if (desk.resumeId!==id) {
+          desk.resumeChoices.set(desk.group,id);
+          if (book.current) {
+            const key='case.'+book.current.id;
+            writePreference(key,{...(readPreference(key) || {}),resume:id});
+          }
+          selectResume({id});
+        } else if (trigger) picker.open=false;
+        appEl.querySelector('#resume-choice summary,#resume-choice [aria-pressed=true]')?.focus({preventScroll:true});
+      };
+    });
+  }
+  document.addEventListener('pointerdown',e=>{
+    const picker=appEl.querySelector('.cv-more[open]');
+    if (picker && !picker.contains(e.target)) picker.open=false;
+  });
+
   function renderResumeStudy(doc) {
-    appEl.innerHTML = `
-      <header class="resume-tools">
-        <label for="resume-choice">简历版本</label>
-        <select id="resume-choice">${state.data.resumes.map(r =>
-          '<option value="'+esc(r.id)+'"'+(r.id===doc.id?' selected':'')+'>'+esc(resumeLabel(r))+'</option>').join('')}</select>
-        <span>${esc(resumeCaption(doc))}</span>
-      </header>
-      <article class="resume-view">${doc.html}</article>`;
-    renderResumeDirectory(doc);
-    document.getElementById('resume-choice').onchange = e => {
-      desk.resumeChoices.set(desk.group,e.target.value);
-      if (book.current) {
-        const key='case.'+book.current.id;
-        writePreference(key,{...(readPreference(key) || {}),resume:e.target.value});
-      }
-      selectResume({id:e.target.value});
-    };
     const scene=book.current && desk.lastVisit.has(desk.group) ? book.current : null;
-    appEl.querySelectorAll('.resume-jump-row').forEach(row=>{
-      const label=row.querySelector('.resume-jump-lbl');
-      if (label) label.textContent=scene ? '本场查看' : '查看项目';
+    const scope=scene?sessionTitle(scene):demo?'工作台示例':'个人资料库';
+    const caption=resumeCaption(doc,scene);
+    viewMarkup('<div class="cv-page">'+
+      '<header class="cv-heading"><div class="reader-overline">'+esc(scope)+'</div>'+
+      '<h1>'+(scene?'本场简历':demo?'简历示例':'我的简历')+'</h1></header>'+
+      '<div class="resume-tools">'+resumeSwitcher(doc)+'</div>'+
+      (caption?'<p class="cv-caption">'+esc(caption)+'</p>':'')+
+      '<article class="resume-view">'+doc.html+'</article></div>','resume');
+    const article=appEl.querySelector('.resume-view');
+    // Group the supplied headings, paragraphs and links without rewriting the text.
+    let section;
+    for (const node of [...article.children]) {
+      if (node.matches('h2,h3') && node.id) {
+        section=document.createElement('section');
+        section.className=node.tagName==='H2'?'cv-chapter':'cv-entry';
+        section.setAttribute('aria-labelledby',node.id);
+        article.append(section);
+      }
+      if (section) section.append(node);
+    }
+    bindResumeSwitcher();
+    if (!isMob()) renderResumeDirectory(doc);
+    else {
+      mobHeadKicker.textContent=scope;
+      mobHeadTitle.textContent=resumeLabel(doc);
+      mobHeadActs.innerHTML='';
+    }
+    article.querySelectorAll('.resume-jump-row').forEach(row=>{
       const seen=new Set();
+      const section=row.closest('.cv-entry,.cv-chapter');
+      const heading=section?.querySelector('h2,h3')?.textContent.trim();
       for (const button of row.querySelectorAll('[data-jump-card]')) {
         const {cardId,tabId}=resolveCardTarget(button.dataset.jumpCard,button.dataset.jumpTab || '');
         const tab=tabId || state.cardMap.get(cardId)?.tabs?.[0]?.id || '';
-        const href=scene ? caseProjectUrl(scene,cardId,tab) : '#'+cardId+(tab?'/tab/'+tab:'');
-        if (seen.has(href)) {
-          button.remove();
-          continue;
-        }
+        const inScene=scene && !isMob();
+        const href=inScene ? caseProjectUrl(scene,cardId,tab) : '#'+cardId+(tab?'/tab/'+tab:'');
+        if (seen.has(href)) { button.remove(); continue; }
         seen.add(href);
         const link=document.createElement('a');
         link.className=button.className;
         link.setAttribute('href',href);
         link.setAttribute('data-workspace-link','');
         link.setAttribute('data-continue','');
-        link.textContent=button.textContent.trim().replace(/\s*↗$/, '');
-        if (scene && preparedPage(scene,cardId,tab)) link.classList.add('resume-project');
+        const title=button.textContent.trim().replace(/\s*↗$/, '');
+        const text=title===heading ? (inScene?'在本场复习':'查看项目') : title;
+        link.setAttribute('aria-label',(inScene?'在本场复习':'查看项目')+'，'+title);
+        link.innerHTML=notesIcon('project')+'<span>'+esc(text)+'</span>'+notesIcon('go');
+        if (inScene && preparedPage(scene,cardId,tab)) link.classList.add('resume-project');
+        if (isMob()) link.onclick=e=>{
+          if (!isOrdinaryClick(e)) return;
+          e.preventDefault();
+          selectCard(cardId,{tabId,fromResume:true});
+        };
         button.replaceWith(link);
       }
+      if (section) section.append(row);
     });
-    addResumeNotes(appEl.querySelector('.resume-view'));
+    addResumeNotes(article);
+    if (!isMob()) updateResumeSection();
   }
+
 
   // Reading aids are calculated from the current source. Never put a warning,
   // search term or inferred value back into an editable field.
@@ -2106,7 +2362,7 @@
     else if (caseProjectOpen()) target=caseProjectUrl(book.current,book.project.id,book.project.tab);
     else if (state.view === 'library') target='#questions';
     else if (state.view === 'resume') {
-      target = '#resume'+(!isMob() && desk.resumeId ? '/'+desk.resumeId : '');
+      target = '#resume'+(desk.resumeId ? '/'+desk.resumeId : '');
     } else if (state.view === 'faq') {
       if (state.faqFilterCardId) target = '#faq/card/' + encodeURIComponent(state.faqFilterCardId);
       else if (state.activeFaqGroup && state.activeFaqGroup !== 'all') {
@@ -2543,7 +2799,7 @@
   function selectResume(opts = {}) {
     rememberReading();
     const doc = selectedResume(opts.id || (state.cameFromResume && opts.restoreScroll ? desk.resumeId : ''));
-    if (doc && !isMob()) desk.resumeId = doc.id;
+    if (doc) desk.resumeId = doc.id;
     closeAllOverlays();
     const restorePos = Boolean(opts.restoreScroll);
     state.view = 'resume';
@@ -2753,9 +3009,15 @@
     const wasFaq = Boolean(sbNav.querySelector('.faq-nav-wrap'));
     const navCoreHtml = isFaq ? buildFaqNavHTML() : buildNavHTML();
     const before=sbNav.dataset.navKey;
-    const key=area()+(area()==='prep'?'/'+book.current?.id+'/'+(book.route==='all'?'list':'scene'):'');
+    const key=state.view==='start'?'guide':area()+(area()==='prep'?'/'+book.current?.id+'/'+(book.route==='all'?'list':'scene'):'');
     sbNav.dataset.navKey=key;
     sbNav.innerHTML=area()==='prep'?studySide(book.current):area()==='faq'?questionDirectory():buildNavHTML();
+    if (!isMob() && state.view==='catalog') {
+      sbNav.innerHTML='<div class="rail-empty">'+notesIcon('project')+'这里会列出收录的项目</div>';
+    }
+    if (state.view==='start' && !isMob()) {
+      sbNav.insertAdjacentHTML('afterbegin',guideOutline()+'<div class="rail-label sample-tree">示例项目</div>');
+    }
     bindProjectTrigger();
     if (state.view === 'card' && !isMob()) {
       // The last few companies together may be shorter than the viewport.
@@ -2769,7 +3031,15 @@
       }
     }
     sbNav.setAttribute('aria-label',({prep:'面试备战目录',faq:'常见问题与通用方法',resume:'简历目录',cards:'公司与业务导航'})[area()]);
-    mobNav.innerHTML = buildMobDirModesHTML() + navCoreHtml;
+    const localCommands=demo?'':'<div class="phone-tools">'+
+      '<button type="button" data-conversation>对话开场白</button><button type="button" data-materials>材料箱</button>'+
+      '<button type="button" data-progress>备战总账</button></div>';
+    const guideButton=demo ? '<button type="button" class="mobile-guide-link" data-guide data-go="start">'+notesIcon('guide')+'使用指南</button>' :
+      '<button type="button" class="mobile-guide-link" data-guide data-sample>'+notesIcon('guide')+'使用指南</button>';
+    mobNav.innerHTML=buildMobDirModesHTML()+localCommands+(state.view==='start'?guideOutline():guideButton)+
+      '<button type="button" class="mobile-guide-link" data-go="prep">'+notesIcon('interview')+'全部面试</button>'+navCoreHtml;
+    mobNav.querySelectorAll('.phone-tools button,[data-go="prep"]').forEach(b=>b.addEventListener('click',()=>closeDirSheet(false)));
+    mobNav.querySelector('[data-guide]')?.addEventListener('click',()=>closeDirSheet(false));
     sbNav.scrollTop = key!==before ? 0 : prevSbScroll;
     mobNav.scrollTop = isFaq && !wasFaq ? 0 : prevMobScroll;
 
@@ -2779,8 +3049,8 @@
         dirSheetKicker.textContent = `${faq?.faq_count || 0} 道常见问题 · ${faq?.topic_count || 0} 个方法论专题`;
         dirSheetTitle.textContent = '选择问题或专题';
       } else {
-        dirSheetKicker.textContent = '全量目录 · 公司与业务';
-        dirSheetTitle.textContent = '切换业务卡';
+        dirSheetKicker.textContent = state.view==='start'?'面试手记':'工作总表';
+        dirSheetTitle.textContent = state.view==='start'?'使用指南与示例项目':'选择项目';
       }
     }
 
@@ -3198,11 +3468,11 @@
       <div class="de-hint-card" data-hint-card="${esc(hk)}">
         <div class="de-hint-head">问号词条 [[${esc(hk)}]]</div>
         <label class="de-field">
-          <span class="de-lbl"><span>浮层标题</span><span class="de-count" data-vlen-for="hint::${esc(hk)}::title">${visualLen(hTitle)}/${htLim}</span></span>
+          <span class="de-lbl"><span>问号里的标题</span><span class="de-count" data-vlen-for="hint::${esc(hk)}::title">${visualLen(hTitle)}/${htLim}</span></span>
           <input type="text" class="de-input" name="hint::${esc(hk)}::title" value="${esc(hTitle)}" spellcheck="false">
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>浮层详情（追问细则/清单/案例，支持 - 分点、缩进两空格写二/三级列表、**加粗**）</span><span class="de-count" data-vlen-for="hint::${esc(hk)}::body_text">${bodyVisualLen(hBody)}/${hbLim}</span></span>
+          <span class="de-lbl"><span>解释、例子或补充步骤</span><span class="de-count" data-vlen-for="hint::${esc(hk)}::body_text">${bodyVisualLen(hBody)}/${hbLim}</span></span>
           <textarea class="de-textarea" name="hint::${esc(hk)}::body_text" rows="${isFaqChild ? 4 : 3}" spellcheck="false">${esc(hBody)}</textarea>
         </label>
       </div>
@@ -3365,8 +3635,8 @@
       return `
         <div class="de-hints-sec" data-de-hints-sec>
           <div class="de-hints-bar">
-            <span class="de-hints-lbl">词条问号详情（在上方正文用 [[词名]] 标记后可在此编辑浮层内容）</span>
-            <button type="button" class="de-hints-sync" data-de-sync-hints>同步正文 [[词]]</button>
+            <span class="de-hints-lbl">词旁的问号说明</span>
+            <button type="button" class="de-hints-sync" data-de-sync-hints>从正文更新词条</button>
           </div>
           <div class="de-hints-list" data-de-hints-list>${cardsHtml}</div>
         </div>
@@ -3378,7 +3648,7 @@
       const curLead = existing?.fields?.lead?.after ?? meta.before.lead;
       fieldsHtml = `
         <label class="de-field">
-          <span class="de-lbl"><span>总背景 / 整体脉络（常驻标题下方，支持 **加粗**）</span><span class="de-count" data-vlen-for="lead">${visualLen(curLead)} 视觉字</span></span>
+          <span class="de-lbl"><span>标题下的项目介绍</span><span class="de-count" data-vlen-for="lead">${visualLen(curLead)} 字</span></span>
           <textarea class="de-textarea" name="lead" rows="3" spellcheck="false">${esc(curLead)}</textarea>
         </label>
       `;
@@ -3386,7 +3656,7 @@
       const curOv = existing?.fields?.overview?.after ?? meta.before.overview;
       fieldsHtml = `
         <label class="de-field">
-          <span class="de-lbl"><span>段落总览</span><span class="de-count" data-vlen-for="overview">${visualLen(curOv)} 视觉字</span></span>
+          <span class="de-lbl"><span>段落介绍</span><span class="de-count" data-vlen-for="overview">${visualLen(curOv)} 字</span></span>
           <textarea class="de-textarea" name="overview" rows="3" spellcheck="false">${esc(curOv)}</textarea>
         </label>
       `;
@@ -3395,10 +3665,10 @@
       const curGoal = existing?.fields?.goal?.after ?? meta.before.goal;
       const tMax = meta.isFaqTopic ? 65 : 20;
       const gMax = meta.isFaqTopic ? 220 : 95;
-      const tLbl = meta.isFaqTopic ? '专题大题（自然面试问法）' : '主干标题';
+      const tLbl = meta.isFaqTopic ? '专题标题' : '小节标题';
       const gLbl = meta.isFaqTopic
-        ? '一句话总主线（折叠与展开时常驻大题下方，串联各分节脉络）'
-        : '主干说明（极简交代解决的问题与子项关系，可用（…）列举）';
+        ? '标题下的简介'
+        : '简要说明这部分要解决的问题';
       fieldsHtml = `
         <label class="de-field">
           <span class="de-lbl"><span>${tLbl}</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/${tMax}</span></span>
@@ -3415,15 +3685,15 @@
       const curBody = existing?.fields?.body_text?.after ?? meta.before.body_text;
       fieldsHtml = `
         <label class="de-field">
-          <span class="de-lbl"><span>分节问句标题（独占第一行，兼容自然问句、圆括号与 ＋ 号）</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/65</span></span>
+          <span class="de-lbl"><span>这一节的问题</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/65</span></span>
           <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>分节开头总起段（独占第二行常驻简介，展开本节时不消失，支持 **加粗**）</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/360</span></span>
+          <span class="de-lbl"><span>这一节的简短回答</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/360</span></span>
           <textarea class="de-textarea" name="cue" rows="3" spellcheck="false">${esc(curCue)}</textarea>
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>分节展开列表（顺接在上方总起段下，支持 1. / - 多级列表、**加粗**、[[词名]] 挂项目案例问号）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)}/3500</span></span>
+          <span class="de-lbl"><span>展开后显示的内容</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)}/3500</span></span>
           <textarea class="de-textarea is-body" name="body_text" rows="10" spellcheck="false">${esc(curBody)}</textarea>
         </label>
         ${buildHintsEditorSection(curBody)}
@@ -3434,15 +3704,15 @@
       const curBody = existing?.fields?.body_text?.after ?? meta.before.body_text;
       fieldsHtml = `
         <label class="de-field">
-          <span class="de-lbl"><span>面试问题（面试官常问的自然问法）</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/42</span></span>
+          <span class="de-lbl"><span>面试官的问题</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/42</span></span>
           <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>破题提纲（先正面点明是什么与核心作用，再用完整人话列由哪几部分组成或怎么搭）</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/105</span></span>
+          <span class="de-lbl"><span>先说结论和判断依据</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/105</span></span>
           <textarea class="de-textarea" name="cue" rows="2" spellcheck="false">${esc(curCue)}</textarea>
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>展开回答（上方一段核心定位与作用/设计目的 ＋ 空一行后用 - 分点，缩进两空格可写二/三级列表，支持 [[词名]]）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)}/520</span></span>
+          <span class="de-lbl"><span>完整回答</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)}/520</span></span>
           <textarea class="de-textarea is-body" name="body_text" rows="6" spellcheck="false">${esc(curBody)}</textarea>
         </label>
         ${buildHintsEditorSection(curBody)}
@@ -3453,11 +3723,11 @@
       const maxTitle = curTitle.includes('｜') ? 20 : 18;
       fieldsHtml = `
         <label class="de-field">
-          <span class="de-lbl"><span>条目标题</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/${maxTitle}</span></span>
+          <span class="de-lbl"><span>标题</span><span class="de-count" data-vlen-for="title">${visualLen(curTitle)}/${maxTitle}</span></span>
           <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>直出正文（直出＋抽屉型，支持 - 分点、**加粗**、[[词名]] 挂问号）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)} 视觉字</span></span>
+          <span class="de-lbl"><span>正文</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)} 字</span></span>
           <textarea class="de-textarea is-body" name="body_text" rows="5" spellcheck="false">${esc(curBody)}</textarea>
         </label>
         ${buildHintsEditorSection(curBody)}
@@ -3473,29 +3743,36 @@
           <input type="text" class="de-input" name="title" value="${esc(curTitle)}" spellcheck="false">
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>折叠简介（目的/卡点先行＋核心抓手，至多 2 处逗号/分号）</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/70</span></span>
+          <span class="de-lbl"><span>收起时显示的提示</span><span class="de-count" data-vlen-for="cue">${visualLen(curCue)}/70</span></span>
           <textarea class="de-textarea" name="cue" rows="2" spellcheck="false">${esc(curCue)}</textarea>
         </label>
         <label class="de-field">
-          <span class="de-lbl"><span>展开正文（支持 - / 1. 分点、缩进两空格写二/三级列表、**加粗**、[[词名]] 挂问号）</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)} 视觉字</span></span>
+          <span class="de-lbl"><span>展开后显示的正文</span><span class="de-count" data-vlen-for="body_text">${bodyVisualLen(curBody)} 字</span></span>
           <textarea class="de-textarea is-body" name="body_text" rows="5" spellcheck="false">${esc(curBody)}</textarea>
         </label>
         ${buildHintsEditorSection(curBody)}
       `;
     }
 
+    const fieldTitle=meta.targetType==='lead' ? '项目介绍' : meta.targetType==='overview'?'段落介绍':
+      [...new Set([meta.sectionLabel,meta.targetLabel].filter(Boolean))].join(' · ') || '这段内容';
     return `
       <form class="draft-editor" data-draft-form="${esc(key)}">
         <div class="de-head">
-          <span class="de-head-title">原位改稿 · ${esc(meta.sectionLabel || '')}${meta.targetLabel ? ` · ${esc(meta.targetLabel)}` : ''}</span>
-          <span class="de-head-hint">仅存草稿箱，不改正式库 · ⌘Enter 暂存</span>
+          <span class="de-head-title">修改${esc(fieldTitle)}</span>
+          <span class="de-head-hint">${/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} Enter 暂存</span>
         </div>
         ${fieldsHtml}
+        <details class="editor-format">
+          <summary>字数和排版说明</summary>
+          <p>长度按页面显示宽度估算，标题和简介保持简短。正文里可以用 <code>**文字**</code> 加粗，用 <code>- </code> 或 <code>1. </code> 分点，子项缩进两个空格。</p>
+          ${fieldsHtml.includes('data-de-sync-hints')?'<p>要加问号时，用 <code>[[词名]]</code> 标出正文中的词，点「从正文更新词条」，再补充解释。</p>':''}
+        </details>
         <label class="de-field">
-          <span class="de-lbl"><span>给 AI 的批注（可选：哪里觉得有 AI 味 / 为什么这么改）</span></span>
-          <input type="text" class="de-input is-note" name="note" value="${esc(noteVal)}" placeholder="例如：原句太书面、想把人工兜底说更直白…" spellcheck="false">
+          <span class="de-lbl"><span>给助手的备注（可选）</span></span>
+          <input type="text" class="de-input is-note" name="note" value="${esc(noteVal)}" placeholder="例如，希望保留这句原话，补一下我和门店的分工" spellcheck="false">
         </label>
-        <div class="de-err" data-de-err hidden></div>
+        <div class="de-err" role="alert" data-de-err hidden></div>
         <div class="de-actions">
           <button type="submit" class="de-btn is-primary" data-de-save>暂存草稿</button>
           <button type="button" class="de-btn" data-de-cancel>取消</button>
@@ -4838,9 +5115,9 @@
         tabId: editCtx.tabId,
         tabLabel: editCtx.tabLabel,
         sectionId: '_header',
-        sectionLabel: '总背景',
+        sectionLabel: '项目介绍',
         targetType: 'lead',
-        targetLabel: '总背景',
+        targetLabel: '项目介绍',
         before: { lead: beforeText, lead_html: rawLead || '' },
       });
       if (state.editMode) draft = getDraftForKey(key);
@@ -5224,7 +5501,7 @@
         <div class="sec-row">
           <span class="sec-head-left">
             <span class="sec-lbl">${esc(sec.label)}</span>
-            ${isPendingRewrite ? '<span class="sec-pending-badge" title="按块推进中：本板块暂留旧版底稿，待前置板块确认后本轮重构">待本轮重构 · 旧稿留底</span>' : ''}
+            ${isPendingRewrite ? '<span class="sec-pending-badge" title="这部分还没整理，保留上一次的内容">待整理 · 当前原文</span>' : ''}
           </span>
           <span class="sec-head-right">
             ${isPendingRewrite ? `<button type="button" class="sec-act is-pending-toggle" data-toggle-pending-sec aria-expanded="${String(pendingOpen)}">${pendingOpen ? '收起旧稿' : '查看旧稿'}</button>` : ''}
@@ -5626,7 +5903,11 @@
     const btn = sec.querySelector('[data-expand-sec]');
     if (!btn) return;
     const leaves = sectionLeaves(sec);
-    btn.textContent = leaves.length && leaves.every(l => l.classList.contains('is-open')) ? '全部收起' : '全部展开';
+    const expanded=leaves.length>0 && leaves.every(l=>l.classList.contains('is-open'));
+    btn.textContent=(leaves.length>1?'全部':'')+(expanded?'收起':'展开');
+    btn.setAttribute('aria-expanded',String(expanded));
+    const label=sec.querySelector('.sec-lbl')?.textContent;
+    if (label) btn.setAttribute('aria-label',btn.textContent+' · '+label);
   }
 
   function sectionLeaves(sec) {
@@ -5635,7 +5916,7 @@
 
   function renderSourceDocs(docs = []) {
     return docs.length ? `
-      ${isMob()?'<section class="card-drafts-strip"><div class="card-drafts-lbl">深入钻取 · 关联工作底稿</div>':
+      ${isMob()?'<section class="card-drafts-strip"><div class="card-drafts-lbl">关联底稿</div>':
         '<details class="card-drafts-strip source-docs"><summary>关联底稿（'+docs.length+'）</summary>'}
         <div class="card-drafts-list">
           ${docs.map(d => `<button type="button" class="detail-link" data-open-doc="${esc(d.id)}">底稿：${esc(d.title)} ↗</button>`).join('')}
@@ -5662,7 +5943,7 @@
     const editToggleBtn = `<button type="button" class="meta-action-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" id="btn-toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${editBtnLabel}</span></button>`;
     const draftBannerHtml = state.editMode ? `
       <div class="draft-banner" role="status">
-        <span class="draft-banner-txt">改稿模式 · 点任意条目右侧「改」原位调整，仅暂存本地草稿箱、不改正式库${cardDrafts ? `（本卡已暂存 ${cardDrafts} 处）` : ''}</span>
+        <span class="draft-banner-txt">${demo?'这是示例。点段落旁的「改」试写，刷新后还原。':'点段落旁的「改」。暂存后，回到对话告诉助手要收录哪一句。'}${cardDrafts ? `（已暂存 ${cardDrafts} 处）` : ''}</span>
         <div class="draft-banner-acts">
           <button type="button" class="draft-banner-btn" id="btn-open-drafts-diff">查看差异${totalDrafts ? ` (${totalDrafts})` : ''}</button>
         </div>
@@ -5692,7 +5973,7 @@
     const draftsFooter = renderSourceDocs(docs);
 
     const pagerHtml = `
-      <nav class="card-pager" aria-label="相邻业务卡切换">
+      <nav class="card-pager" aria-label="相邻项目">
         <button type="button" class="pager-btn" ${prevCard ? `data-jump-card="${esc(prevCard.card_id)}"` : 'disabled'}>
           <span aria-hidden="true">←</span>
           <span class="pager-txt">${prevCard ? esc(prevCard.title) : '已是第一张'}</span>
@@ -6160,7 +6441,7 @@
         jump.setAttribute('data-workspace-link','');
         jump.setAttribute('data-reading-link','');
       }
-      jump.innerHTML='<span>'+esc(entry.question.review_source_only ? '原卡定位' : entry.label)+'</span><strong>'+esc(entry.question.title)+'</strong>';
+      jump.innerHTML='<span>'+esc(entry.question.review_source_only ? '查看项目原文' : entry.label)+'</span><strong>'+esc(entry.question.title)+'</strong>';
       const note=issues.find(n=>n.question===entry.question.id);
       if (note) jump.insertAdjacentHTML('beforeend',discussionNote(note));
       if (isMob()) jump.onclick = e => {
@@ -6298,7 +6579,7 @@
     const editToggleBtn = `<button type="button" class="meta-action-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" id="btn-toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${editBtnLabel}</span></button>`;
     const draftBannerHtml = state.editMode ? `
       <div class="draft-banner" role="status">
-        <span class="draft-banner-txt">改稿模式 · 点任意问题右侧「改」即可原位调整题干、破题提纲或展开答法${faqDrafts ? `（常见问题已暂存 ${faqDrafts} 处）` : ''}</span>
+        <span class="draft-banner-txt">点问题旁的「改」，修改问题、提示或完整回答。${faqDrafts ? `（常见问题已暂存 ${faqDrafts} 处）` : ''}</span>
         <div class="draft-banner-acts">
           <button type="button" class="draft-banner-btn" id="btn-open-drafts-diff">查看差异${totalDrafts ? ` (${totalDrafts})` : ''}</button>
         </div>
@@ -6606,38 +6887,13 @@
   }
 
   function renderResumeView() {
-    delete appEl.dataset.cardId;
-    const doc = selectedResume(desk.resumeId);
-    if(!doc && !isMob())return viewMarkup('<h1>还没有简历</h1><p>把想用的版本交给 Agent。暂时没有简历也能先整理经历。</p>','resume');
-    if (doc && !isMob()) return renderResumeStudy(doc);
-    mobHeadKicker.textContent = '三层钻取 · 顶层简历视角';
-    mobHeadTitle.textContent = '简历';
-    mobHeadActs.innerHTML = '';
-
-    appEl.innerHTML = `
-      <header style="margin-bottom:14px;">
-        <div class="top-meta">
-          <span class="kicker">简历层→ 点击任一项目直达对应工作总表</span>
-          <div class="top-actions">
-            <button type="button" class="meta-action-btn btn-sim-open" id="btn-sim-open">${ICO_PHONE}<span>手机预览</span></button>
-          </div>
-        </div>
-      </header>
-      <article class="resume-view">${state.data.resume.html}</article>
-    `;
-
-    bindHintTriggers();
-
-    const simBtn = document.getElementById('btn-sim-open');
-    if (simBtn) simBtn.onclick = () => {
-      closeHintOverlay(false);
-      document.body.classList.add('is-mobile-sim');
-    };
-
-    appEl.querySelectorAll('[data-jump-card]').forEach(btn => {
-      btn.onclick = () => selectCard(btn.dataset.jumpCard, { fromResume: true });
-    });
+    if (!isMob()) sbNav.replaceChildren();
+    const doc=selectedResume(desk.resumeId);
+    if (doc) return renderResumeStudy(doc);
+    viewMarkup('<section class="local-start"><h1>还没有简历</h1><p>把准备投递的简历发给你的 AI 助手。没有简历也能先聊项目。</p>'+
+      opener('请帮我整理这份简历，找出每段经历对应的项目，保留我写的原话。')+'</section>','resume');
   }
+
 
   function rerenderCardPreservingView(card, focusKey = '') {
     const prevScroll = mainWrap.scrollTop;
@@ -6786,7 +7042,7 @@
       state.activeEditKey = null;
       rerenderCardPreservingView(card);
     } catch (err) {
-      showErr(`暂存失败（已保留你的输入）：${err?.message || '请检查本地服务是否运行'}`);
+      showErr(`暂存失败，输入已保留。${err?.message || '请检查本地服务是否运行'}`);
       if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '暂存草稿'; }
     } finally {
       state.editSaving = false;
@@ -6811,7 +7067,7 @@
 
   async function clearAllDrafts() {
     if (!draftCountTotal()) return;
-    if (!window.confirm(`确定清空全部 ${draftCountTotal()} 处未落库草稿并还原正式版吗？此操作无法撤销。`)) return;
+    if (!window.confirm(`清空全部 ${draftCountTotal()} 处草稿？原文不会改变，未收录的修改将无法找回。`)) return;
     try {
       const resp = await deskFetch('/api/drafts?all=1&at='+draftToken, { method: 'DELETE' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -6831,11 +7087,11 @@
       .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
 
     const fieldNameMap = {
-      lead: '总背景',
+      lead: '项目介绍',
       overview: '段落总览',
       title: '标题',
-      cue: '外层提词',
-      goal: '主干目的',
+      cue: '收起时的提示',
+      goal: '小节说明',
       body_text: '正文',
     };
     const formatFieldLabel = fk => {
@@ -6849,19 +7105,19 @@
     dDocTabs.hidden = true;
     dToc.hidden = true;
     dMeta.hidden = false;
-    dMeta.textContent = '暂存于工作台本地 data/draft_edits.json · 不经确认绝不改写正式库';
-    dKicker.textContent = '改稿草稿箱 · 差异对照';
-    dTitle.textContent = entries.length ? `待校准草稿（${entries.length} 处）` : '当前暂无暂存草稿';
+    dMeta.textContent = demo?'示例中的改动只在当前页面保留，刷新后还原。':'暂存的内容还没写入正式记录。';
+    dKicker.textContent = '工作台 · 草稿箱';
+    dTitle.textContent = entries.length ? `待收录的修改（${entries.length} 处）` : '还没有暂存的草稿';
 
     if (!entries.length) {
       dBody.innerHTML = `<div class="dd-empty">
-        <p>目前没有未落库的改稿草稿。</p>
-        <p>在「改稿模式」下点任意条目右侧的 <strong>改</strong> 即可原位调整，改完在这里查看前后差异，并在聊天里告诉我「看下草稿」即可对比校准。</p>
+
+        <p>进入「改稿」，点要修改的段落旁边的「改」。暂存后，可以在这里对照原文和修改。</p>
       </div>`;
     } else {
       dBody.innerHTML = `
         <div class="dd-tip">
-          <span>在聊天中告诉我「看下草稿」，我会直接读取这些差异提炼你的口吻并给候选定稿，等你拍板再落库。</span>
+          <span>${demo?'在这里试着核对改前和改后的文字。个人工作台里的草稿可以交给助手收录。':'回到对话，告诉助手要收录哪几处。比如“我改了预约项目的分工，请按我刚写的收录”。'}</span>
           <button type="button" class="de-btn is-danger" id="dd-clear-all">清空全部草稿</button>
         </div>
         <div class="dd-list">
@@ -6871,14 +7127,14 @@
               <div class="dd-field">
                 <div class="dd-flbl">${esc(formatFieldLabel(fk))}</div>
                 <div class="dd-before"><span class="dd-tag">正式版</span><pre class="dd-pre">${esc(fv.before || '（空）')}</pre></div>
-                <div class="dd-after"><span class="dd-tag is-after">草稿版</span><pre class="dd-pre">${esc(fv.after || '（空）')}</pre></div>
+                <div class="dd-after"><span class="dd-tag is-after">暂存的修改</span><pre class="dd-pre">${esc(fv.after || '（空）')}</pre></div>
               </div>
             `).join('');
             return `<article class="dd-item">
               <header class="dd-item-head">
                 <div class="dd-loc">${esc(loc)}</div>
                 <div class="dd-item-acts">
-                  <button type="button" class="dd-act" data-dd-jump="${esc(e.card_id)}" data-dd-tab="${esc(e.tab_id || '')}" data-dd-key="${esc(e.key)}">定位编辑</button>
+                  <button type="button" class="dd-act" data-dd-jump="${esc(e.card_id)}" data-dd-tab="${esc(e.tab_id || '')}" data-dd-key="${esc(e.key)}">回到原处修改</button>
                   <button type="button" class="dd-act is-danger" data-dd-revert="${esc(e.key)}">还原</button>
                 </div>
               </header>
@@ -7024,13 +7280,13 @@
             } else if (fname === 'body_text') {
               counter.textContent = isFaqField
                 ? `${bodyVisualLen(rawVal)}/520`
-                : (isFaqChild ? `${bodyVisualLen(rawVal)}/3500` : `${bodyVisualLen(rawVal)} 视觉字`);
+                : (isFaqChild ? `${bodyVisualLen(rawVal)}/3500` : `${bodyVisualLen(rawVal)} 字`);
             } else if (/^hint::.+?::title$/.test(fname)) {
               counter.textContent = `${visualLen(rawVal)}/${isFaqChild ? 60 : 24}`;
             } else if (/^hint::.+?::body_text$/.test(fname)) {
               counter.textContent = `${bodyVisualLen(rawVal)}/${isFaqChild ? 800 : 260}`;
             } else {
-              counter.textContent = `${visualLen(rawVal)} 视觉字`;
+              counter.textContent = `${visualLen(rawVal)} 字`;
             }
           });
         });
@@ -7154,12 +7410,13 @@
     });
 
     appEl.querySelectorAll('[data-expand-sec]').forEach(btn => {
+      syncSectionToggleLabel(btn.closest('.sec-block'));
       btn.onclick = () => {
         const sec = btn.closest('.sec-block');
         const leaves = sectionLeaves(sec);
         const anyClosed = leaves.some(l => !l.classList.contains('is-open'));
         leaves.forEach(l => setAnswerOpen(l, anyClosed));
-        btn.textContent = anyClosed ? '全部收起' : '全部展开';
+        syncSectionToggleLabel(sec);
       };
     });
 
@@ -7813,6 +8070,67 @@
       Number(b.titleHit)-Number(a.titleHit) || b.score-a.score);
   }
 
+  function documentExcerpt(hit,query) {
+    const doc=state.data.docs_meta?.find(item=>item.id===hit.doc_id);
+    if (!doc?.html) return hit.snippet;
+    const fragment=document.createElement('template');
+    fragment.innerHTML=doc.html;
+    const contains=text=>text.toLowerCase().includes(query.toLowerCase());
+    // A hit in a table is only meaningful together with the row and column labels.
+    for (const table of fragment.content.querySelectorAll('table')) {
+      const headers=[...table.querySelectorAll('thead tr:last-child th')].map(cell=>cell.textContent.trim());
+      for (const row of table.querySelectorAll('tbody tr')) {
+        const cells=[...row.cells].map(cell=>cell.textContent.trim());
+        if (cells.some(contains)) return cells.map((value,i)=>i && headers[i]?headers[i]+' '+value:value).join(' · ');
+      }
+    }
+    for (const part of fragment.content.querySelectorAll('p,li,blockquote')) {
+      const text=part.textContent.replace(/\s+/g,' ').trim();
+      if (contains(text)) return text;
+    }
+    return hit.snippet;
+  }
+
+
+  // Pick whole Chinese sentences near a match whenever they fit. Avoid
+  // splitting percentages, counts and parenthesised formulas at either edge.
+  function snippetRange(text,index,length,limit) {
+    if (!limit || text.length<=limit) return [0,text.length];
+    const stop=/[。！？!?；;\n]/u;
+    const from=index, to=Math.min(text.length,index+length);
+    const breaks=[0];
+    for (let i=0;i<text.length;i++) if (stop.test(text[i])) breaks.push(i+1);
+    if (breaks.at(-1)!==text.length) breaks.push(text.length);
+    let left=breaks.findLastIndex(n=>n<=from);
+    let right=breaks.findIndex(n=>n>=to);
+    if (right<=left) right=Math.min(left+1,breaks.length-1);
+    let start=breaks[left],end=breaks[right];
+    if (end-start<=limit+24) {
+      while (start>0 || end<text.length) {
+        if (left && end-breaks[left-1]<=limit) start=breaks[--left];
+        else if (right+1<breaks.length && breaks[right+1]-start<=limit) end=breaks[++right];
+        else break;
+      }
+      return [start,end];
+    }
+    start=Math.max(start,from-Math.floor(limit*.45));
+    end=Math.min(end,Math.max(to,start+limit));
+    const cut=/[，,、。；;：:\s]/u;
+    for (let i=start;i<Math.min(start+28,from);i++) if (cut.test(text[i])) {start=i+1;break;}
+    for (let i=end-1;i>=Math.max(to,end-24);i--) if (cut.test(text[i])) {end=i;break;}
+    const unit=/[0-9.%％,／/]/;
+    while (start>0 && unit.test(text[start]) && unit.test(text[start-1])) start--;
+    while (end<text.length && unit.test(text[end-1]) && unit.test(text[end])) end++;
+    for (const [a,b] of [['（','）'],['(',')'],['【','】']]) {
+      const pre=text.lastIndexOf(a,start-1);
+      if (start && pre>=0 && pre>text.lastIndexOf(b,start-1) && start-pre<45) start=pre;
+      const next=text.indexOf(b,end);
+      if (next!==-1 && next-end<45 && text.lastIndexOf(a,end-1)>text.lastIndexOf(b,end-1)) end=next+1;
+    }
+    return [start,end];
+  }
+
+
   function markLookup(text, terms, limit=0) {
     const words=[...new Set(terms)].filter(Boolean).sort((a,b)=>b.length-a.length);
     if (!words.length) return esc(text);
@@ -7826,20 +8144,14 @@
     const re=new RegExp(patterns.join('|'),'igu');
     const matches=[...text.matchAll(re)];
     const center=matches.find(match=>/\d/.test(match[0])) || matches[0];
-    let start=0, end=text.length;
-    if (limit && end>limit) {
-      start=Math.max(0,Math.min(end-limit,(center?.index || 0)-Math.round(limit*0.5)));
-      const cut=text.lastIndexOf('。',start);
-      if (cut>=0 && start-cut<18) start=cut+1;
-      end=Math.min(end,start+limit);
-    }
-    let out=start?'…':'',cursor=start;
+    const [start,end]=snippetRange(text,center?.index || 0,center?.[0]?.length || 1,limit);
+    let out=start && !/[。！？!?；;\n]/u.test(text[start-1])?'…':'',cursor=start;
     for (const hit of matches) {
       if (hit.index<start || hit.index>=end) continue;
       out+=esc(text.slice(cursor,hit.index))+'<mark>'+esc(hit[0])+'</mark>';
       cursor=hit.index+hit[0].length;
     }
-    return out+esc(text.slice(cursor,end))+(end<text.length?'…':'');
+    return out+esc(text.slice(cursor,end))+(end<text.length && !/[。！？!?；;\n]/u.test(text[end-1])?'…':'');
   }
 
   function deskSuggestions() {
@@ -8008,8 +8320,8 @@
     const exactAnswer=desk.matches[0]?.kind==='faq' && desk.matches[0].titleHit;
     const projects=searchProjects(q).filter(row=>!exactAnswer || row.score===3);
     const hits=projects.concat(searchMethods(q),desk.matches);
-    const docs=state.draftSearchHits.map(hit=>({kind:'doc',title:hit.title,path:'关联底稿 · '+hit.tag,
-      text:hit.snippet,docHit:hit,highlights:q.split(/\s+/),full:true,exact:true}));
+    const docs=state.draftSearchHits.map(hit=>({kind:'doc',title:hit.title,path:state.cardMap.get(hit.card_id)?.title || hit.tag,
+      text:documentExcerpt(hit,q),docHit:hit,highlights:q.split(/\s+/),full:true,exact:true}));
     const all=hits.concat(docs);
     const categories=[['all','全部'],['card','工作总表'],['faq','问答与方法'],['study','面试备战'],['detail','详情'],['resume','简历'],['doc','底稿']];
     const type=r=>r.kind==='method' ? 'faq' : r.kind==='project' ? (r.prepared?'study':'card') :
@@ -8018,12 +8330,14 @@
     const options=categories.map(([id,name])=>{
       const count=id==='all'?all.length:all.filter(hit=>type(hit)===id).length;
       if (!count && id!=='all' && id!==desk.scope) return '';
-      return '<option value="'+id+'"'+(id===desk.scope?' selected':'')+'>'+name+' · '+count+'</option>';
+      return '<button type="button" data-scope="'+id+'" aria-pressed="'+(id===desk.scope)+
+        '">'+name+' <span>'+count+'</span></button>';
     }).join('');
     const nearby=visible.filter(row=>row.local).length;
     const heading=nearby?book.current.name+' · 本场优先':'搜索结果';
-    let html='<div class="lookup-controls"><strong>'+esc(heading)+'</strong>'+
-      '<select aria-label="筛选来源" id="lookup-scope">'+options+'</select></div>';
+    const focusScope=sBody.querySelector('[data-scope]:focus')?.dataset.scope;
+    let html='<div class="lookup-controls">'+
+      '<strong>'+esc(heading)+'</strong><div role="group" aria-label="筛选来源" id="lookup-scope">'+options+'</div></div>';
     html+=lookupContext(q);
     if (desk.chip) html+='<div class="lookup-help">优先显示 '+esc(desk.chip.label)+' 的相关段落</div>';
     if (/离职|离开|跳槽|去留|求职动机|转行|毕业.*产品|简历/.test(q) && desk.scope==='all') {
@@ -8031,7 +8345,7 @@
         studyLinks.career.map(([cid,title])=>'<button type="button" data-career="'+esc(cid)+'">'+esc(title)+'</button>').join('')+'</div>';
     }
     const partial=visible.length && !visible[0].full;
-    if (partial) html+='<div class="res-status">没有完整匹配，以下只命中部分关键词。</div>';
+    if (partial) html+='<div class="res-status">以下内容只包含部分关键词。</div>';
     let lastKind='';
     visible.slice(0,desk.limit).forEach((row,index)=>{
       if (index && index===nearby) html+='<h3 class="other-hits">其他资料</h3>';
@@ -8045,13 +8359,13 @@
       if (kind==='project') {
         html+='<a class="res-item search-project" href="'+esc(row.href)+'" data-result="'+index+
           '" data-case-project data-workspace-link data-continue><span class="res-item-head">'+
-          '<span class="res-tag">'+(row.prepared?'本场项目':row.local?'本场原卡':'工作总表')+'</span><span class="res-title">'+
+          '<span class="res-tag">'+(row.prepared?'本场项目':row.local?'本场项目':'工作总表')+'</span><span class="res-title">'+
           esc(title)+(row.part?' <span class="project-part">· '+esc(row.part)+'</span>':'')+
           '</span><span class="project-go">打开项目 <span aria-hidden="true">›</span></span></span></a>';
         return;
       }
       if (kind!==lastKind && (kind==='doc' || kind==='resume')) {
-        html+='<div class="lookup-caution">'+(kind==='doc'?'原始底稿 · 历史记录，口径以现行原卡为准':'简历原句 · 点击核对工作台依据')+'</div>';
+        html+='<div class="lookup-caution">'+(kind==='doc'?'项目底稿 · 回答时请用工作总表中的最新记录':'简历原句 · 点击核对工作台依据')+'</div>';
       }
       lastKind=kind;
       const label=kind==='doc'?'底稿':kind==='detail'?'详情':kind==='resume'?'简历':
@@ -8091,7 +8405,7 @@
     });
     if (visible.length>desk.limit) html+='<button type="button" class="lookup-more">继续查看 '+(visible.length-desk.limit)+' 条</button>';
     if (!visible.length && !state.draftSearchPending) {
-      html+='<div class="res-empty">'+(all.length?'这个分类没有命中，请切到“全部”。':'没有找到“'+esc(q)+'”。试试项目名加数字，或只留一个关键词。')+'</div>';
+      html+='<div class="res-empty">'+(all.length?'这个分类没有结果，试试“全部”。':'没有找到“'+esc(q)+'”。试试项目名、数字或更短的关键词。')+'</div>';
     }
     if (state.draftSearchPending) html+='<div class="res-status">正在核对 '+state.data.docs_meta.length+' 份关联底稿…</div>';
     else if (state.draftSearchError) html+='<div class="res-status">底稿暂时无法读取，其余来源可继续查阅。</div>';
@@ -8124,11 +8438,23 @@
       const row=desk.index.find(r=>r.node?.cid===button.dataset.career && r.role);
       if (row) openLookupResult({...row,highlights:[]},0);
     });
-    sBody.querySelector('#lookup-scope').onchange=e=>{
-      desk.scope=e.target.value;
-      renderDeskResults(q);
-      sInput.focus({preventScroll:true});
-    };
+    const scopes=[...sBody.querySelectorAll('#lookup-scope [data-scope]')];
+    for (const [idx,button] of scopes.entries()) {
+      button.onclick=()=>{
+        if (desk.scope!==button.dataset.scope) {
+          desk.scope=button.dataset.scope;
+          renderDeskResults(q);
+        }
+        sInput.focus({preventScroll:true});
+      };
+      button.onkeydown=e=>{
+        if (e.key!=='ArrowLeft' && e.key!=='ArrowRight') return;
+        e.preventDefault();
+        const step=e.key==='ArrowRight'?1:-1;
+        scopes[(idx+step+scopes.length)%scopes.length].focus({preventScroll:true});
+      };
+    }
+    if (keepPosition && focusScope) scopes.find(b=>b.dataset.scope===focusScope)?.focus({preventScroll:true});
     const more=sBody.querySelector('.lookup-more');
     if (more) more.onclick=()=>{ desk.limit+=30;renderDeskResults(q,true); };
     state.searchSelectedIdx=items.length ? Math.max(0,Math.min(previous,items.length-1)) : -1;
@@ -8139,11 +8465,10 @@
   function highlightSnippet(text, query) {
     const idx = text.toLowerCase().indexOf(query.toLowerCase());
     if (idx < 0) return esc(text.slice(0, 90));
-    const start = Math.max(0, idx - 26);
-    const end = Math.min(text.length, idx + query.length + 54);
-    const pre = (start > 0 ? '…' : '') + esc(text.slice(start, idx));
+    const [start,end]=snippetRange(text,idx,query.length,98);
+    const pre = (start && !/[。！？!?；;\n]/u.test(text[start-1])?'…':'') + esc(text.slice(start, idx));
     const hit = esc(text.slice(idx, idx + query.length));
-    const post = esc(text.slice(idx + query.length, end)) + (end < text.length ? '…' : '');
+    const post = esc(text.slice(idx + query.length, end)) + (end<text.length && !/[。！？!?；;\n]/u.test(text[end-1])?'…':'');
     return `${pre}<mark>${hit}</mark>${post}`;
   }
 
@@ -8161,7 +8486,7 @@
       dismissPicker();
       desk.searchArea=searchArea();
       const saved=lastSearches.get(desk.searchArea);
-      sInput.placeholder='搜项目、数字或问法，可用空格分词';
+      sInput.placeholder='搜项目、数字或问题，用空格分开关键词';
       sInput.value=saved?.query || '';
       desk.scope=saved?.scope || 'all';
       desk.chip=saved?.chip || null;
@@ -8191,6 +8516,30 @@
         else el.scrollIntoView({block:'nearest'});
       }
     });
+  }
+
+  // Search still matches the same index. Compose its preview from the fields
+  // a user can actually read, without IDs, binding keys or page names.
+  function resultExcerpt(hit,query) {
+    if (hit.kind!=='faq' && hit.kind!=='card') return highlightSnippet(hit.text,query);
+    const card=state.cardMap.get(hit.card_id);
+    const root=hit.kind==='faq' ? state.data.faq.groups.find(g=>g.id===hit.group_id)?.items.find(i=>i.id===hit.faq_id) :
+      card?.tabs?.find(t=>t.id===hit.tab_id) || card;
+    const text=[];
+    function visibleContent(row) {
+      if (!row || typeof row!=='object') return;
+      for (const name of ['title','lead','goal','cue','overview','body_html','table_html']) {
+        if (typeof row[name]!=='string') continue;
+        const value=refText(row[name]).trim();
+        if (value) text.push(value);
+      }
+      for (const name of ['sections','items','pillars','children','tradeoffs','outcomes']) {
+        if (Array.isArray(row[name])) row[name].forEach(visibleContent);
+      }
+      Object.values(row.hints || {}).forEach(visibleContent);
+    }
+    visibleContent(root);
+    return highlightSnippet(text.join('  '),query);
   }
 
   function renderSearchBody(keepPosition=false) {
@@ -8250,7 +8599,7 @@
             <span class="res-tag">${esc(h.kicker)}</span>
             <span class="res-title">${esc(h.title)}</span>
           </div>
-          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+          <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
     }
@@ -8262,31 +8611,31 @@
             <span class="res-tag">${esc(h.group_title || '常见问题')} · ${esc(h.num || 'Q')}</span>
             <span class="res-title">${esc(h.title)}</span>
           </div>
-          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+          <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
     }
     if (detailHits.length) {
-      html += `<div class="res-group-lbl">展开机制详情（${detailHits.length}）</div>`;
+      html += `<div class="res-group-lbl">项目详情（${detailHits.length}）</div>`;
       html += detailHits.slice(0, 10).map(h => `
         <button type="button" class="res-item" data-hit-detail="${esc(h.detail_id)}" data-hit-owner="${esc(h.card_id)}" data-hit-tab="${esc(h.tab_id || '')}">
           <div class="res-item-head">
             <span class="res-tag">详情</span>
             <span class="res-title">${esc(h.title)}</span>
           </div>
-          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+          <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
     }
     if (resumeHits.length) {
       html += `<div class="res-group-lbl">简历（${resumeHits.length}）</div>`;
       html += resumeHits.slice(0, 6).map(h => `
-        <button type="button" class="res-item" data-hit-resume="${esc(h.anchor || '')}">
+        <button type="button" class="res-item" data-hit-resume="${esc(h.anchor || '')}" data-resume-version="${esc(h.resume_id || '')}">
           <div class="res-item-head">
-            <span class="res-tag">简历</span>
+            <span class="res-tag">${esc(state.data.resumes.find(d=>d.id===h.resume_id)?.label || '简历')}</span>
             <span class="res-title">${esc(h.title)}</span>
           </div>
-          <div class="res-snip">${highlightSnippet(h.text, q)}</div>
+          <div class="res-snip">${resultExcerpt(h, q)}</div>
         </button>
       `).join('');
     }
@@ -8298,7 +8647,7 @@
             <span class="res-tag">${esc(h.tag)}</span>
             <span class="res-title">${esc(h.title)}</span>
           </div>
-          <div class="res-snip">${highlightSnippet(h.snippet, q)}</div>
+          <div class="res-snip">${highlightSnippet(documentExcerpt(h,q), q)}</div>
         </button>
       `).join('');
     } else if (state.draftSearchPending) {
@@ -8308,7 +8657,7 @@
     }
 
     if (!html) {
-      html = `<div class="res-empty">未在全部业务卡、常见问题、详情、简历与关联底稿中找到 “${esc(q)}”</div>`;
+      html = `<div class="res-empty">没有找到 “${esc(q)}”</div>`;
     }
     sBody.innerHTML = html;
     state.searchSelectedIdx = -1;
@@ -8345,7 +8694,7 @@
       btn.onclick = () => {
         const anchor = btn.dataset.hitResume || '';
         closeSearch(false);
-        selectResume({ anchor });
+        selectResume({ anchor, id:btn.dataset.resumeVersion });
       };
     });
     sBody.querySelectorAll('[data-hit-doc]').forEach(btn => {
@@ -8718,14 +9067,14 @@
     closeAllOverlays();
     // #library is the stable entry URL. Resolve it before looking up the
     // saved card position, without inserting a separate index in history.
-    if (!isMob() && state.flatCardIds.length && location.hash.split('?')[0]==='#library') {
+    if (state.flatCardIds.length && location.hash.split('?')[0]==='#library') {
       const recent=desk.lastVisit.get('cards');
       const first=state.flatCardIds[0];
       const valid=recent && state.cardMap.has(recent.slice(1).split(/[/?]/)[0]);
       history.replaceState(null,'',valid?recent:'#'+first);
     }
     const prior=history.state?.readingId && desk.historyPlaces.get(history.state.readingId);
-    const place=resumePosition && !isMob() ?
+    const place=resumePosition && (!isMob() || location.hash==='#start') ?
       (prior?.hash===location.hash ? prior.place : desk.places.get(location.hash)) : null;
     const restore=place && place.version===state.data.built_at;
     state.faqReader=null;

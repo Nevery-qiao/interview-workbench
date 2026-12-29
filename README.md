@@ -4,6 +4,8 @@
 
 [打开工作台示例](https://nevery-qiao.github.io/interview-workbench/)　·　[从空库到复试的实拍记录](docs/journey.md)　·　[使用指南](docs/guide.md)　·　[English](README.en.md)
 
+第一次来，点上方的「打开工作台示例」。左侧「使用指南」用同一个书屋项目演示五步操作。打开原文或追问后，浏览器后退就能接着读。你也可以点左下角的「使用指南」回到这份说明。
+
 ## 我需要装什么？
 
 面试手记包含两份给 AI 助手用的技能（Skills）和一个在你电脑上打开的工作台。

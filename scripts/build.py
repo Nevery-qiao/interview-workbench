@@ -18,7 +18,7 @@ def generate():
     demo = compile_library(json.loads(source("demo.json")))
     text = source("template.html")
     for key, value in [
-        ("STYLE", source("app.css") + "\n" + source("host.css") + "\n" + source("workflow.css")),
+        ("STYLE", source("app.css") + "\n" + source("host.css") + "\n" + source("workflow.css") + "\n" + source("reader.css")),
         ("DEMO", json.dumps(demo, ensure_ascii=False).replace("<", r"\u003c")),
         ("HOST", source("host.js")),
         ("CLIENT", source("workflow.js") + "\n" + source("app.js")),

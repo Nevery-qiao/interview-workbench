@@ -1,208 +1,82 @@
-.local-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 9px;
-  border-top: 1px solid var(--line);
-  padding: 10px 14px 12px;
+/* Client-only controls. The actual reader palette lives in app.css and reader.css. */
+#notes-dialog button,.notes-btn,.starter [data-copy] {
+  appearance:none; border:none; border-radius:var(--r-small); padding:7px 9px;
+  display:inline-flex; gap:7px; align-items:center; font:inherit; text-align:left;
+  font-size:var(--text-ui); line-height:1.55; background:none; color:var(--accent); cursor:pointer;
 }
-.local-tools span {
-  font-size: 11px;
-  color: var(--muted);
-  display: block;
-  width: 100%;
-  padding: 4px;
-}
-.local-tools button,
-#notes-dialog button,
-.notes-btn {
-  font: inherit;
-  font-size: 12.5px;
-  line-height: 1.45;
-  border: 0;
-  border-radius: 5px;
-  color: var(--accent);
-  background: transparent;
-  cursor: pointer;
-  padding: 5px;
-}
-.local-tools button:hover,
-#notes-dialog button:hover,
-.notes-btn:hover {
-  background: var(--hover-bg);
-}
+#notes-dialog button:not(:disabled):hover,.notes-btn:hover,.starter [data-copy]:hover { background:var(--hover-bg); }
+#notes-dialog button:disabled { opacity:.58; cursor:wait; }
 #notes-dialog {
-  margin: 0 0 0 auto;
-  padding: 24px 28px;
-  border: none;
-  border-left: 1px solid var(--line);
-  max-height: none;
-  height: 100dvh;
-  width: min(540px, 96vw);
-  max-width: none;
-  color: var(--ink-2);
-  background: var(--paper);
-  font:
-    14px/1.75 'PingFang SC',
-    system-ui,
-    sans-serif;
+  margin:0 0 0 auto; padding:0 28px 42px; border:none; border-left:1px solid var(--line);
+  width:min(532px,100vw); height:100dvh; max-height:none; max-width:none; overflow:auto;
+  overscroll-behavior:contain; color:var(--ink-2); background:var(--paper); box-shadow:-12px 0 36px #12232812;
+  font:inherit; font-size:var(--text-main); line-height:1.75;
 }
-#notes-dialog::backdrop {
-  background: #101f2028;
+#notes-dialog::backdrop { background:#16232240; }
+#notes-dialog header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:12px;
+  justify-content:space-between; padding:19px 0 15px; border-bottom:1px solid var(--line); background:var(--paper); }
+#notes-dialog h2 { margin:0; font-size:20px; font-weight:665; color:var(--ink); }
+#notes-dialog #dismiss-notes { padding:9px; color:var(--muted); }
+#notes-dialog #dismiss-notes svg { width:19px; height:19px; }
+#notes-dialog h3 { margin:25px 0 7px; font-size:16px; font-weight:655; color:var(--ink); }
+#notes-dialog h4 { margin:0 0 5px; font-size:var(--text-ui); font-weight:655; }
+#notes-dialog p { margin:7px 0; overflow-wrap:anywhere; white-space:pre-wrap; }
+#notes-dialog .panel-intro { margin:18px 0; color:var(--muted); }
+#notes-dialog .panel-note,#notes-dialog .record-stats { color:var(--muted); font-size:var(--text-ui); }
+#notes-dialog .panel-empty { margin-top:22px; padding:19px; border-radius:var(--r-row); background:var(--panel); }
+#notes-dialog .panel-empty > svg { color:var(--accent); height:21px; width:21px; }
+#notes-dialog .panel-empty h3 { margin:8px 0 0; }
+#notes-dialog .panel-empty p { font-size:var(--text-ui); margin-bottom:0; }
+.panel-end { border-top:1px solid var(--line); padding:16px 0; margin-top:22px; }
+#notes-dialog .panel-end button { font-weight:600; background:var(--accent-soft); padding:9px 14px; }
+.ledger-entry { margin:0; border-bottom:1px solid var(--line); }
+.ledger-entry summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0;
+  font-size:16px; color:var(--accent); font-weight:615; cursor:pointer; overflow-wrap:anywhere; }
+.ledger-entry summary::-webkit-details-marker { display:none; }
+.ledger-entry[open] summary svg { transform:rotate(180deg); }
+#notes-dialog .ledger-meta { background:var(--panel); padding:10px 13px; border-radius:var(--r-small); font-size:var(--text-ui); }
+.ledger-entry section { margin:16px 0; padding-left:14px; border-left:2px solid var(--accent-line); font-size:var(--text-ui); overflow-wrap:anywhere; }
+.review-list,.material-list { list-style:none; margin:0; padding:0; }
+.review-list li { display:flex; align-items:baseline; justify-content:space-between; gap:9px; padding:9px 0; font-size:var(--text-ui); }
+.review-list code { color:var(--muted); font-size:12px; }
+.review-list strong { color:var(--accent); font-weight:570; }
+.file-field { cursor:pointer; position:relative; overflow:hidden;
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; padding:17px; background:var(--accent-soft);
+  color:var(--accent); border:1px dashed #8baeba; border-radius:var(--r-row); }
+.file-field:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.file-field:hover { background:#e0edf0; }
+.file-field input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.file-field strong { font-weight:630; }
+.file-field span { flex-basis:100%; font-size:var(--text-sm); color:var(--muted); }
+.upload-status { font-size:var(--text-ui); color:var(--blue-dark); }
+.upload-status:empty { display:none; }
+.upload-status[data-failed=true],#notes-dialog [role=alert] { color:#983a28; }
+.material-row { padding:14px 0 9px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.material-main { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:9px; line-height:1.6; }
+.material-main svg { color:var(--muted); margin-top:4px; }
+.material-name { font-weight:570; }
+.material-main small { font-size:var(--text-xs); padding:2px 6px; color:var(--warm); background:var(--warm-paper); border-radius:4px; }
+.material-main small.done { background:var(--accent-soft); color:var(--accent); }
+.material-controls { margin:5px 0 0 16px; }
+.material-controls img { display:block; margin:6px 0; }
+#notes-dialog .material-controls button { font-size:var(--text-sm); padding-block:5px; }
+#notes-dialog [data-remove] { color:var(--muted); }
+.remove-check { padding:10px 12px; background:var(--warm-paper); margin:9px 0; font-size:var(--text-ui); border-radius:8px; }
+#notes-dialog .remove-check p { margin-top:0; }
+#notes-dialog [data-confirm-remove] { color:#912f25; font-weight:600; }
+.local-start { padding:4px 0 0; max-width:690px; }
+.local-start h1 { margin:7px 0 9px; }
+.local-start > p,.local-next p { color:var(--muted); font-size:var(--text-main); margin:5px 0; text-wrap:pretty; }
+.local-start h2 { font-size:17px; font-weight:650; color:var(--ink); margin:23px 0 7px; }
+.starter { border-left:3px solid var(--accent-line); border-radius:0 var(--r-row) var(--r-row) 0;
+  background:var(--accent-soft); padding:12px 16px 8px; margin:10px 0 15px; text-align:left; }
+.starter > p,#notes-dialog .starter > p { margin:0; white-space:pre-wrap; font-size:var(--text-main); overflow-wrap:anywhere; }
+.starter [data-copy],#notes-dialog .starter [data-copy] { font-size:var(--text-sm); margin:4px 0 0 -8px; font-weight:615; }
+.local-next { border-top:1px solid var(--line); margin-top:24px; }
+.local-next > div { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:8px; }
+.local-next .notes-btn:first-child { margin-left:-9px; }
+@media (max-width:900px) {
+  #notes-dialog { padding:0 17px 35px; }
+  .example-workbench .mob-head-kicker::before { content:'示例 · '; color:var(--muted); }
+  #notes-dialog button,.starter [data-copy] { min-height:39px; }
 }
-#notes-dialog header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-#notes-dialog h2 {
-  font-size: 18px;
-  margin: 0;
-}
-#notes-dialog h3 {
-  font-size: 15px;
-  margin: 23px 0 5px;
-}
-#notes-dialog button {
-  font-size: 14px;
-  text-align: left;
-}
-#notes-dialog p,
-#notes-dialog pre {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  font: inherit;
-}
-.starter {
-  padding: 12px 16px;
-  margin: 14px 0;
-  background: #eef4f4;
-  border-left: 2px solid var(--accent);
-}
-.starter p {
-  margin: 0;
-}
-.local-start {
-  padding: 20px 0;
-  max-width: 660px;
-}
-.local-start h2 {
-  font-size: 16px;
-  margin-top: 24px;
-}
-.local-start button {
-  font-size: 14px;
-}
-
-.local-start h2 {
-  font-weight: 600;
-  margin: 28px 0 6px;
-}
-.starter [data-copy],
-#notes-dialog .starter [data-copy] {
-  font: inherit;
-  font-size: 13px;
-  color: var(--accent);
-  background: transparent;
-  border: 0;
-  padding: 4px 0;
-  margin-top: 7px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.starter [data-copy]:hover {
-  text-decoration: underline;
-}
-.local-tools {
-  flex: none;
-}
-.local-start .notes-btn {
-  font-size: 14px;
-  padding-inline: 3px;
-}
-.local-start .notes-btn:hover {
-  text-decoration: underline;
-}
-#notes-dialog input[type='file'] {
-  max-width: 100%;
-}
-@media (min-width: 900px) and (max-width: 1180px) {
-  .local-tools {
-    gap: 1px 4px;
-    padding-inline: 10px;
-  }
-  .local-tools button {
-    padding-inline: 4px;
-  }
-}
-
-@media (max-width: 900px) {
-  .example-workbench .mob-head-kicker::before {
-    content: '示例 · ';
-    color: var(--muted);
-  }
-}
-
-/* The start page shares the reading column, project tree, leaf and hint controls. */
-.example-story { font-size: 15px; line-height: 1.7; color: var(--ink-2); }
-.example-story :is(a,button:not(.leaf-hd)) { font-family: inherit; }
-.example-story a, #notes-dialog a { color: var(--accent); text-underline-offset: 4px; }
-.example-story a { text-decoration: none; }
-.example-story a:hover { text-decoration: underline; }
-.example-top, .example-top nav, .example-brand, .example-line, .example-story footer {
-  display: flex; align-items: center; gap: 12px; justify-content: space-between;
-}
-.example-top { border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 26px; }
-.example-top nav { gap: 20px; font-size: 14px; }
-.example-brand { font-weight: 650; gap: 8px; font-size: 18px; color: var(--ink); }
-.example-brand small { color: var(--muted); font-size: 13px; font-weight: 450; margin-left: 5px; }
-.example-mark {
-  background: var(--accent); border-radius: 7px 7px 2px 2px; width: 30px;
-  text-align: center; font-weight: 580; font-size: 17px; color: white; line-height: 32px;
-}
-.example-top button { font: inherit; cursor: pointer; color: var(--accent); border: 0; background: transparent; padding: 5px 0; }
-.example-top .example-install { background: var(--accent); color: white; padding: 7px 14px; border-radius: 7px; font-weight: 600; }
-.example-top .example-install:hover { background: #124560; }
-.example-story h1 { font-size: clamp(24px,2.4vw,32px); line-height: 1.32; letter-spacing: -.025em; margin: 0 0 10px; text-wrap: balance; }
-.example-story h2 { font-size: 18px; color: var(--ink); line-height: 1.45; font-weight: 650; margin: 0; }
-.example-story p { margin: 6px 0 0; text-wrap: pretty; }
-.example-story > section { margin-top: 26px; }
-.example-dialogue dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; padding: 0 0 0 16px; border-left: 3px solid #bbcecf; }
-.example-dialogue dt { font-weight: 630; color: var(--accent); }
-.example-dialogue dd { margin: 0; }
-.example-project p, .example-interviews p { color: var(--muted); font-size: 14px; margin-bottom: 9px; }
-.example-line a { font-size: 14px; white-space: nowrap; }
-.example-original { padding: 3px 9px; border-radius: 8px; background: #eff3f2; }
-.example-question {
-  display: grid; grid-template-columns: 4em 1fr auto; align-items: baseline; gap: 14px;
-  padding: 11px 4px; border-top: 1px solid var(--line);
-}
-.example-question strong { color: var(--muted); font-size: 14px; }
-.example-question:hover { background: var(--hover-bg); }
-.example-story footer { font-size: 14px; border-top: 1px solid var(--line); padding-top: 18px; flex-wrap: wrap; }
-@media(max-width: 680px) {
-  .example-story { font-size: 15px; }
-  .example-brand { font-size: 16px; white-space: nowrap; }
-  .example-mark { font-size: 15px; width: 26px; line-height: 29px; }
-  .example-top { gap: 8px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 10px; }
-  .example-top nav { gap: 13px; font-size: 13px; }
-  .example-top .example-install { padding: 8px 10px; }
-  .example-top nav > a { display: none; }
-  .example-brand small { font-size: 12px; margin: 0; }
-  .example-story h1 { max-width: 12em; font-size: 25px; }
-  .example-story h2 { font-size: 17px; }
-  .example-dialogue dl { padding-left: 9px; gap: 10px; }
-  .example-story > section { margin-top: 24px; }
-  .example-question { gap: 12px; }
-}
-@media (max-width: 400px) { .example-top nav button[data-guide] { display: none; } }
-
-
-.example-rate { white-space: nowrap; }
-#notes-dialog .setup-install [data-copy] {
-  background: var(--accent); font-size: 14px; color: white;
-  padding: 8px 15px; border-radius: 6px; margin: 14px 0 2px;
-}
-#notes-dialog .setup-install [data-copy]:hover { background: #124560; }

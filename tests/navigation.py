@@ -78,8 +78,8 @@ def exercise(browser, url, out):
     try:
         page.goto(url)
         expect(content).to_contain_text("新读者首次借阅优化")
-        click(".example-top [data-guide]")
-        click('#notes-dialog [data-go="prep/first"]')
+        click('#sb-nav [data-guide-step="rounds"]')
+        click('.guide-round a[href="#prep/first"]')
         at("prep/first")
         expect(sidebar).to_contain_text("读者访谈")
         expect(sidebar).not_to_contain_text("简历备查")
@@ -141,7 +141,7 @@ def exercise(browser, url, out):
         back(ask)
         original(ask, pos)
         hit = lookup("41%")
-        expect(hit).to_contain_text("试点见效后暂缓推广")
+        expect(hit).to_contain_text("首次借阅率上升，暂缓推广")
         hit.click()
         expect(find("#d-body")).to_contain_text("246/600")
         expect(find("#d-meta a")).to_have_text("查看原文")
@@ -181,11 +181,10 @@ def exercise(browser, url, out):
         key("/")
         user_input.fill("读者")
         expect(find("#lookup-scope")).to_be_visible()
-        scope = find("#lookup-scope option").evaluate_all(
-            "options=>options.find(e=>e.textContent.includes('工作总表'))?.value"
-        )
-        assert scope
-        find("#lookup-scope").select_option(scope)
+        scope = find('#lookup-scope [data-scope="card"]')
+        expect(scope).to_contain_text("工作总表")
+        scope.click()
+        expect(scope).to_have_attribute("aria-pressed", "true")
         expect(find("[data-result]").first).to_be_visible()
         for _ in range(5):
             key("ArrowDown")
@@ -194,7 +193,7 @@ def exercise(browser, url, out):
         key("Escape")
         key("/")
         expect(user_input).to_have_value("读者")
-        expect(find("#lookup-scope")).to_have_value(scope)
+        expect(scope).to_have_attribute("aria-pressed", "true")
         assert find("#s-body .is-selected").first.inner_text() == current
         assert abs(find("#s-body").evaluate("el=>el.scrollTop") - scroll) < 2
         key("Escape")

@@ -8,7 +8,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| desktop/app.js、app.css、template.html | 工作总表、场次、简历、引用、多层提词、改稿、检索和阅读位置 |
+| desktop/app.js、app.css、reader.css、template.html | 工作总表、场次、简历、引用、多层提词、改稿、检索和阅读位置 |
 | desktop/host.js、host.css | 示例、连接凭据、使用说明、对话开场白、材料箱和总账 |
 | desktop/demo.json | 可执行的虚构多场次样例，演示各级原文与引用 |
 | companion/library.py | 组装目录、原文、简历、附件、搜索索引和兼容数据 |
@@ -37,6 +37,7 @@ python3 scripts/package_practice.py
 
 ```sh
 python3 tests/first_use.py
+python3 tests/reader_browser.py
 python3 tests/browser.py --channel webkit
 python3 tests/agent_browser.py --channel webkit
 python3 tests/navigation.py --channel webkit

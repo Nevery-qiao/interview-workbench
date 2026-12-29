@@ -14,7 +14,7 @@
 打开助手发来的本机链接，查看自己的经历和面试安排。
 
 想先看看
-双击 index.html，试读一次项目复盘。点“试点见效后暂缓推广”看数字，点一面或复试看追问。
+双击 index.html，打开「使用指南」。点“首次借阅率上升，暂缓推广”看数字，从第 04 节打开一面和复试，用同一段经历准备两轮面试。
 这份示例不连接你的资料，刷新后还原。在线版 https://nevery-qiao.github.io/interview-workbench/
 实际操作见 docs/journey.md，更多使用说明见 docs/guide.md。
 English setup instructions are in README.en.md.

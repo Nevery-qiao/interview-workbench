@@ -106,12 +106,13 @@ def exercise(browser, base, shots=None, live=False):
         if shots:
             shot("workbench-" + str(width))
         start.locator("[data-install]").click()
-        dialog = page.locator("#notes-dialog")
-        expect(dialog).to_contain_text("Python")
-        dialog.locator("[data-copy]").click()
+        expect(start).to_contain_text("Python")
+        expect(page.locator("dialog[open]")).to_have_count(0)
         assert site.REPO in page.evaluate("window.savedCopy")
-        expect(dialog.locator("[data-copy]")).to_have_text("已复制")
-        page.keyboard.press("Escape")
+        expect(start.locator("[data-install]")).to_contain_text("已复制")
+        start.locator("[data-reveal]").click()
+        expect(start.locator("#install-copy")).to_be_visible()
+        start.locator("[data-reveal]").click()
         start.locator(".leaf-btn").first.click()
         expect(start.locator(".leaf-body").first).to_contain_text("246/600")
         expect(start.locator("[data-hint-key]").first).to_be_visible()
@@ -120,8 +121,7 @@ def exercise(browser, base, shots=None, live=False):
         expect(page.locator("#app .leaf.is-open").first).to_contain_text("246/600")
         page.go_back()
         expect(start).to_be_visible()
-        if width > 900:
-            expect(start.locator(".leaf.is-open")).to_have_count(1)
+        expect(start.locator(".leaf.is-open")).to_have_count(1)
         for index, phrase in enumerate(["为什么还不推广", "新门店能直接沿用"]):
             start.locator(".example-question").nth(index).click()
             expect(page.locator("#app .leaf.is-open").filter(has_text=phrase).first).to_be_visible()
