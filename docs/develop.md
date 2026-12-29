@@ -38,6 +38,7 @@ python3 scripts/package_practice.py
 ```sh
 python3 tests/first_use.py
 python3 tests/reader_browser.py
+python3 tests/reading_refresh.py
 python3 tests/browser.py --channel webkit
 python3 tests/agent_browser.py --channel webkit
 python3 tests/navigation.py --channel webkit

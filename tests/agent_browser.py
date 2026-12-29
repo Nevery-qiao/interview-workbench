@@ -91,6 +91,17 @@ def run(folder, channel, shots):
             assert "#key=" not in p.url and not errors, errors
 
         try:
+            guest = browser.new_page(viewport={"width": 1214, "height": 854})
+            try:
+                guest.goto(url.split("#")[0])
+                expect(guest.locator(".reader-alert")).to_contain_text("请重新打开工作台")
+                expect(guest.locator("#sidebar")).not_to_be_visible()
+                expect(guest.locator("#app")).not_to_contain_text("#key=")
+                if shots:
+                    shots.mkdir(parents=True, exist_ok=True)
+                    guest.screenshot(path=shots / "expired.png")
+            finally:
+                guest.close()
             visit(url, "从一段经历开始")
             shot("empty")
             p.locator('[data-go="prep"]:visible').click()
@@ -224,6 +235,9 @@ def run(folder, channel, shots):
                 dict(kind="draft", draft=key, scope="本人修改的简介", author="fixture")
             )
             visit(call("start", "--preview", receipt["ticket"])["url"], sentence)
+            expect(app.locator(".reading-preview-note")).to_contain_text("尚未收录")
+            expect(app.locator("#btn-toggle-edit")).to_have_count(0)
+            shot("pending")
             assert row() == before
             p.reload()
             expect(app).to_contain_text(sentence)

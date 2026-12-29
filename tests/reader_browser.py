@@ -36,10 +36,14 @@ def variant(folder, count):
             label=f"读者产品岗位 · 第 {i} 轮材料，附多个用户研究案例和门店服务经历",
             sections=[dict(title=f"第 {i} 份简历", chapter=True, body="只供切换测试。")],
         ))
+    return sample_page(folder, f"case-{count}", data)
+
+
+def sample_page(folder, stem, data):
     doc = json.dumps(compile_library(data), ensure_ascii=False).replace("<", r"\u003c")
     left, middle = BUNDLE.split('<script id="sample-data" type="application/json">', 1)
     right = middle.split("</script>", 1)[1]
-    target = folder / f"case-{count}.html"
+    target = folder / f"{stem}.html"
     target.write_text(left + '<script id="sample-data" type="application/json">' + doc
                       + "</script>" + right, encoding="utf8")
     return target.as_uri()
@@ -245,6 +249,47 @@ def read_and_review(s):
 
 
 
+def companies(s, folder):
+    if s.width <= 900:
+        return
+    data = deepcopy(SAMPLE)
+    for i in range(1, 16):
+        row = deepcopy(data["cards"][1])
+        row.pop("doc_ids", None)
+        row.update(card_id=f"district-{i}", company=f"第{i}区文化中心与公共图书馆联合读书小组",
+                   title=f"第{i}区的读书会候补", code=f"{i:02}")
+        data["cards"].append(row)
+    src = sample_page(folder, "many-companies", data)
+    s.open("district-1", src)
+    p, loc = s.p, s.loc
+    trigger = loc(".company-switch summary")
+    trigger.press("End")
+    expect(loc(".company-switch button").last).to_be_focused()
+    p.keyboard.press("Enter")
+    expect(s.app.locator("h1")).to_contain_text("第15区")
+    expect(trigger).to_be_focused()
+    s.check()
+    s.open("prep/first", src)
+    loc("[data-all-projects]").click()
+    trigger = loc("#project-flyout summary")
+    trigger.press("ArrowDown")
+    p.keyboard.press("End")
+    expect(loc("[data-project-company]").last).to_be_focused()
+    s.shot("many-companies")
+    p.keyboard.press("Enter")
+    expect(loc(".flyout-projects")).to_contain_text("第15区")
+    expect(trigger).to_be_focused()
+    assert loc("#project-flyout").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    loc(".flyout-projects a").first.click()
+    expect(s.app.locator("h1")).to_contain_text("第15区")
+    assert "#prep/first/" in p.url
+    p.go_back()
+    expect(s.app).to_contain_text("面试背景")
+    s.check()
+    print("PASS long company names, keyboard and project flyout", s.width, flush=True)
+
+
+
 def run(shots):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.webkit.launch()
@@ -255,6 +300,7 @@ def run(shots):
                     guide(s)
                     read_and_review(s)
                     resumes(s, Path(tmp))
+                    companies(s, Path(tmp))
                 except Exception:
                     s.shot("failed")
                     print(s.errors, s.p.url, s.app.inner_text()[:95])

@@ -999,6 +999,70 @@
     return pages.find(p=>p.id===state.faqReader?.tabId) || pages[0];
   }
 
+  // Small groups stay directly visible. A longer roster would push the
+  // project tree out of view, so put the same buttons in a bounded disclosure.
+  function groupCompanies(bar) {
+    const options=[...bar.querySelectorAll('button')];
+    bar.classList.remove('long-roster');
+    if (!options.length || (options.length<=3 &&
+        options.every(b=>b.textContent.length<=8) &&
+        options.map(b=>b.textContent).join('').length<=15)) return;
+    const selector=document.createElement('details');
+    selector.className='company-picker';
+    selector.innerHTML='<summary aria-label="切换公司或组织"><span></span>'+notesIcon('down')+
+      '</summary><div class="company-options"></div>';
+    const trigger=selector.querySelector('summary');
+    const list=selector.querySelector('.company-options');
+    const selected=()=>options.find(b=>b.getAttribute('aria-pressed')==='true') || options[0];
+    const updateTitle=()=>{
+      const title=selected().textContent;
+      trigger.querySelector('span').textContent=title;
+      trigger.setAttribute('aria-label','切换公司或组织，当前为'+title);
+    };
+    list.append(...options);
+    bar.classList.add('long-roster');
+    bar.replaceChildren(selector);
+    updateTitle();
+    selector.ontoggle=()=>{
+      if (!selector.open) return;
+      const room=window.innerHeight-trigger.getBoundingClientRect().bottom-18;
+      list.style.maxHeight=Math.max(80,Math.min(340,room))+'px';
+      const current=selected();
+      list.scrollTop=current.offsetTop-Math.max(0,(list.clientHeight-current.offsetHeight)/2);
+    };
+    selector.onkeydown=e=>{
+      if (e.key==='Escape' && selector.open) {
+        selector.open=false;
+        trigger.focus({preventScroll:true});
+      } else if (['ArrowDown','ArrowUp','Home','End','ArrowRight','ArrowLeft'].includes(e.key)) {
+        const i=options.indexOf(e.target);
+        const direction=['ArrowUp','ArrowLeft'].includes(e.key)?-1:1;
+        const index=e.key==='Home'?0:e.key==='End'?options.length-1:
+          i<0 ? options.indexOf(selected()) : (i+direction+options.length)%options.length;
+        selector.open=true;
+        options[index].focus({preventScroll:true});
+        options[index].scrollIntoView({block:'nearest'});
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    list.addEventListener('click',event=>{
+      if (!event.target.closest('button') || !selector.isConnected) return;
+      updateTitle();
+      selector.open=false;
+      trigger.focus({preventScroll:true});
+    });
+    selector.onfocusout=event=>{
+      if (event.relatedTarget && !selector.contains(event.relatedTarget)) selector.open=false;
+    };
+  }
+  document.addEventListener('pointerdown',event=>{
+    for (const list of document.querySelectorAll('.company-picker[open]')) {
+      if (!list.contains(event.target)) list.open=false;
+    }
+  });
+
+
   function projectSheet(company,session,activeId) {
     const row=card=>{
       const href=caseProjectUrl(session,card.id);
@@ -1091,6 +1155,7 @@
       if (selected) select(selected);
       else list.innerHTML='<p class="wb-note">尚未收录项目。可以先找常见问题。</p>';
       if (!questionListPanel.querySelector('a')) questionListPanel.innerHTML='<p class="wb-note">还没有收录通用问题或方法。</p>';
+      groupCompanies(companiesBar);
       projectPanel.hidden=false;
       selectMaterialTab(materialTabs[caseQuestionOpen()?1:0]);
       document.addEventListener('pointermove',trackProjectCrossing,true);
@@ -1196,7 +1261,7 @@
       next.click();
     } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
       e.preventDefault();
-      const selected=pane.querySelector('button[aria-pressed=true]');
+      const selected=pane.querySelector('.company-picker summary') || pane.querySelector('button[aria-pressed=true]');
       const links=[...pane.querySelectorAll('a[data-workspace-link]')];
       const index=links.indexOf(e.target);
       const down=e.key==='ArrowDown';
@@ -1566,7 +1631,7 @@
       menu.insertAdjacentHTML('afterbegin','<button type="button" data-resumes>查看本场简历</button>');
     }
     if (!demo) document.querySelector('.local-actions [data-progress]').hidden=current==='prep' && !reviewing;
-    const shelfVisible=!guiding && current==='cards' && state.flatCardIds.length>0;
+    const shelfVisible=!guiding && current==='cards' && state.data.sidebar_companies.length>1;
     nav.hidden=!shelfVisible;
     if (shelfVisible) {
       const shelf=document.createElement('div');
@@ -1585,6 +1650,7 @@
         button.setAttribute('aria-pressed',String(selected));
         button.onclick=()=>{
           if (!canSwitchReading()) return;
+          const restorePicker=shelf.classList.contains('long-roster');
           if (selected && state.view==='card') {
             ensureCardVisibleInSidebar(state.activeCardId);
             renderSidebars();
@@ -1593,9 +1659,11 @@
             visit(recent || '#'+cards[0].id);
           }
           alignCompanyDirectory();
+          if (restorePicker) nav.querySelector('.company-picker summary')?.focus({preventScroll:true});
         };
         shelf.append(button);
       }
+      groupCompanies(shelf);
       nav.append(shelf);
     }
     for (const button of tabBar.querySelectorAll('[data-area]')) {
@@ -5972,14 +6040,14 @@
 
     const draftsFooter = renderSourceDocs(docs);
 
-    const pagerHtml = `
+    const pagerHtml = !prevCard && !nextCard ? '' : `
       <nav class="card-pager" aria-label="相邻项目">
         <button type="button" class="pager-btn" ${prevCard ? `data-jump-card="${esc(prevCard.card_id)}"` : 'disabled'}>
           <span aria-hidden="true">←</span>
-          <span class="pager-txt">${prevCard ? esc(prevCard.title) : '已是第一张'}</span>
+          <span class="pager-txt">${prevCard ? esc(prevCard.title) : '已是第一个项目'}</span>
         </button>
         <button type="button" class="pager-btn" ${nextCard ? `data-jump-card="${esc(nextCard.card_id)}"` : 'disabled'}>
-          <span class="pager-txt">${nextCard ? esc(nextCard.title) : '已是最后一张'}</span>
+          <span class="pager-txt">${nextCard ? esc(nextCard.title) : '已是最后一个项目'}</span>
           <span aria-hidden="true">→</span>
         </button>
       </nav>
@@ -7181,6 +7249,7 @@
   }
 
   function toggleEditMode(card) {
+    if (preview) return;
     const chapter=!isMob() && currentProject();
     if (chapter?.review_card && !state.editMode) {
       const ask=new URLSearchParams(location.hash.split('?')[1]).get('ask');
@@ -7464,6 +7533,7 @@
   }
 
   function renderAll() {
+    appShell.classList.remove('unavailable');
     if (desk.editOrigin && (!state.editMode || desk.editOrigin.topic!==currentProject()?.id)) desk.editOrigin=null;
     if (state.view==='faq' && !state.faqFilterCardId && book.byGroup.has(state.activeFaqGroup)) {
       chooseSession(book.byGroup.get(state.activeFaqGroup));
@@ -7482,6 +7552,13 @@
       renderLibrary(state.cardMap.get(state.faqFilterCardId));
     else if (state.view === 'faq') renderFaqView();
     else renderCardView(state.cardMap.get(state.activeCardId));
+    if (preview) {
+      appEl.querySelectorAll('#btn-toggle-edit,[data-action="toggle-edit"]').forEach(el=>el.remove());
+      const note=document.createElement('div');
+      note.className='reading-preview-note';
+      note.innerHTML=notesIcon('note')+'<span>候选预览 · 尚未收录。若需修改，请回到对话告诉助手。</span>';
+      appEl.prepend(note);
+    }
     decorateDesktop();
     if (!isMob() && (area()==='prep' || area()==='faq')) {
       const key=location.hash;
@@ -9122,7 +9199,7 @@
     note=document.createElement('div');
     note.id='study-update-notice';
     note.setAttribute('role','status');
-    note.textContent='本次资料未通过接入检查，继续展示上次通过的版本。';
+    note.textContent='新内容还没通过检查，暂时保留上一版。';
     document.getElementById('sidebar').append(note);
   }
 
@@ -9157,7 +9234,8 @@
   }
 
   async function checkFreshness(force = false) {
-    if (!state.data || state.freshChecking || state.activeEditKey || !sModal.hidden || !drawer.hidden || !projectPanel.hidden) return;
+    if (!state.data || state.freshChecking || state.activeEditKey || state.editMode || !sModal.hidden ||
+        !drawer.hidden || !projectPanel.hidden || byID('notes-dialog').open || !hintPop.hidden || !hintSheet.hidden) return;
     const now = Date.now();
     if (!force && now - state.freshCheckAt < 2000) return;
     state.freshCheckAt = now;
@@ -9171,38 +9249,39 @@
       const wResp = await deskFetch('/api/workbench', { cache: 'no-store' });
       if (!wResp.ok) return;
       const payload = await wResp.json();
-      if (state.activeEditKey || state.editMode || refPanel || citationReader || !sModal.hidden || !drawer.hidden || !projectPanel.hidden) return;
+      if (state.activeEditKey || state.editMode || refPanel || citationReader || !sModal.hidden || !drawer.hidden || !projectPanel.hidden || byID('notes-dialog').open) return;
       const openQuotes = new Set([...appEl.querySelectorAll('.wb-quote > details[open]')]
         .map(el => el.parentElement.dataset.refSource));
       const prevScroll = mainWrap.scrollTop;
-      const openKeys = new Set(
-        [...appEl.querySelectorAll('.leaf.is-open[data-edit-key], .leaf.is-open .leaf-name')]
-          .map(el => el.dataset?.editKey || el.textContent.trim())
-      );
+      // Refresh by stable paragraph/question ID, even if the assistant corrected its title.
+      const identity=leaf=>leaf.dataset.editKey || leaf.dataset.reviewSource || leaf.dataset.faqId ||
+        leaf.querySelector('.leaf-name')?.textContent?.trim();
+      const openKeys=new Set([...appEl.querySelectorAll('.leaf.is-open')].map(identity).filter(Boolean));
       applyWorkbenchPayload(payload);
       await loadDraftEdits();
       if (state.activeEditKey || state.editMode) return;
+      // An open empty library must follow the first approved project, just like reopening #library.
+      if (state.view==='catalog' && state.flatCardIds.length) {
+        history.replaceState(history.state,'','#library');
+        displayRoute(false);
+        return;
+      }
       if (state.view === 'card' && !state.cardMap.has(state.activeCardId)) {
-        state.activeCardId = state.flatCardIds[0] || '';
+        history.replaceState(history.state,'','#library');
+        displayRoute(false);
+        return;
       }
       if (state.view === 'card') ensureCardVisibleInSidebar(state.activeCardId);
       renderAll();
       appEl.querySelectorAll('.wb-quote > details').forEach(el => {
         if (openQuotes.has(el.parentElement.dataset.refSource)) el.open = true;
       });
-      if (state.view === 'card' && openKeys.size) {
-        appEl.querySelectorAll('.leaf').forEach(leaf => {
-          const k = leaf.dataset?.editKey;
-          const t = leaf.querySelector('.leaf-name')?.textContent?.trim();
-          if ((k && openKeys.has(k)) || (t && openKeys.has(t))) {
-            leaf.classList.add('is-open');
-            const body = leaf.querySelector('.leaf-body');
-            const btn = leaf.querySelector('.leaf-btn');
-            if (body) body.hidden = false;
-            if (btn) btn.setAttribute('aria-expanded', 'true');
-            syncSectionToggleLabel(leaf.closest('.sec-block'));
+      if ((state.view==='card' || state.view==='faq') && openKeys.size) {
+        for (const leaf of appEl.querySelectorAll('.leaf')) {
+          if (openKeys.has(identity(leaf)) && leaf.querySelector(':scope > .leaf-row .leaf-btn')) {
+            setAnswerOpen(leaf,true);
           }
-        });
+        }
       }
       appEl.querySelectorAll('.sec-block').forEach(sec => syncSectionToggleLabel(sec));
       mainWrap.scrollTop = prevScroll;
@@ -9228,7 +9307,11 @@
   async function boot() {
     try {
       const resp = await deskFetch('/api/workbench', { cache: 'no-store' });
-      if (!resp.ok) throw new Error('请让 Agent 重新打开面试手记，并使用它返回的完整本机链接。');
+      if (!resp.ok) {
+        const problem=new Error('读取失败');
+        problem.status=resp.status;
+        throw problem;
+      }
       const payload = await resp.json();
       applyWorkbenchPayload(payload);
       await loadDraftEdits();
@@ -9238,7 +9321,20 @@
       const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
       displayRoute(isEntry || reload);
     } catch (err) {
-      appEl.innerHTML = `<div class="loading-state">工作台加载失败：${esc(err.message)}</div>`;
+      appShell.classList.add('unavailable');
+      const expired=err?.status===403;
+      const local=connected && !demo;
+      const title=expired?'请重新打开工作台':preview?'这份预览暂时打不开':local?'暂时连不上本机工作台':'示例暂时打不开';
+      const message=expired?'本机链接可能已经过期。请回到帮你安装的助手，让它重新打开面试手记。':
+        preview?'候选稿可能已经更新或收录。请让助手查看当前记录，再发来能打开的链接。':
+        local?'先检查本机服务是否还在运行。重新打开时请使用助手返回的完整链接。':'请刷新页面。如果你用的是下载包，请重新解压完整文件夹。';
+      const prompt=preview?'请检查我刚才看的候选稿。已收录就发对应原文，尚未收录就发最新预览，请不要重复写入。':
+        '请从当前安装重新打开面试手记，保留原有资料，检查后把新链接发给我。';
+      appEl.innerHTML='<section class="reader-alert" role="alert"><div class="reader-overline">面试手记</div>'+
+        '<h1>'+title+'</h1><p>'+message+'</p>'+(local?opener(prompt,'复制给助手'):'')+
+        '<button type="button" data-reload class="reader-primary">重新加载</button>'+
+        (local?'<button type="button" data-sample class="notes-btn">先看示例指南</button>':'')+'</section>';
+      appEl.querySelector('[data-reload]').onclick=()=>location.reload();
     }
   }
 

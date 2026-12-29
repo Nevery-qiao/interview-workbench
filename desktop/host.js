@@ -170,6 +170,9 @@ function popup(title, content) {
     content +
     '</section>'
   byID('dismiss-notes').onclick = () => modal.close()
+  modal.onclick = e => {
+    if (e.target===modal && e.clientX<modal.getBoundingClientRect().left) modal.close()
+  }
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
 }
@@ -379,7 +382,7 @@ function installTools() {
   nav.className = 'local-tools'
   nav.innerHTML =
     (demo ? '' : '<div class="local-actions"><button type="button" data-conversation>'+notesIcon('interview')+
-      '对话开场白</button><button type="button" data-materials>'+notesIcon('files')+
+      '开场白</button><button type="button" data-materials>'+notesIcon('files')+
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
       notesIcon('guide')+'使用指南</button><span class="edition-note">'+
@@ -392,6 +395,7 @@ function installTools() {
     nav.append(button)
   }
   if (demo) document.body.classList.add('example-workbench')
+  if (preview) document.body.classList.add('preview-workbench')
   // Keep help in one place. Everyday commands belong with the working controls.
   const tools=nav.querySelector('.local-actions')
   if (tools) {
