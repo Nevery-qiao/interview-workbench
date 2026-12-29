@@ -733,19 +733,17 @@
   // scroll position and expansions. Keep the latter in memory in this tab.
   function markReadingEntry(hash=location.hash) {
     desk.displayed=hash;
-    if (isMob()) return;
+    if (isMob()) {desk.historyId=0;return;}
     const id=history.state?.readingId;
     desk.historyId=id || ++desk.nextHistoryId;
     if (id) desk.nextHistoryId=Math.max(desk.nextHistoryId,id);
     else history.replaceState({...history.state,readingId:desk.historyId},'');
   }
 
-  function rememberReading(hash = location.hash) {
-    if ((isMob() && state.view!=='start') || !hash || state.editMode || !state.data) return;
+  function readingSnapshot() {
     const open = selector => [...appEl.querySelectorAll(selector)].flatMap((el,i) =>
       el.matches('.is-open,details[open],[aria-expanded="true"]') ? [i] : []);
-    desk.places.delete(hash);
-    desk.places.set(hash, {
+    return {
       version:state.data.built_at, top:mainWrap.scrollTop, side:sbNav.scrollTop,
       showInstall:state.view==='start' && !document.getElementById('install-copy')?.hidden,
       leaves:open('.leaf'), details:open('details'), meta:open('[data-toggle-meta]'),
@@ -754,7 +752,20 @@
         leaf.dataset.faqId,[...leaf.querySelectorAll('.faq-point')].flatMap((el,i)=>el.open?[i]:[])
       ]).filter(([,opened])=>opened.length),
       resume:desk.resumeId, group:desk.group, view:state.view,
-    });
+    };
+  }
+
+  function rememberReading(hash = location.hash) {
+    if (!hash || state.editMode || !state.data) return;
+    if (isMob() && state.view!=='start') {
+      // A résumé opened from an interview should keep that interview's context
+      // even when the desktop sidebar is absent.
+      if (sessionGroup() && book.current && validStudyHash(book.current,hash))
+        desk.lastVisit.set(desk.group,hash);
+      return;
+    }
+    desk.places.delete(hash);
+    desk.places.set(hash,readingSnapshot());
     if (desk.historyId && desk.displayed===hash) {
       desk.historyPlaces.delete(desk.historyId);
       desk.historyPlaces.set(desk.historyId,{hash,place:desk.places.get(hash)});
@@ -908,7 +919,7 @@
   }
 
   function projectIssues(session,item) {
-    return isMob() ? [] : (session?.pending || []).filter(note=>note.project===item.id);
+    return (session?.pending || []).filter(note=>note.project===item.id);
   }
   function discussionLinks(row,cls) {
     if (!row?.issues.length) return '';
@@ -1564,7 +1575,7 @@
   // No autosave into draft_edits. A dirty form is the only time a normal
   // navigation can discard user input. Search and reference readers stay usable.
   function editorChanged() {
-    if (isMob() || !state.activeEditKey) return false;
+    if (!state.activeEditKey) return false;
     const form=appEl.querySelector('.draft-editor');
     return form && [...form.querySelectorAll('input[name],textarea[name]')].some(field=>field.value!==field.defaultValue);
   }
@@ -1575,12 +1586,13 @@
     return true;
   }
   appShell.addEventListener('click',e=>{
-    if (!state.activeEditKey || !isOrdinaryClick(e) || isMob()) return;
+    if (!state.activeEditKey || !isOrdinaryClick(e)) return;
     if (e.target.closest('.draft-editor') && !e.target.closest('[data-de-cancel]')) return;
     const target=e.target.closest('[data-go],[data-resumes],[data-workspace-link],[data-company],[data-area],[data-switch-to],[data-card-id],[data-interview-item],'+
       '[data-faq-group],[data-faq-question],[data-study-resume],[data-review-tab],[data-review-subtab],[data-jump-card],'+
       '[data-open-card-faq],[data-action="toggle-edit"],#btn-toggle-edit,[data-start-edit],[data-de-cancel],'+
-      '[data-tab],[data-topic-group],[data-answer-key],[data-faq-toggle],.current-scene,.pager-btn');
+      '[data-tab],[data-topic-group],[data-answer-key],[data-faq-toggle],.current-scene,.pager-btn,'+
+      '[data-mob-switch-view],#mob-btn-view,#mob-btn-faq');
     if (!target || target.closest('#drawer,#s-modal') || target.matches('[data-area][aria-selected=true]')) return;
     if (!leaveEditor()) {e.preventDefault();e.stopImmediatePropagation();}
   },true);
@@ -2284,7 +2296,7 @@
       for (const button of row.querySelectorAll('[data-jump-card]')) {
         const {cardId,tabId}=resolveCardTarget(button.dataset.jumpCard,button.dataset.jumpTab || '');
         const tab=tabId || state.cardMap.get(cardId)?.tabs?.[0]?.id || '';
-        const inScene=scene && !isMob();
+        const inScene=Boolean(scene);
         const href=inScene ? caseProjectUrl(scene,cardId,tab) : '#'+cardId+(tab?'/tab/'+tab:'');
         if (seen.has(href)) { button.remove(); continue; }
         seen.add(href);
@@ -2298,7 +2310,7 @@
         link.setAttribute('aria-label',(inScene?'在本场复习':'查看项目')+'，'+title);
         link.innerHTML=notesIcon('project')+'<span>'+esc(text)+'</span>'+notesIcon('go');
         if (inScene && preparedPage(scene,cardId,tab)) link.classList.add('resume-project');
-        if (isMob()) link.onclick=e=>{
+        if (isMob() && !inScene) link.onclick=e=>{
           if (!isOrdinaryClick(e)) return;
           e.preventDefault();
           selectCard(cardId,{tabId,fromResume:true});
@@ -6636,9 +6648,10 @@
       ? selectedGrp.items[0] : null;
     const review = projectReview(selectedGrp, chapter);
     const topKickerText = filterCard ? '关联问答与专题' : (review ? entryName(selectedGrp,chapter) : readingChapter?.title || pageTitle);
-    mobHeadKicker.textContent = (isAllPrepMode || interview || isPrepFaqGroup(selectedGrp))
-      ? '初面定向备战'
-      : (isTopicView ? '负责人方法论专题' : '高频追问与破题提词');
+    const mobileScene=isMob() && sessionGroup() ? book.current : null;
+    mobHeadKicker.textContent=mobileScene ? sessionTitle(mobileScene) :
+      isAllPrepMode || interview || isPrepFaqGroup(selectedGrp) ? '面试备战' :
+        isTopicView ? '通用方法' : '常见问题';
     mobHeadTitle.textContent = readingChapter?.title || pageTitle;
 
     const totalDrafts = draftCountTotal();
@@ -6862,7 +6875,9 @@
       <header${interview && !state.editMode ? ` data-interview-title="${esc(pageTitle)}"` : ''}>
         <div class="top-meta">
           <div class="top-meta-left">
-            <h1 class="faq-context">${esc(topKickerText)}</h1>
+            <h1 class="faq-context">${mobileScene && review ?
+              studyLink(studyUrl(mobileScene),sessionTitle(mobileScene),'mobile-scene-title') :
+              esc(topKickerText)}</h1>
             ${hasReturnToCard ? `<button type="button" class="back-resume-btn" data-action="back-from-faq">← 返回 ${esc(state.returnCardToFaqCtx.label)}</button>` : ''}
           </div>
           <div class="top-actions">
@@ -6893,6 +6908,8 @@
       ${mobDiffBtn}
       <button type="button" class="mob-head-btn${state.editMode ? ' is-edit-active' : (totalDrafts ? ' has-draft-dot' : '')}" data-action="toggle-edit" aria-pressed="${state.editMode}">${ICO_EDIT}<span>${state.editMode ? '退出' : (totalDrafts ? `改稿·${totalDrafts}` : '改稿')}</span></button>
     `;
+
+    if (isMob() && review) mobHeadActs.replaceChildren();
 
     const faqPseudoCard = {
       card_id: 'faq',
@@ -7402,6 +7419,7 @@
     if (simBtn) simBtn.onclick = () => {
       closeHintOverlay(false);
       document.body.classList.add('is-mobile-sim');
+      queueReadingLayout();
     };
 
     const backBtn = document.getElementById('btn-back-resume');
@@ -7545,7 +7563,10 @@
     });
   }
 
+  let renderedForPhone=isMob();
+  let layoutTimer;
   function renderAll() {
+    renderedForPhone=isMob();
     appShell.classList.remove('unavailable');
     if (desk.editOrigin && (!state.editMode || desk.editOrigin.topic!==currentProject()?.id)) desk.editOrigin=null;
     if (state.view==='faq' && !state.faqFilterCardId && book.byGroup.has(state.activeFaqGroup)) {
@@ -8874,7 +8895,46 @@
       else closeHintOverlay(false);
     }
   }, { passive: true });
+  // Rebuild mode-specific navigation when a split view, orientation change or
+  // zoom crosses the reader breakpoint. Never replace an unsaved editor.
+  function refreshReadingLayout() {
+    if (!state.data || isMob()===renderedForPhone || appShell.classList.contains('unavailable')) return;
+    if (state.activeEditKey || state.editSaving || state.editMode) {
+      renderSidebars();
+      return;
+    }
+    if (!sModal.hidden || !drawer.hidden || !lightbox.hidden || byID('notes-dialog').open) return;
+    closeProjectPanel();
+    closeHintOverlay(false);
+    closeDirSheet(false);
+    const saved=readingSnapshot();
+    const selector='.leaf.is-open[data-faq-id],.example-story [data-chapter],.cv-page section';
+    const targets=[...appEl.querySelectorAll(selector)];
+    const anchor=targets.filter(el=>el.getBoundingClientRect().bottom>80 && el.getBoundingClientRect().top<innerHeight)
+      .sort((a,b)=>Math.abs(a.getBoundingClientRect().top-100)-Math.abs(b.getBoundingClientRect().top-100))[0];
+    const index=targets.indexOf(anchor);
+    const relative=anchor?.getBoundingClientRect().top;
+    renderAll();
+    restoreReading(saved);
+    const next=appEl.querySelectorAll(selector)[index];
+    if (saved.top>72 && next) {
+      const offset=Math.min(Math.max(100,getStickyOffset()+12,relative),mainWrap.clientHeight*.53);
+      mainWrap.scrollTop+=next.getBoundingClientRect().top-offset;
+      updateScrolledHeader();
+    }
+    if (state.view==='resume' && !isMob()) updateResumeSection();
+  }
+
+  function queueReadingLayout() {
+    clearTimeout(layoutTimer);
+    if (renderedForPhone!==isMob()) layoutTimer=setTimeout(refreshReadingLayout,155);
+  }
+  const layoutObserver=new MutationObserver(queueReadingLayout);
+  for (const el of [sModal,drawer,lightbox,byID('notes-dialog')]) {
+    layoutObserver.observe(el,{attributes:true,attributeFilter:['hidden','open']});
+  }
   window.addEventListener('resize', () => {
+    queueReadingLayout();
     if (state.view === 'faq') revealFaqButton(appEl.querySelector('.faq-jumps [aria-current="location"]'));
     syncProjectLayout();
     if (!hintPop.hidden && state.hintActiveTrigger) {
@@ -8902,6 +8962,7 @@
   document.getElementById('btn-sim-exit').onclick = () => {
     closeHintOverlay(false);
     document.body.classList.remove('is-mobile-sim');
+    queueReadingLayout();
   };
   document.getElementById('sb-search-btn').onclick = openSearch;
   // Switching workspaces and navigating within them are separate actions.
@@ -8997,7 +9058,7 @@
       else if (dismissPicker(true)) return;
       else if (!projectPanel.hidden) closeProjectPanel(true);
       else if (state.activeEditKey && (state.view === 'card' || state.view === 'faq')) {
-        if (!isMob() && !leaveEditor()) return;
+        if (!leaveEditor()) return;
         state.activeEditKey = null;
         rerenderCardPreservingView(state.view === 'faq' ? { isFaqView: true } : state.cardMap.get(state.activeCardId));
       }
@@ -9226,7 +9287,7 @@
 
   function onLocationNav() {
     if (!state.data || (desk.displayed===location.hash && (isMob() || history.state?.readingId===desk.historyId))) return;
-    if (!isMob() && state.activeEditKey && !leaveEditor()) {
+    if (state.activeEditKey && !leaveEditor()) {
       history.pushState({readingId:desk.historyId},'',desk.displayed);
       return;
     }

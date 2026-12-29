@@ -219,6 +219,14 @@ def read_and_review(s):
     expect(s.app).to_contain_text("新门店")
     loc("#app [data-study-resume]").click()
     expect(s.app).to_contain_text("取书决策访谈")
+    expect(s.app.locator("h1")).to_have_text("本场简历")
+    loc(".resume-jump-row a").first.click()
+    assert "#faq/group/case-second/item/second-book/" in p.url
+    expect(s.app).to_contain_text("业务复试")
+    p.go_back()
+    expect(s.app).to_contain_text("取书决策访谈")
+    p.go_back()
+    expect(s.app).to_contain_text("面试背景")
     s.open("faq/group/case-second/item/second-book/tab/root?ask=proof-again")
     answer = loc('#app [data-faq-id="proof-again"].is-open')
     expect(answer).to_contain_text("新店的预期")
@@ -329,10 +337,70 @@ def reader_keys(s):
 
 
 
+def change_width(browser, shots):
+    s = Screen(browser, 390, shots)
+    p, loc = s.p, s.loc
+    try:
+        def resize(width):
+            p.set_viewport_size({"width": width, "height": 825})
+            # The layout code waits briefly to ignore temporary capture resizes.
+            p.wait_for_timeout(370)
+            s.check()
+
+        s.open(ASK)
+        item = loc('.leaf[data-faq-id="first-item-0-q-0"].is-open')
+        expect(item).to_be_visible()
+        expect(s.app).to_contain_text("待讨论")
+        for width in (1214, 390, 1214):
+            resize(width)
+            expect(item).to_be_visible()
+            expect(item.locator(".leaf-name").first).to_be_in_viewport()
+            assert p.url.endswith("#" + ASK)
+            if width > 900:
+                expect(loc("#scene-head summary")).to_contain_text("初禾阅读")
+                expect(loc("#sb-nav [data-all-projects]")).to_be_visible()
+            else:
+                expect(loc(".mobile-scene-title")).to_contain_text("一面")
+
+        s.open("book?ref=work%2Fstage3%2Fchild%2Fw32")
+        for width in (390, 1214):
+            resize(width)
+            expect(s.app.locator('[data-faq-id="w32"].is-open .leaf-name').first).to_be_in_viewport()
+        loc(".utility-menu summary").first.click()
+        loc("#btn-toggle-edit").click()
+        loc("[data-start-edit]").first.click()
+        edit = loc(".draft-editor textarea").first
+        text = "尚未暂存的修改必须保留。"
+        edit.fill(text)
+        resize(390)
+        dialogs = []
+
+        def keep(dialog):
+            dialogs.append(dialog.type)
+            dialog.dismiss()
+
+        p.on("dialog", keep)
+        loc("#mob-btn-view").click()
+        expect(edit).to_have_value(text)
+        assert dialogs == ["confirm"], dialogs
+        resize(1214)
+        expect(edit).to_have_value(text)
+        p.remove_listener("dialog", keep)
+        edit.fill(edit.evaluate("el=>el.defaultValue"))
+        loc("[data-de-cancel]").first.click()
+        loc("#btn-toggle-edit").click()
+        s.check()
+        print("PASS resize with open original, interview and unsaved changes", flush=True)
+    finally:
+        s.close()
+
+
+
 def run(shots):
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.webkit.launch()
         try:
+            change_width(browser, shots)
             for width in (1214, 390, 320, 901):
                 s = Screen(browser, width, shots)
                 try:

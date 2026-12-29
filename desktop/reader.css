@@ -546,3 +546,19 @@
   .trial-flow-line .tfl-num { min-height:30px; min-width:26px; }
   .page .wb-quote .wb-origin { min-height:32px; }
 }
+@media (max-width:900px) {
+  .page .mobile-scene-title {
+    font-size:var(--text-ui); color:var(--accent); font-weight:620;
+    text-decoration:none; overflow-wrap:anywhere; line-height:1.5;
+  }
+  .page .discussion-note,.page .brief-issue,.review-index .discussion-note {
+    display:flex; align-items:baseline; width:fit-content; max-width:100%;
+    gap:8px; color:var(--warm); font-size:var(--text-sm); line-height:1.6;
+    margin-block:4px 8px; text-decoration:none;
+  }
+  :is(.page,.review-index) .discussion-pending {
+    display:inline-block; flex:none; width:fit-content; padding:1px 5px;
+    border-radius:5px; font-size:var(--text-xs); background:var(--warm-paper); color:var(--warm);
+  }
+  .page .leaf>.discussion-note { padding-left:18px; }
+}
