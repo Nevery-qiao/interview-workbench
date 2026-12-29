@@ -1049,18 +1049,42 @@ def act(v, op, p):
     )
 
 
+LEDGER_FIELDS = (
+    ("company", "公司"),
+    ("role", "岗位"),
+    ("round", "轮次"),
+    ("interviewer", "面试官"),
+    ("resume", "投递版或参考版"),
+    ("time_budget", "剩余时间"),
+    ("jd", "岗位要求"),
+)
+
+
+def reader_report(ledger):
+    """Only display fields of the report. Never parse user content as a status or heading."""
+    def fields(item, keys):
+        return {key: item[key] for key in keys if key in item}
+
+    return dict(
+        title=ledger.get("title", "面试备战"),
+        details=[[label, ledger[key]] for key, label in LEDGER_FIELDS if ledger.get(key)],
+        steps=[
+            fields(item, ("label", "conclusion", "open", "evidence", "confirmed", "skip"))
+            for item in ledger["steps"]
+        ],
+        modules=[
+            dict(name=name, **fields(item, ("status", "note")))
+            for name, item in ledger["modules"].items()
+        ],
+        practice=[fields(item, ("q", "a", "feedback")) for item in ledger["practice"]],
+        feedback=ledger["feedback"],
+    )
+
+
 def report(ledger):
     title = ledger.get("title", "面试备战")
     lines = ["# " + title, ""]
-    for name, label in (
-        ("company", "公司"),
-        ("role", "岗位"),
-        ("round", "轮次"),
-        ("interviewer", "面试官"),
-        ("resume", "投递版或参考版"),
-        ("time_budget", "剩余时间"),
-        ("jd", "岗位要求"),
-    ):
+    for name, label in LEDGER_FIELDS:
         if ledger.get(name):
             lines.extend([f"**{label}**　{ledger[name]}", ""])
     for step in ledger["steps"]:

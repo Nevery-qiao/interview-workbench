@@ -124,17 +124,20 @@ class Handler(BaseHTTPRequestHandler):
                     if url.path == "/api/backup":
                         return self.send(v)
                     if url.path == "/api/progress":
-                        return self.send(
-                            dict(
-                                ledgers={
-                                    k: wf.report(ledger) for k, ledger in v["ledgers"].items()
-                                },
-                                locks=list(v["locks"]),
-                                frozen=list(v["frozen"]),
-                                drafts=len(v["drafts"]),
-                                proposals=wf.public_read(v)["proposals"],
-                            )
+                        reader = query.get("view") == ["reader"]
+                        report = wf.reader_report if reader else wf.report
+                        info = dict(
+                            ledgers={k: report(ledger) for k, ledger in v["ledgers"].items()},
+                            locks=list(v["locks"]),
+                            frozen=list(v["frozen"]),
+                            drafts=len(v["drafts"]),
+                            proposals=wf.public_read(v)["proposals"],
                         )
+                        if reader:
+                            info["scopes"] = {
+                                k: v["proposals"][k]["scope"] for k in info["proposals"]
+                            }
+                        return self.send(info)
 
                 if url.path == "/materials":
                     return self.send({"files": materials.listing(app.home)})

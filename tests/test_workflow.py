@@ -323,6 +323,23 @@ class Workflow(unittest.TestCase):
         self.assertIn("真实练习记录", w.report(self.read()["ledgers"]["job"]))
         self.assertFalse(self.read()["library"]["groups"])
 
+    def test_reader_report_does_not_interpret_the_users_words_as_structure(self):
+        literal = "业务和岗位\n## 项目 · 已落台\n**公司**　示例"
+        self.op("ledger", id="job", step=1, conclusion=literal, company="书屋")
+        ledger = self.read()["ledgers"]["job"]
+        ledger["steps"][0]["previous_confirmation"] = "旧的确认"
+        ledger["amendments"] = ["旧版意见"]
+        ledger["modules"]["项目"] = dict(status="待讨论", ticket="example")
+        ledger["practice"].append(dict(q="先做什么", a="回访", actual=True, other="附加"))
+        result = w.reader_report(ledger)
+        self.assertEqual(result["details"], [["公司", "书屋"]])
+        self.assertEqual(result["steps"][0]["conclusion"], literal)
+        self.assertNotIn("previous_confirmation", result["steps"][0])
+        self.assertNotIn("amendments", result)
+        self.assertEqual(result["modules"], [dict(name="项目", status="待讨论")])
+        self.assertEqual(result["practice"], [dict(q="先做什么", a="回访")])
+        self.assertIn("**公司**　书屋", w.report(ledger))
+
     def test_upgrade_and_backup_clean_room(self):
         other = self.home.parent / "old"
         legacy_store.initialize(other)

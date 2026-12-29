@@ -3896,18 +3896,67 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 #notes-dialog .panel-empty p { font-size:var(--text-ui); margin-bottom:0; }
 .panel-end { border-top:1px solid var(--line); padding:16px 0; margin-top:22px; }
 #notes-dialog .panel-end button { font-weight:600; background:var(--accent-soft); padding:9px 14px; }
-.ledger-entry { margin:0; border-bottom:1px solid var(--line); }
-.ledger-entry summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0;
-  font-size:16px; color:var(--accent); font-weight:615; cursor:pointer; overflow-wrap:anywhere; }
-#notes-dialog .ledger-entry summary h3 { font:inherit; color:inherit; margin:0; min-width:0; }
+.ledger-entry { margin:0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.ledger-entry summary {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer;
+  color:var(--accent); font-weight:610; line-height:1.55; padding:13px 0;
+}
 .ledger-entry summary::-webkit-details-marker { display:none; }
-.ledger-entry[open] summary svg { transform:rotate(180deg); }
-#notes-dialog .ledger-meta { background:var(--panel); padding:10px 13px; border-radius:var(--r-small); font-size:var(--text-ui); }
-.ledger-entry section { margin:16px 0; padding-left:14px; border-left:2px solid var(--accent-line); font-size:var(--text-ui); overflow-wrap:anywhere; }
+.ledger-entry summary svg { flex:none; transition:transform .15s; }
+.ledger-entry[open] > summary > svg,.ledger-entry details[open] > summary > svg { transform:rotate(180deg); }
+.ledger-entry > summary small { display:block; margin-top:3px; font-size:var(--text-sm); font-weight:470; color:var(--muted); }
+#notes-dialog .ledger-entry > summary h3 { font-size:17px; margin:0; min-width:0; color:inherit; }
+.ledger-entry .ledger-context { margin:2px 0 12px; padding:0 14px; background:var(--panel); border-radius:var(--r-small); }
+.ledger-context summary,.ledger-rehearsal summary { font-size:var(--text-ui); padding-block:9px; font-weight:565; color:var(--ink-2); }
+.ledger-context dl {
+  display:grid; grid-template-columns:5.5em minmax(0,1fr); gap:5px 14px; padding:3px 0 15px; margin:0;
+  font-size:var(--text-ui); line-height:1.7;
+}
+.ledger-context dt { color:var(--muted); }
+.ledger-context dd,.record-stats dd { margin:0; white-space:pre-wrap; }
+.ledger-entry section { font-size:var(--text-ui); }
+.ledger-step { display:grid; grid-template-columns:26px minmax(0,1fr); gap:8px; padding:12px 0; }
+.ledger-step + .ledger-step,.ledger-block { border-top:1px solid var(--line); }
+.ledger-step > span { color:var(--accent); font-weight:630; font-variant-numeric:tabular-nums; }
+.ledger-line { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+#notes-dialog .ledger-line h4,#notes-dialog .ledger-block h4 { margin:0; font-size:15px; color:var(--ink); }
+.ledger-line small { font-size:var(--text-sm); color:var(--muted); flex:none; }
+.ledger-line .waiting,.ledger-open b { color:var(--warm); }
+#notes-dialog .ledger-step p,#notes-dialog .ledger-module p { margin:3px 0; }
+.ledger-step b,.ledger-rehearsal b { font-weight:600; margin-right:9px; }
+.ledger-trace summary,.ledger-continue > summary {
+  justify-content:flex-start; width:fit-content; gap:4px; padding:4px 0;
+  font-size:var(--text-sm); font-weight:520;
+}
+.ledger-trace summary svg { width:13px; }
+#notes-dialog .ledger-trace p { margin:4px 0 9px; color:var(--muted); padding-left:12px; border-left:2px solid var(--accent-line); }
+.ledger-block { padding:16px 0; }
+.ledger-module { padding-top:7px; }
+.ledger-module strong { font-weight:510; }
+.ledger-module p { color:var(--muted); }
+.ledger-rehearsal + .ledger-rehearsal { border-top:1px solid var(--line); }
+.ledger-rehearsal summary { color:var(--accent); }
+#notes-dialog .ledger-rehearsal p { margin-top:0; }
+#notes-dialog .record-stats {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:13px 0; margin:12px 0;
+  background:var(--panel); border-radius:var(--r-row); text-align:center;
+}
+.record-stats > div + div { border-left:1px solid var(--tree-line); }
+.record-stats dt { font-size:var(--text-sm); }
+.record-stats dd { font-size:18px; font-weight:635; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.5; }
+.record-stats small { font-size:12px; font-weight:470; color:var(--muted); }
 .review-list,.material-list { list-style:none; margin:0; padding:0; }
-.review-list li { display:flex; align-items:baseline; justify-content:space-between; gap:9px; padding:9px 0; font-size:var(--text-ui); }
-.review-list code { color:var(--muted); font-size:12px; }
-.review-list strong { color:var(--accent); font-weight:570; }
+.review-list li { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:10px 0; font-size:var(--text-ui); overflow-wrap:anywhere; }
+.review-list li + li { border-top:1px solid var(--line); }
+.review-list small { display:block; color:var(--muted); font-size:12px; }
+.review-list strong { color:var(--accent); font-weight:570; max-width:45%; flex-shrink:0; }
+@media (max-width:900px) {
+  .ledger-entry summary { min-height:40px; }
+  .ledger-step { gap:4px; grid-template-columns:22px minmax(0,1fr); }
+  .ledger-context dl { grid-template-columns:4em minmax(0,1fr); gap:9px; }
+  .review-list li { flex-wrap:wrap; gap:4px 14px; }
+  .review-list strong { max-width:100%; }
+}
 .file-field { cursor:pointer; position:relative; overflow:hidden;
   display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; padding:17px; background:var(--accent-soft);
   color:var(--accent); border:1px dashed #8baeba; border-radius:var(--r-row); }
@@ -5496,22 +5545,50 @@ async function localRequest(path, options) {
   return result
 }
 
-function ledgerView(markdown, single) {
-  // Render only the local report's fixed heading levels, keeping all user text escaped.
-  const [title,...rest]=String(markdown).split('\n')
-  const chapters=rest.join('\n').split(/^## /m)
-  const raw=chapters.shift().trim()
-  const summary=escapeText(title.replace(/^# /,'') || '面试进度')
-  const content=chapters.map(chapter=>{
-    const [name,...lines]=chapter.split('\n')
-    const label=name.replace(/ · 已落台$/,' · 已收录')
-    return '<section><h4>'+escapeText(label)+'</h4><p>'+escapeText(lines.join('\n').trim())+'</p></section>'
+function ledgerView(record, open, current) {
+  // Older servers return a plain text report. No Markdown or HTML from the user is executed.
+  if (typeof record==='string') {
+    const [heading,...body]=record.split('\n')
+    return '<details class="ledger-entry"'+(open?' open':'')+'><summary><h3>'+
+      escapeText(heading.replace(/^# /,''))+'</h3>'+notesIcon('down')+'</summary><p>'+
+      escapeText(body.join('\n').trim())+'</p></details>'
+  }
+  const pending=record.modules.filter(item=>item.status==='待讨论').length
+  const questions=record.steps.filter(step=>step.open && !step.skip)
+  const data=record.details.map(([label,value])=>'<dt>'+escapeText(label)+'</dt><dd>'+escapeText(value)+'</dd>').join('')
+  const meta=data?'<details class="ledger-context"><summary>岗位与面试信息'+notesIcon('down')+'</summary><dl>'+data+'</dl></details>':''
+  const steps=record.steps.map((step,index)=>{
+    const confirmation=step.confirmed || step.skip
+    const state=step.confirmed?'已确认':step.skip?'已跳过':'等待反馈'
+    const evidence=step.evidence?.length ? '<p><b>依据</b>'+escapeText(step.evidence.join('、'))+'</p>' : ''
+    const words=confirmation ? '<p><b>'+(step.confirmed?'本人确认':'本人指定跳过')+'</b>'+escapeText(confirmation)+'</p>' : ''
+    const more=evidence || words ? '<details class="ledger-trace"><summary>'+
+      (evidence && words?'依据与原话':evidence?'查看依据':'查看原话')+notesIcon('down')+'</summary>'+evidence+words+'</details>' : ''
+    return '<section class="ledger-step"><span aria-hidden="true">0'+(index+1)+'</span>'+
+      '<div><div class="ledger-line"><h4>'+escapeText(step.label)+'</h4><small'+(confirmation?'':' class="waiting"')+'>'+state+'</small></div>'+
+      '<p>'+escapeText(step.conclusion)+'</p>'+
+      (step.open?'<p class="ledger-open"><b>待讨论</b>'+escapeText(step.open)+'</p>':'')+more+'</div></section>'
   }).join('')
-  return '<details class="ledger-entry"'+(single?' open':'')+'><summary><h3>'+summary+'</h3>'+notesIcon('down')+
-    '</summary>'+(raw?'<p class="ledger-meta">'+escapeText(raw)+'</p>':'')+content+'</details>'
+  const modules=record.modules.map(m=>'<div class="ledger-module"><div class="ledger-line"><strong>'+escapeText(m.name)+
+    '</strong><small'+(m.status==='待讨论'?' class="waiting"':'')+'>'+escapeText(m.status==='已落台'?'已收录':m.status)+
+    '</small></div>'+(m.note?'<p>'+escapeText(m.note)+'</p>':'')+'</div>').join('')
+  const rehearsals=record.practice.map(item=>'<details class="ledger-rehearsal"><summary>'+escapeText(item.q)+notesIcon('down')+
+    '</summary><p><b>我的回答</b>'+escapeText(item.a)+'</p>'+
+    (item.feedback?'<p><b>反馈</b>'+escapeText(item.feedback)+'</p>':'')+'</details>').join('')
+  const subtitle=[current?'当前面试':'',pending?pending+' 项待讨论':questions.length?'有问题待讨论':'',
+    record.practice.length?record.practice.length+' 次试讲':''].filter(Boolean).join(' · ')
+  const next='请打开面试手记里「'+record.title+'」的备战总账。'+
+    (pending || questions.length ? '先从待讨论的问题里挑最重要的一题，结合已有原文和我接着聊。' :
+      '先看上次聊到哪一步，再帮我挑出这场面试最值得练的一个问题。')
+  return '<details class="ledger-entry"'+(open?' open':'')+'><summary><div><h3>'+escapeText(record.title)+'</h3>'+
+    (subtitle?'<small>'+escapeText(subtitle)+'</small>':'')+'</div>'+notesIcon('down')+'</summary>'+
+    meta+steps+(modules?'<section class="ledger-block"><h4>各项进度</h4>'+modules+'</section>':'')+
+    (rehearsals?'<section class="ledger-block"><h4>实际试讲</h4>'+rehearsals+'</section>':'')+
+    (record.feedback?'<section class="ledger-block"><h4>面后反馈</h4><p>'+escapeText(record.feedback)+'</p></section>':'')+
+    '<details class="another-session ledger-continue"><summary>和助手接着聊'+notesIcon('down')+'</summary>'+opener(next)+'</details></details>'
 }
 
-async function panelRequest(title,render) {
+async function panelRequest(title,render,retry) {
   const modal=byID('notes-dialog')
   popup(title,'<p role="status">正在读取…</p>')
   const container=modal.querySelector(':scope > section')
@@ -5523,29 +5600,35 @@ async function panelRequest(title,render) {
   } catch (error) {
     if (!modal.open || !container.isConnected) return
     container.innerHTML='<p role="alert">'+escapeText(localMessage(error))+'</p><button type="button" data-retry>重新读取</button>'
-    container.querySelector('[data-retry]').onclick=()=>title==='本机材料箱'?files():progress()
+    container.querySelector('[data-retry]').onclick=retry || (()=>files())
   }
 }
 
-async function progress() {
+async function progress(session='') {
   if (demo) return
   await panelRequest('备战总账',async()=>{
-    const info=await localRequest('/api/progress')
-    const records=Object.values(info.ledgers)
+    const info=await localRequest('/api/progress?view=reader')
+    const records=Object.entries(info.ledgers).sort(([a],[b])=>Number(b===session)-Number(a===session))
     const drafts=Object.entries(info.proposals)
     const stages={candidate:'等待审阅',reviewing:'正在审阅',reviewed:'审阅通过，等待收录',revise:'需要修改'}
-    const body=records.map(t=>ledgerView(t,records.length===1)).join('')
-    const items=drafts.map(([id,state])=>'<li><span>候选稿 <code>'+escapeText(id)+'</code></span><strong>'+
-      escapeText(stages[state] || state)+'</strong></li>').join('')
+    const body=records.map(([id,record])=>ledgerView(record,records.length===1 || id===session,id===session)).join('')
+    const items=drafts.map(([id,state])=>{
+      const scope=info.scopes?.[id] || livePayload?.agenda?.find(item=>item.ticket===id)?.scope || '候选稿'
+      return '<li><span>'+escapeText(scope)+'<small>候选稿编号　<code>'+escapeText(id)+'</code></small></span><strong>'+
+        escapeText(stages[state] || state)+'</strong></li>'
+    }).join('')
+    const stats=[['暂存草稿',info.drafts,'处'],['已锁定',info.locks.length,'处'],['已定稿',info.frozen.length,'项']]
+    const count=stats.map(([label,n,unit])=>'<div><dt>'+label+'</dt><dd>'+n+' <small>'+unit+'</small></dd></div>').join('')
     return (body ?
-      '<p class="panel-intro">按面试查看已讨论的内容、需要补充的问题和试讲记录。</p>'+body :
-      '<div class="panel-empty">'+notesIcon('progress')+'<h3>还没有保存讨论进度</h3><p>把岗位和简历发给助手，聊完后请它记下本场的进度。下次打开这里，就能看到上次聊到了哪一步。</p></div>')+
-      '<h3>草稿与审阅</h3>'+
-      '<p class="record-stats">暂存草稿 '+info.drafts+' 处　·　已锁定 '+info.locks.length+' 处　·　已定稿 '+info.frozen.length+' 项</p>'+
+      '<p class="panel-intro">这里记录你和助手聊过的内容。已收录的部分可以在工作台里复习。</p>'+body :
+      '<div class="panel-empty">'+notesIcon('progress')+'<h3>还没有保存讨论进度</h3><p>发给助手一份岗位描述或截图，聊完后请它把讨论进度记在这里。下次可以从上次的问题接着聊。</p></div>'+
+      opener('请把我们刚讨论的岗位、已确认的判断和没聊完的问题，记在面试手记的备战总账里。先保留讨论进度。'))+
+      '<h3>草稿与审阅</h3><dl class="record-stats">'+count+'</dl>'+
+      (info.drafts?'<p class="panel-note">暂存的文字还没写入正式记录。在项目的「改稿」里点「查看差异」，能逐句对照原文。</p>':'')+
       (items?'<ul class="review-list">'+items+'</ul>':'<p class="panel-note">没有等待处理的候选稿。</p>')+
       '<div class="panel-end"><button type="button" data-backup>'+notesIcon('archive')+'备份文字和审阅记录</button>'+
       '<p class="panel-note" role="status">不含材料箱里的原件。请把备份保存在安全的位置。</p></div>'
-  })
+  },()=>progress(session))
 }
 
 function fileEntry(file) {
@@ -5747,7 +5830,6 @@ function installTools() {
       b.innerHTML=(box.hidden?'查看指令':'收起指令')+notesIcon('down')
     }
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
-    if (d.progress !== undefined) progress()
     if (d.materials !== undefined) files()
     if (d.raw !== undefined) {
       b.disabled=true
@@ -7262,9 +7344,13 @@ installTools()
 
   if (connected && !demo) {
     appShell.addEventListener('click',event=>{
-      if (!event.target.closest('[data-conversation]')) return;
+      const trigger=event.target.closest('[data-conversation],[data-progress]');
+      if (!trigger) return;
       if (isMob()) closeDirSheet(false);
-      conversationPanel(currentConversation());
+      if (trigger.hasAttribute('data-progress')) {
+        const inScene=sessionGroup() || (state.view==='resume' && book.current && desk.lastVisit.has(desk.group));
+        progress(inScene ? book.current?.id : '');
+      } else conversationPanel(currentConversation());
     });
   }
 

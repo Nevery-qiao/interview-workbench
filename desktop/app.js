@@ -1370,9 +1370,13 @@
 
   if (connected && !demo) {
     appShell.addEventListener('click',event=>{
-      if (!event.target.closest('[data-conversation]')) return;
+      const trigger=event.target.closest('[data-conversation],[data-progress]');
+      if (!trigger) return;
       if (isMob()) closeDirSheet(false);
-      conversationPanel(currentConversation());
+      if (trigger.hasAttribute('data-progress')) {
+        const inScene=sessionGroup() || (state.view==='resume' && book.current && desk.lastVisit.has(desk.group));
+        progress(inScene ? book.current?.id : '');
+      } else conversationPanel(currentConversation());
     });
   }
 

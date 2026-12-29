@@ -251,6 +251,12 @@ def run(folder, channel, shots):
             p.locator(".local-actions [data-conversation]").click()
             expect(panel).to_contain_text("讨论候选稿")
             close.click()
+            p.locator(".local-actions [data-progress]").click()
+            expect(panel.locator(".review-list")).to_contain_text("本人修改的简介")
+            expect(panel.locator(".review-list")).to_contain_text("等待收录")
+            expect(panel.locator(".record-stats")).to_contain_text("1 处")
+            shot("review-pending")
+            close.click()
             assert row() == before
             p.reload()
             expect(app).to_contain_text(sentence)
@@ -264,14 +270,26 @@ def run(folder, channel, shots):
                 and call("locks")["locks"][key + "::cue"]["locked_value"] == sentence
             )
             call("publish", data=receipt, failed=True)
-            for step in range(1, 6):
+            conclusions = [
+                "初禾阅读希望更多新读者完成第一次借阅。",
+                "先说清楚读者在哪一步退出，再说明怎样验证一次改版。",
+                "主讲晴谷书屋的预约改版，补充回访时听到的顾虑。",
+                "首次借阅率从 32% 到 41%，为什么还不推广？",
+                "先练改版与开学季活动能否分开判断，再核对取书人数。",
+            ]
+            for step, conclusion in enumerate(conclusions, 1):
                 call(
                     "ledger",
                     data=dict(
                         id="first",
                         title=session["title"],
+                        company="初禾阅读",
+                        role="增长产品经理",
+                        round="一面",
                         step=step,
-                        conclusion="模拟判断" + str(step),
+                        conclusion=conclusion,
+                        evidence=["两家门店的取书记录", "开学季活动日历"] if step == 4 else [],
+                        open="新店没有开学季活动，能直接沿用试点数字吗？" if step == 4 else "",
                         confirmed="演练用户确认第" + str(step) + "步",
                     ),
                 )
@@ -327,7 +345,32 @@ def run(folder, channel, shots):
             expect(panel.locator(".ledger-entry")).to_be_visible()
             expect(panel.locator(".ledger-entry section h4").first).to_have_text("业务和岗位")
             expect(panel.locator(".ledger-entry")).to_contain_text("已收录")
+            expect(panel.locator(".ledger-entry")).to_contain_text("当前面试")
+            expect(panel.locator(".ledger-open")).to_contain_text("新店没有开学季活动")
             shot("ledger")
+            panel.locator(".ledger-context summary").click()
+            expect(panel.locator(".ledger-context dd").first).to_have_text("初禾阅读")
+            panel.locator(".ledger-step .ledger-trace summary").nth(3).click()
+            expect(panel.locator(".ledger-trace[open]")).to_contain_text("开学季活动日历")
+            panel.locator(".ledger-continue summary").click()
+            panel.locator(".ledger-continue [data-copy]").click()
+            assert "初禾阅读" in p.evaluate("window.copiedText")
+            assert "待讨论" in p.evaluate("window.copiedText")
+            with p.expect_download() as download:
+                panel.locator("[data-backup]").click()
+            assert json.loads(download.value.path().read_bytes()) == call("backup")
+            close.click()
+            call("ledger", data=dict(id="later", title="书屋 · 复试", step=1,
+                                     conclusion="两家店的试点能否推广到其他门店？"))
+            p.locator(".local-actions [data-progress]").click()
+            expect(panel.locator(".ledger-entry")).to_have_count(2)
+            expect(panel.locator(".ledger-entry[open]")).to_have_count(1)
+            expect(panel.locator(".ledger-entry[open] h3")).to_contain_text("一面")
+            panel.locator(".ledger-entry > summary").first.click()
+            panel.locator(".ledger-entry > summary").last.click()
+            expect(panel.locator(".ledger-entry[open] h3")).to_contain_text("复试")
+            expect(panel.locator(".ledger-entry[open]")).to_contain_text("等待反馈")
+            shot("ledger-rounds")
             close.click()
             old = call("backup")
             call("stop")
