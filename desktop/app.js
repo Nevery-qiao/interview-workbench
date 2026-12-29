@@ -1493,6 +1493,8 @@
         <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
         <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
           <p>两位审阅者可以是独立的 AI 会话，也可以是你信任的人。一位对照材料核实事实，另一位只看成稿是否读得懂。暂时找不到审阅者时，可以先看候选稿，继续讨论和试讲。</p>
+          <p>只有一个助手会话时，可以把下面这段发回原对话。已安装的人也可以打开本机「备战总账 → 草稿与审阅」，查看这份候选稿还缺哪一步。</p>
+          `+opener(startReview,'复制审阅请求')+`
           <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
         </details>
       </section>

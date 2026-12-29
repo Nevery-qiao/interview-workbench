@@ -79,16 +79,25 @@
 .record-stats dd { font-size:18px; font-weight:635; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.5; }
 .record-stats small { font-size:12px; font-weight:470; color:var(--muted); }
 .review-list,.material-list { list-style:none; margin:0; padding:0; }
-.review-list li { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:10px 0; font-size:var(--text-ui); overflow-wrap:anywhere; }
+.review-list li { padding:14px 0 9px; font-size:var(--text-ui); overflow-wrap:anywhere; }
 .review-list li + li { border-top:1px solid var(--line); }
-.review-list small { display:block; color:var(--muted); font-size:12px; }
-.review-list strong { color:var(--accent); font-weight:570; max-width:45%; flex-shrink:0; }
+.review-title { display:flex; align-items:baseline; justify-content:space-between; gap:6px 18px; flex-wrap:wrap; }
+.review-title > span { color:var(--ink); font-size:15px; font-weight:630; }
+.review-title strong { color:var(--warm); background:var(--warm-paper); border-radius:4px; padding:2px 7px; font-size:var(--text-sm); font-weight:570; }
+.review-help summary { display:flex; align-items:center; width:fit-content; gap:6px; min-height:38px; font-weight:570; font-size:var(--text-ui); cursor:pointer; color:var(--accent); }
+.review-help summary::-webkit-details-marker { display:none; }
+.review-help[open] > summary svg { transform:rotate(180deg); }
+.review-help .starter { margin:4px 0; }
+#notes-dialog .review-help .starter p { font-size:var(--text-ui); }
+.review-solo { padding:7px 0; border-block:1px solid var(--line); margin-bottom:18px; font-size:var(--text-ui); }
+.review-solo :is(p,li) { text-wrap:pretty; }
+.review-solo ol { padding-left:22px; line-height:1.7; margin:8px 0; }
+.review-solo li + li { margin-top:8px; }
 @media (max-width:900px) {
   .ledger-entry summary { min-height:40px; }
   .ledger-step { gap:4px; grid-template-columns:22px minmax(0,1fr); }
   .ledger-context dl { grid-template-columns:4em minmax(0,1fr); gap:9px; }
-  .review-list li { flex-wrap:wrap; gap:4px 14px; }
-  .review-list strong { max-width:100%; }
+  .review-help summary { min-height:43px; }
 }
 .file-field { cursor:pointer; position:relative; overflow:hidden;
   display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; padding:17px; background:var(--accent-soft);

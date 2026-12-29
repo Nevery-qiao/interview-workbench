@@ -323,6 +323,20 @@ class Workflow(unittest.TestCase):
         self.assertIn("真实练习记录", w.report(self.read()["ledgers"]["job"]))
         self.assertFalse(self.read()["library"]["groups"])
 
+    def test_reader_checks_are_status_only_for_the_current_text(self):
+        pending = dict(digest="new", checked="old", direction="approved", reviews={})
+        self.assertEqual(
+            w.reader_checks(pending),
+            dict(direction=True, checked=False, facts=None, reading=None),
+        )
+        pending["checked"] = "new"
+        pending["reviews"]["reading"] = dict(verdict="pass", reviewer="one", notes="sample")
+        pending["reviews"]["facts"] = dict(verdict="revise", reviewer="two", notes="example")
+        self.assertEqual(
+            w.reader_checks(pending),
+            dict(direction=True, checked=True, facts="revise", reading="pass"),
+        )
+
     def test_reader_report_does_not_interpret_the_users_words_as_structure(self):
         literal = "业务和岗位\n## 项目 · 已落台\n**公司**　示例"
         self.op("ledger", id="job", step=1, conclusion=literal, company="书屋")

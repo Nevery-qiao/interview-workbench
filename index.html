@@ -3942,16 +3942,25 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 .record-stats dd { font-size:18px; font-weight:635; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.5; }
 .record-stats small { font-size:12px; font-weight:470; color:var(--muted); }
 .review-list,.material-list { list-style:none; margin:0; padding:0; }
-.review-list li { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:10px 0; font-size:var(--text-ui); overflow-wrap:anywhere; }
+.review-list li { padding:14px 0 9px; font-size:var(--text-ui); overflow-wrap:anywhere; }
 .review-list li + li { border-top:1px solid var(--line); }
-.review-list small { display:block; color:var(--muted); font-size:12px; }
-.review-list strong { color:var(--accent); font-weight:570; max-width:45%; flex-shrink:0; }
+.review-title { display:flex; align-items:baseline; justify-content:space-between; gap:6px 18px; flex-wrap:wrap; }
+.review-title > span { color:var(--ink); font-size:15px; font-weight:630; }
+.review-title strong { color:var(--warm); background:var(--warm-paper); border-radius:4px; padding:2px 7px; font-size:var(--text-sm); font-weight:570; }
+.review-help summary { display:flex; align-items:center; width:fit-content; gap:6px; min-height:38px; font-weight:570; font-size:var(--text-ui); cursor:pointer; color:var(--accent); }
+.review-help summary::-webkit-details-marker { display:none; }
+.review-help[open] > summary svg { transform:rotate(180deg); }
+.review-help .starter { margin:4px 0; }
+#notes-dialog .review-help .starter p { font-size:var(--text-ui); }
+.review-solo { padding:7px 0; border-block:1px solid var(--line); margin-bottom:18px; font-size:var(--text-ui); }
+.review-solo :is(p,li) { text-wrap:pretty; }
+.review-solo ol { padding-left:22px; line-height:1.7; margin:8px 0; }
+.review-solo li + li { margin-top:8px; }
 @media (max-width:900px) {
   .ledger-entry summary { min-height:40px; }
   .ledger-step { gap:4px; grid-template-columns:22px minmax(0,1fr); }
   .ledger-context dl { grid-template-columns:4em minmax(0,1fr); gap:9px; }
-  .review-list li { flex-wrap:wrap; gap:4px 14px; }
-  .review-list strong { max-width:100%; }
+  .review-help summary { min-height:43px; }
 }
 .file-field { cursor:pointer; position:relative; overflow:hidden;
   display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; padding:17px; background:var(--accent-soft);
@@ -5855,6 +5864,7 @@ const install =
   '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n检查已有安装，保留我的资料和其他技能。\n验证两份技能和工作台后，把本机链接发给我。\n只收录我同意且已通过独立审阅的内容。'
 const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。如果信息不够，先问最关键的一点。'
 const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
+const startReview = '请查一下这份候选稿还缺哪一步审阅。如果你不能直接安排，请分别准备核对事实和检查表达的材料，告诉我各交给谁、怎样把意见带回原对话。'
 function saveAs(name, data) {
   const a = document.createElement('a')
   a.download = name
@@ -5932,28 +5942,58 @@ async function panelRequest(title,render,retry) {
   }
 }
 
+function reviewStep(state,checks) {
+  if (state==='revise')
+    return ['需要修改','请按原来的审阅意见修改，交回原审阅者复核。修改前先让我看需要改的地方。']
+  if (state==='reviewed')
+    return ['审阅通过，等待收录','请核对最新版本和我已经同意收录的范围。只处理已获授权的内容，收录后把对应的原文链接发给我。']
+  if (checks && !checks.direction)
+    return ['待核对范围','请让我看这份候选稿，说明打算收录哪一段。如果我已经确认过范围，按原来的约定继续。']
+  if (checks && !checks.checked)
+    return ['待检查内容和引用','请先检查这版文字和引用，再安排事实和表达两项独立审阅。']
+  const missing=checks?.facts==='pass'?'表达':checks?.reading==='pass'?'事实':''
+  return [missing?'还需核对'+missing:'等待独立审阅',
+    (missing?'请接着安排'+missing+'审阅，保留已经收到的意见。':'请分别安排事实和表达审阅。')+
+    '如果不能直接安排，请把需要的材料分开准备好，告诉我分别交给谁、怎样把意见交回来。']
+}
+
+function reviewList(info) {
+  const entries=Object.entries(info.proposals)
+  if (!entries.length) return '<p class="panel-note">没有等待处理的候选稿。</p>'
+  const rows=entries.map(([id,state])=>{
+    const scope=info.scopes?.[id] || livePayload?.agenda?.find(item=>item.ticket===id)?.scope || '候选稿'
+    const [status,next]=reviewStep(state,info.checks?.[id])
+    const prompt='请接着处理面试手记里的「'+scope+'」（候选稿编号 '+id+'）。'+next
+    return '<li><div class="review-title"><span>'+escapeText(scope)+'</span><strong>'+status+'</strong></div>'+
+      '<details class="review-help"><summary>查看给助手的开场白'+notesIcon('down')+'</summary>'+opener(prompt)+'</details></li>'
+  }).join('')
+  const list='<ul class="review-list">'+rows+'</ul>'
+  if (entries.every(([,status])=>status==='reviewed')) return list
+  return list+
+    '<details class="review-help review-solo"><summary>只有一个助手会话，怎么继续？'+notesIcon('down')+'</summary>'+
+    '<p>在候选稿下点「查看给助手的开场白」，复制给刚才帮你整理的助手。它可以安排独立审阅，或把两份材料分开准备好。</p>'+
+    '<ol><li>请一位审阅者对照你允许使用的材料，核对事实。</li>'+
+    '<li>请另一位只读成稿，指出哪里读不懂。不要把第一位的意见或原始材料一起发过去。</li></ol>'+
+    '<p>可以用两个独立的 AI 会话，也可以请你信任的人。把意见原样交回原对话。已有一项通过，只补另一项。暂时没人审阅，可以先用候选稿练习。</p></details>'
+}
+
 async function progress(session='') {
   if (demo) return
   await panelRequest('备战总账',async()=>{
     const info=await localRequest('/api/progress?view=reader')
     const records=Object.entries(info.ledgers).sort(([a],[b])=>Number(b===session)-Number(a===session))
-    const drafts=Object.entries(info.proposals)
-    const stages={candidate:'等待审阅',reviewing:'正在审阅',reviewed:'审阅通过，等待收录',revise:'需要修改'}
     const body=records.map(([id,record])=>ledgerView(record,records.length===1 || id===session,id===session)).join('')
-    const items=drafts.map(([id,state])=>{
-      const scope=info.scopes?.[id] || livePayload?.agenda?.find(item=>item.ticket===id)?.scope || '候选稿'
-      return '<li><span>'+escapeText(scope)+'<small>候选稿编号　<code>'+escapeText(id)+'</code></small></span><strong>'+
-        escapeText(stages[state] || state)+'</strong></li>'
-    }).join('')
+    const reviews=reviewList(info)
+    const hasProposals=Object.keys(info.proposals).length>0
     const stats=[['暂存草稿',info.drafts,'处'],['已锁定',info.locks.length,'处'],['已定稿',info.frozen.length,'项']]
     const count=stats.map(([label,n,unit])=>'<div><dt>'+label+'</dt><dd>'+n+' <small>'+unit+'</small></dd></div>').join('')
-    return (body ?
-      '<p class="panel-intro">这里记录你和助手聊过的内容。已收录的部分可以在工作台里复习。</p>'+body :
+    const ledgers=body?'<p class="panel-intro">这里记录你和助手聊过的内容。已收录的部分可以在工作台里复习。</p>'+body:
+      hasProposals || info.drafts ? '<p class="panel-note">还没有保存面试进度。平时整理项目也能在这里查看草稿和审阅状态。</p>' :
       '<div class="panel-empty">'+notesIcon('progress')+'<h3>还没有保存讨论进度</h3><p>发给助手一份岗位描述或截图，聊完后请它把讨论进度记在这里。下次可以从上次的问题接着聊。</p></div>'+
-      opener('请把我们刚讨论的岗位、已确认的判断和没聊完的问题，记在面试手记的备战总账里。先保留讨论进度。'))+
-      '<h3>草稿与审阅</h3><dl class="record-stats">'+count+'</dl>'+
-      (info.drafts?'<p class="panel-note">暂存的文字还没写入正式记录。在项目的「改稿」里点「查看差异」，能逐句对照原文。</p>':'')+
-      (items?'<ul class="review-list">'+items+'</ul>':'<p class="panel-note">没有等待处理的候选稿。</p>')+
+      opener('请把我们刚讨论的岗位、已确认的判断和没聊完的问题，记在面试手记的备战总账里。先保留讨论进度。')
+    const reviewSection='<h3>草稿与审阅</h3><dl class="record-stats">'+count+'</dl>'+
+      (info.drafts?'<p class="panel-note">暂存的文字还没写入正式记录。在项目的「改稿」里点「查看差异」，能逐句对照原文。</p>':'')+reviews
+    return (hasProposals && !session?reviewSection+ledgers:ledgers+reviewSection)+
       '<div class="panel-end"><button type="button" data-backup>'+notesIcon('archive')+'备份文字和审阅记录</button>'+
       '<p class="panel-note" role="status">不含材料箱里的原件。请把备份保存在安全的位置。</p></div>'
   },()=>progress(session))
@@ -7875,6 +7915,8 @@ installTools()
         <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
         <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
           <p>两位审阅者可以是独立的 AI 会话，也可以是你信任的人。一位对照材料核实事实，另一位只看成稿是否读得懂。暂时找不到审阅者时，可以先看候选稿，继续讨论和试讲。</p>
+          <p>只有一个助手会话时，可以把下面这段发回原对话。已安装的人也可以打开本机「备战总账 → 草稿与审阅」，查看这份候选稿还缺哪一步。</p>
+          `+opener(startReview,'复制审阅请求')+`
           <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
         </details>
       </section>

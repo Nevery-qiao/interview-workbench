@@ -1060,6 +1060,17 @@ LEDGER_FIELDS = (
 )
 
 
+def reader_checks(proposal):
+    """Describe the checks on this version. The publication rules stay in the transaction."""
+    reviews = proposal.get("reviews", {})
+    return dict(
+        direction=bool(proposal.get("direction")),
+        checked=bool(proposal.get("checked")) and proposal["checked"] == proposal["digest"],
+        facts=reviews.get("facts", {}).get("verdict"),
+        reading=reviews.get("reading", {}).get("verdict"),
+    )
+
+
 def reader_report(ledger):
     """Only display fields of the report. Never parse user content as a status or heading."""
     def fields(item, keys):

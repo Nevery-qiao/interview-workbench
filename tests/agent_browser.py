@@ -49,11 +49,17 @@ def run(folder, channel, shots):
                 assert (Path(path) / "references" / ref.name).read_bytes() == ref.read_bytes()
         return receipt["url"]
 
-    def candidate(payload):
+    def candidate(payload, observe=None):
         n = call("propose", data=payload)
         arg = {"ticket": n["ticket"]}
+        if observe:
+            observe("待核对范围")
         call("confirm", data=dict(**arg, approval="测试用户认可这一个区块。"))
+        if observe:
+            observe("待检查内容和引用")
         call("check", data=arg)
+        if observe:
+            observe("等待独立审阅")
         for panel in ["facts", "reading"]:
             packet = call("packet", data=dict(**arg, panel=panel))
             assert ("supplements" in packet) == (panel == "facts")
@@ -68,6 +74,8 @@ def run(folder, channel, shots):
                     notes="自动化流程测试的模拟意见，仅验证记录关联",
                 ),
             )
+            if observe:
+                observe("还需核对表达" if panel == "facts" else "审阅通过，等待收录")
         return dict(**arg, digest=n["digest"], approval="测试用户授权接收这一个区块。")
 
     def test(browser):
@@ -305,8 +313,29 @@ def run(folder, channel, shots):
 
             before = row()
             assert before["cue"] != sentence
+
+            def read_status(label):
+                p.locator(".local-actions [data-progress]").click()
+                expect(panel.locator(".review-title strong")).to_have_text(label)
+                expect(panel).not_to_contain_text("mock-facts")
+                expect(panel).not_to_contain_text("模拟意见")
+                if label == "还需核对表达":
+                    panel.locator(".review-solo summary").click()
+                    expect(panel.locator(".review-solo")).to_contain_text("只读成稿")
+                    shot("review-handoff")
+                    panel.locator(".review-list summary").click()
+                    panel.locator(".review-list [data-copy]").click()
+                    copied = p.evaluate("window.copiedText")
+                    assert "接着安排表达审阅" in copied and "试点结论" in copied
+                    assert "#key=" not in copied and "127.0.0.1" not in copied
+                    assert sentence not in copied and "模拟意见" not in copied
+                    shot("review-request")
+                    assert row() == before
+                close.click()
+
             receipt = candidate(
-                dict(kind="draft", draft=key, scope="本人修改的简介", author="fixture")
+                dict(kind="draft", draft=key, scope="书屋预约改版 · 试点结论", author="fixture"),
+                observe=read_status,
             )
             visit(call("start", "--preview", receipt["ticket"])["url"], sentence)
             expect(app.locator(".reading-preview-note")).to_contain_text("尚未收录")
@@ -316,7 +345,8 @@ def run(folder, channel, shots):
             expect(panel).to_contain_text("讨论候选稿")
             close.click()
             p.locator(".local-actions [data-progress]").click()
-            expect(panel.locator(".review-list")).to_contain_text("本人修改的简介")
+            expect(panel.locator(".review-list")).to_contain_text("试点结论")
+            expect(panel.locator(".review-solo")).to_have_count(0)
             expect(panel.locator(".review-list")).to_contain_text("等待收录")
             expect(panel.locator(".record-stats")).to_contain_text("1 处")
             shot("review-pending")

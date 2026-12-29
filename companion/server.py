@@ -137,6 +137,10 @@ class Handler(BaseHTTPRequestHandler):
                             info["scopes"] = {
                                 k: v["proposals"][k]["scope"] for k in info["proposals"]
                             }
+                            # Only show progress, never packets, reviewer identities or notes.
+                            info["checks"] = {
+                                k: wf.reader_checks(v["proposals"][k]) for k in info["proposals"]
+                            }
                         return self.send(info)
 
                 if url.path == "/materials":
