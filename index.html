@@ -3893,6 +3893,7 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 .ledger-entry { margin:0; border-bottom:1px solid var(--line); }
 .ledger-entry summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0;
   font-size:16px; color:var(--accent); font-weight:615; cursor:pointer; overflow-wrap:anywhere; }
+#notes-dialog .ledger-entry summary h3 { font:inherit; color:inherit; margin:0; min-width:0; }
 .ledger-entry summary::-webkit-details-marker { display:none; }
 .ledger-entry[open] summary svg { transform:rotate(180deg); }
 #notes-dialog .ledger-meta { background:var(--panel); padding:10px 13px; border-radius:var(--r-small); font-size:var(--text-ui); }
@@ -5338,7 +5339,7 @@ function ledgerView(markdown, single) {
     const label=name.replace(/ · 已落台$/,' · 已收录')
     return '<section><h4>'+escapeText(label)+'</h4><p>'+escapeText(lines.join('\n').trim())+'</p></section>'
   }).join('')
-  return '<details class="ledger-entry"'+(single?' open':'')+'><summary><span>'+summary+'</span>'+notesIcon('down')+
+  return '<details class="ledger-entry"'+(single?' open':'')+'><summary><h3>'+summary+'</h3>'+notesIcon('down')+
     '</summary>'+(raw?'<p class="ledger-meta">'+escapeText(raw)+'</p>':'')+content+'</details>'
 }
 

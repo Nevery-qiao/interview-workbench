@@ -216,7 +216,7 @@ function ledgerView(markdown, single) {
     const label=name.replace(/ · 已落台$/,' · 已收录')
     return '<section><h4>'+escapeText(label)+'</h4><p>'+escapeText(lines.join('\n').trim())+'</p></section>'
   }).join('')
-  return '<details class="ledger-entry"'+(single?' open':'')+'><summary><span>'+summary+'</span>'+notesIcon('down')+
+  return '<details class="ledger-entry"'+(single?' open':'')+'><summary><h3>'+summary+'</h3>'+notesIcon('down')+
     '</summary>'+(raw?'<p class="ledger-meta">'+escapeText(raw)+'</p>':'')+content+'</details>'
 }
 

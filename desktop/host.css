@@ -32,6 +32,7 @@
 .ledger-entry { margin:0; border-bottom:1px solid var(--line); }
 .ledger-entry summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0;
   font-size:16px; color:var(--accent); font-weight:615; cursor:pointer; overflow-wrap:anywhere; }
+#notes-dialog .ledger-entry summary h3 { font:inherit; color:inherit; margin:0; min-width:0; }
 .ledger-entry summary::-webkit-details-marker { display:none; }
 .ledger-entry[open] summary svg { transform:rotate(180deg); }
 #notes-dialog .ledger-meta { background:var(--panel); padding:10px 13px; border-radius:var(--r-small); font-size:var(--text-ui); }

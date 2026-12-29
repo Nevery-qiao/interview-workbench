@@ -1,5 +1,13 @@
 # 版本记录 · Release notes
 
+## [v0.6.2](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.2) · 2026-12-29
+
+- [使用指南](https://nevery-qiao.github.io/interview-workbench/#start)用同一个书屋项目演示安装、收录、按岗位选项目、一面和复试、面后复盘。左栏的五个步骤在同页定位。
+- 简历可以直接切换版本。版本多或标题过长时展开列表，切换只改变本场参考。修复手机打开指定版本时误显示默认简历的问题。
+- 项目、通用方法、场次、搜索、材料箱、总账和草稿都调整了排版和提示。候选和正式稿的区别更明确。保留审核、手改保护和原文引用规则。
+- 第一条项目收录后，打开的空工作台会更新。另一个场次的内容变化时，保留当前阅读的追问。修复公司很多时名称挤成竖排，以及搜索摘要中表格数字粘在一起的问题。
+- 更新[图文导览](docs/tour.md)、操作动图与双语补充练习。新增[阅读操作测试](https://github.com/Nevery-qiao/interview-workbench/blob/v0.6.2/tests/reader_browser.py)和[自动刷新测试](https://github.com/Nevery-qiao/interview-workbench/blob/v0.6.2/tests/reading_refresh.py)。
+
 ## [v0.6.1](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.1) · 2026-12-29
 
 - [首页](https://nevery-qiao.github.io/interview-workbench/)直接打开示例工作台。从同一段项目对话查看工作总表、一面和复试。双语练习保留在[补充材料](docs/practice.md)。

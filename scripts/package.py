@@ -64,6 +64,7 @@ for name in (
     "tour.gif",
     "paragraph.png",
     "session.png",
+    "resume.png",
     "table.png",
 ):
     files["docs/" + name] = root / "docs" / name
