@@ -610,9 +610,16 @@
   .search-modal .res-title { flex:1 1 145px; line-height:1.52; }
   .search-modal .res-snip { font-size:14px; }
   .page .faq-reader-bar .faq-jumps { max-width:100%; flex-wrap:nowrap; overflow-x:auto; scroll-snap-type:x proximity; }
+  .page .faq-reader-bar .faq-jumps:focus-within { scroll-snap-type:none; }
   .page .faq-reader-bar .faq-jumps button { flex:0 0 auto; padding:9px 8px; max-width:min(17em,70vw);
     scroll-snap-align:start; white-space:normal; line-height:1.44; overflow-wrap:anywhere; }
   .page .faq-reader-bar .faq-mode { min-height:36px; padding-inline:7px; color:var(--accent); }
+  .page .faq-reader-bar .faq-jumps button { max-width:min(17em,100%); min-height:40px; }
+  .question-evidence .wb-inline {
+    display:inline-flex; align-items:center; max-width:100%; gap:5px;
+    min-height:40px; text-wrap:balance; text-decoration:none; line-height:1.5;
+  }
+  .question-evidence .wb-inline::after { flex:none; margin:0; font-size:1em; }
   .page .faq-sec .leaf.is-open .leaf-name { font-size:18px; }
 }
 

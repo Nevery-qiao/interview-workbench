@@ -399,6 +399,15 @@ def reader_keys(s):
     expect(loc("#d-body .summary-row")).to_have_count(2)
     expect(loc("#d-body .summary-row .numeric-cell").last).to_have_text("41%")
     if s.width <= 900:
+        p.keyboard.press("Tab")
+        third = loc("#d-doc-tabs [data-switch-doc]").nth(2)
+        expect(third).to_be_focused()
+        p.wait_for_function("""() => {
+            const button=document.activeElement.getBoundingClientRect()
+            const list=document.querySelector('.doc-rail').getBoundingClientRect()
+            return button.left>=list.left-1 && button.right<=list.right+1
+        }""")
+        expect(loc("#d-kicker")).to_contain_text("2 / 6")
         loc('[data-doc-step="1"]').click()
         expect(loc("#d-kicker")).to_contain_text("3 / 6")
     loc("#d-doc-tabs [aria-pressed=true]").press("End")

@@ -5999,7 +5999,7 @@
     mergeRelatedProjects(selected,outline);
     markFaqQuestion(current);
     markInterviewItem(activeKey);
-    revealFaqButton(current);
+    revealHorizontalButton(current);
     if (!isMob() && appEl.querySelector('.reading-steps')) {
       appEl.querySelector('.reading-steps').remove();
       addReadingSteps();
@@ -6028,14 +6028,24 @@
     });
   }
 
-  function revealFaqButton(current) {
+  function revealHorizontalButton(current) {
     if (!current) return;
     const bar = current.parentElement;
-    const x = current.offsetLeft;
-    if (x < bar.scrollLeft || x + current.offsetWidth > bar.scrollLeft + bar.clientWidth) {
-      bar.scrollLeft = x - (bar.clientWidth - current.offsetWidth) / 2;
-    }
+    if (bar.scrollWidth<=bar.clientWidth) return;
+    const item=current.getBoundingClientRect(), bounds=bar.getBoundingClientRect();
+    if (item.left<bounds.left || item.right>bounds.right)
+      bar.scrollLeft+=item.left-bounds.left-(bounds.width-item.width)/2;
   }
+
+  // A partly visible tab can be focused but remain underneath its fixed
+  // neighbour. Reveal the focused tab without activating it or moving the page.
+  appShell.addEventListener('focusin',event=>{
+    const item=event.target.closest('.faq-jumps button,.doc-rail button,.snb-jumps button,.sec-jump-subrow button');
+    if (!item || (!item.matches(':focus-visible') && !item.closest('.doc-rail'))) return;
+    requestAnimationFrame(()=>{
+      if (item.isConnected && item===document.activeElement) revealHorizontalButton(item);
+    });
+  });
 
   function faqJumpButton(item, key, groupId = '', projectFollowup = false) {
     return `<button type="button" data-answer-key="${esc(key)}" title="${esc(item.title)}"
@@ -6694,7 +6704,7 @@
     });
     const find=appEl.querySelector('[data-review-outline]');
     if (find) find.onclick=()=>showProjectQuestions(review.group,review);
-    revealFaqButton(appEl.querySelector('[data-review-tab][aria-current="location"]'));
+    revealHorizontalButton(appEl.querySelector('[data-review-tab][aria-current="location"]'));
     const bar=appEl.querySelector('[data-project-reader]');
     if (bar && !bar.childElementCount) bar.hidden=true;
   }
@@ -7922,11 +7932,7 @@
       button.hidden=!overflow;
       button.disabled=!buttons[active+Number(button.dataset.docStep)];
     });
-    if (selected) {
-      const container=rail.getBoundingClientRect(), tab=selected.getBoundingClientRect();
-      if (tab.left<container.left || tab.right>container.right)
-        rail.scrollLeft+=tab.left-container.left-(container.width-tab.width)/2;
-    }
+    revealHorizontalButton(rail.querySelector('button:focus') || selected);
   }
 
   function documentTabs(siblings,docId) {
@@ -9328,7 +9334,7 @@
   }
   window.addEventListener('resize', () => {
     queueReadingLayout();
-    if (state.view === 'faq') revealFaqButton(appEl.querySelector('.faq-jumps [aria-current="location"]'));
+    if (state.view === 'faq') revealHorizontalButton(appEl.querySelector('.faq-jumps [aria-current="location"]'));
     syncProjectLayout();
     if (!hintPop.hidden && state.hintActiveTrigger) {
       if (isMob()) closeHintOverlay(false);
@@ -9417,8 +9423,23 @@
         e.preventDefault();
         const i=focusable.indexOf(document.activeElement);
         const pos=i<0?(e.shiftKey?focusable.length-1:0):(i+(e.shiftKey?-1:1)+focusable.length)%focusable.length;
-        focusable[pos].focus();
+        const nextFocus=focusable[pos];
+        if (nextFocus.closest('.doc-rail')) {
+          nextFocus.focus({preventScroll:true});
+          revealHorizontalButton(nextFocus);
+        } else nextFocus.focus();
       }
+      return;
+    }
+    const jump=e.target.closest('.faq-jumps button');
+    if (jump && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) {
+      const enabled=[...jump.parentElement.querySelectorAll('button:not(:disabled)')].filter(b=>b.offsetWidth);
+      const offset=e.key==='ArrowRight'?1:-1;
+      const next=e.key==='Home'?0:e.key==='End'?enabled.length-1:
+        (enabled.indexOf(jump)+offset+enabled.length)%enabled.length;
+      e.preventDefault();
+      enabled[next]?.focus({preventScroll:true});
       return;
     }
     const choice=e.target.closest('.tabs [data-tab],#d-doc-tabs [data-switch-doc]');
