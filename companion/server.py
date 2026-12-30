@@ -281,7 +281,10 @@ def start(home):
                 "creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
             }
         )
-        cmd = [sys.executable, str(ROOT / "notes.py"), "--home", str(home), "serve"]
+        # Keep serving the installed version even if the download is moved or removed.
+        installed = home / "notes.py"
+        script = installed if (home / ".notes-app").is_file() and installed.is_file() else ROOT / "notes.py"
+        cmd = [sys.executable, str(script), "--home", str(home), "serve"]
         with (home / "service.log").open("ab") as log:
             child = subprocess.Popen(
                 cmd,

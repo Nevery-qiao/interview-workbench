@@ -2,6 +2,7 @@
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import unittest
@@ -172,6 +173,70 @@ class Discovery(unittest.TestCase):
         self.assertEqual(agents["antigravity"]["binding"], "linked")
         self.assertFalse(agents["gemini"]["registered"])
         self.assertEqual(agents["gemini"]["binding"], "linked")
+
+    def test_reinstall_keeps_local_content_and_updates_untouched_templates(self):
+        self.install()
+        guide = self.codex / p.SKILLS[0] / "references/voice_style_guide.md"
+        system_guide = self.home / "companion/voice_style_guide.md"
+        custom = self.codex / p.SKILLS[1] / "references/delivery.md"
+        for path in (guide, system_guide, custom):
+            path.write_text("保留我的原句。", encoding="utf8")
+        for _ in range(2):
+            info = self.install()
+            for path in (guide, system_guide, custom):
+                self.assertIn(str(path), info["local_edits_kept"])
+                self.assertEqual(path.read_text(encoding="utf8"), "保留我的原句。")
+        from companion.installation import Templates
+        stock = self.codex / p.SKILLS[0] / "references/records.md"
+        manager = Templates(self.home)
+        manager.update(stock, b"Next shipped version")
+        self.assertEqual(stock.read_bytes(), b"Next shipped version")
+
+    def test_legacy_edits_and_chat_follow_a_moved_skill_location(self):
+        self.install()
+        (self.home / ".notes-templates.json").unlink()
+        (self.home / ".notes-app").write_text("0.8.0", encoding="utf8")
+        guide = self.codex / p.SKILLS[0] / "references/user_edits_corpus.md"
+        guide.write_text("用户自己的写作例子。", encoding="utf8")
+        self.install()
+        self.assertEqual(guide.read_text(encoding="utf8"), "用户自己的写作例子。")
+        file = self.home / "chat/AGENTS.md"
+        with file.open("a", encoding="utf8") as fp:
+            fp.write("我习惯从工作中的一个选择聊起。")
+        new = self.user / "other skills"
+        self.codex.rename(new)
+        self.run_cli("install", "--agent", "codex", "--skills-dir", new, "--no-start")
+        text = file.read_text(encoding="utf8")
+        for name in p.SKILLS:
+            self.assertIn(str(new / name / "SKILL.md"), text)
+        self.assertNotIn(str(self.codex), text)
+        self.assertTrue(text.endswith("我习惯从工作中的一个选择聊起。"))
+        self.assertFalse(self.codex.exists())
+
+    def test_incomplete_download_stops_before_installing(self):
+        source = self.base / "unpacked"
+        for name in ("companion", ".agents"):
+            shutil.copytree(ROOT / name, source / name)
+        for name in ("notes.py", "LICENSE", "index.html"):
+            shutil.copyfile(ROOT / name, source / name)
+        (source / ".agents/skills" / p.SKILLS[0] / "references/review.md").unlink()
+        reply = self.run_cli("install", "--agent", "codex", "--skills-dir", self.codex,
+                             "--no-start", root=source, fail=True)
+        self.assertIn("review.md", reply["error"])
+        self.assertFalse(self.home.exists())
+        self.assertFalse(self.codex.exists())
+
+    def test_running_reader_and_link_survive_same_version_install(self):
+        first = self.install()
+        try:
+            address = self.run_cli("start", root=self.home)["url"]
+            self.run_cli("ledger", data=dict(id="one", title="一面", step=1, conclusion="只讨论范围"))
+            self.install()
+            self.assertEqual(first["database"], str(self.home / "notes.sqlite3"))
+            self.assertEqual(self.run_cli("start", root=self.home)["url"], address)
+            self.assertEqual(self.run_cli("list", root=self.home)["ledgers"], ["one"])
+        finally:
+            self.run_cli("stop", root=self.home)
 
 
 if __name__ == "__main__":

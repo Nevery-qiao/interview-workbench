@@ -12,6 +12,10 @@ test-results/
 *.sqlite3*
 inbox/
 .notes-app
+.notes-templates.json
+.notes-connections.json
+.notes-owner
+service.log.*
 running.json
 service.log
 portable.html

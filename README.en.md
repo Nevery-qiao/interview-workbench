@@ -1,10 +1,19 @@
 # Interview Notes
 
-**Use your usual AI assistant to organize your projects and prepare for interviews.** Install two skills and a local workbench. You can start with a conversation, a file, or a job posting. Keep one account of each project and return to it with different questions for each interview.
+**Turn a conversation about your work into a project record you can use in your next interview.** Interview Notes gives your AI assistant two skills and keeps your approved notes in a local workbench. Bring a résumé, a job post, or just a story about a decision you made.
 
 [Try the demo](https://nevery-qiao.github.io/interview-workbench/) · [Install](#start-with-your-own-project) · [Walkthrough](docs/journey.md) · [中文说明](README.md)
 
-The reader, the skill instructions and the illustrated walkthrough are in Chinese. You can ask your assistant to work in English. The sample workbench uses fictional data. Open the local link your assistant returns to work with your own materials.
+The workbench and the skills are in Chinese. You can ask your assistant to work in English. The online demo uses fictional data. Use the local link your assistant returns to work with your own materials.
+
+## One project, two interviews
+
+Imagine you changed a bookshop's reservation form. The share of new readers who picked up a book within seven days rose from 32% to 41%.
+
+- [First interview](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0) — Why hold off on rolling it out? A promotion ran at the same time, so you cannot attribute the entire increase to the new form.
+- [Second interview](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-second/item/second-book/tab/root?ask=proof-again) — Would a new store see the same result? Check its opening hours, stock and travel times before making a forecast.
+
+Both questions refer back to [one project record](https://nevery-qiao.github.io/interview-workbench/#book?ref=work%2Fstage3%2Fchild%2Fw32).
 
 ## What you get
 
@@ -16,7 +25,7 @@ The reader, the skill instructions and the illustrated walkthrough are in Chines
 
 ## Start with your own project
 
-Send this prompt to a local assistant that can read files and run commands, such as Codex or Claude Code.
+Send this prompt to an assistant that can read files and run commands on your computer. You need Python 3.9 or later. We verified project recall in new Codex sessions. For Claude Code we verified skill discovery only.
 
 ```text
 Please install Interview Notes from
@@ -34,7 +43,7 @@ after both reviews pass.
 
 If you have used Interview Notes before, ask your assistant to reopen the existing workspace. For an upgrade, back up the full data directory and both installed skills first. See [installation and recovery](docs/install.md) in Chinese.
 
-For a new manual installation, use Python 3.9+ and the commands below. The installer uses only the Python standard library.
+For a manual installation with Codex, use the commands below. The installer uses only the Python standard library.
 
 ```sh
 git clone https://github.com/Nevery-qiao/interview-workbench.git

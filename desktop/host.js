@@ -201,7 +201,7 @@ async function copyForAssistant(button) {
   button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
 }
 const install =
-  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n先检测本机助手和已有安装，只连接当前助手，保留我的资料和其他技能。\n验证两份技能和工作台，发我本机链接和新对话要打开的文件夹。\n告诉我你能否开独立子会话。我同意收录后，请分别安排两个独立会话核对事实和表达。都通过后再写入。'
+  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md，检查现有安装。\n只连接当前助手，保留我的资料和其他技能。\n验证两份技能后，发我本机链接和 chat 文件夹的位置。\n我同意收录后，请用两个独立会话分别核对事实和表达。\n两份都通过再写入。不能自动分派时，告诉我怎么继续。'
 const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。如果信息不够，先问最关键的一点。'
 const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
 const startReview = '请看看这份候选稿还缺哪一步。能开独立子会话的话，请直接安排审阅，改好交回原来的读者。只有我能新开聊天时，请分别准备核对事实和检查表达的材料，告诉我怎样交回意见。'

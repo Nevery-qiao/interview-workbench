@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>面试手记 · GitHub 仓库封面</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;color:#fffdf7}
+main{position:relative;isolation:isolate;overflow:hidden;width:1600px;height:570px;background:#103d50}
+main:before{content:"";position:absolute;inset:0 0 0 45%;background:radial-gradient(#5794a775 1.5px,transparent 1.6px) 0 0/26px 26px;mask-image:linear-gradient(90deg,transparent,#111 32%);z-index:-1}
+.brand{display:flex;align-items:center;gap:21px;font-size:44px;letter-spacing:1.5px;font-weight:640}
+.brand img{width:78px;height:78px;border:2px solid #65939e;border-radius:19px}
+.brand small{font:480 23px/1.35 -apple-system,sans-serif;letter-spacing:.09em;color:#a6d3d5;border-left:1px solid #608694;padding-left:23px}
+header{position:absolute;left:78px;top:75px}
+h1{font:700 65px/1.43 "Songti SC",STSong,Georgia,serif;letter-spacing:-1px;margin:52px 0 32px}
+strong{color:#ffd28a}
+header p{margin:0;color:#bae0e1;font-weight:500;font-size:28px;letter-spacing:.02em}
+.pages{position:absolute;top:71px;right:80px;width:688px;height:428px}
+.pages:before,.pages:after{content:"";position:absolute;inset:0;background:#84baae;border-radius:22px;transform:rotate(-4deg);box-shadow:0 24px 34px #061f2d36;z-index:-1}
+.pages:after{background:#d5e9e4;transform:rotate(3.5deg)}
+article{height:100%;position:relative;border-radius:20px;box-shadow:0 10px 28px #172d3f24;background:#fffcf4;color:#153849;padding:46px 46px 26px}
+article:before{content:"";position:absolute;right:49px;top:0;width:43px;height:68px;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);background:#ffbb57}
+aside{font-size:25px;letter-spacing:.03em;font-weight:600;color:#347268}
+.metric{display:flex;align-items:baseline;gap:22px;letter-spacing:.02em;font-size:31px;font-weight:560;padding:22px 0 34px;border-bottom:2px dashed #c3d5d0}
+.metric b{font:680 49px/1.13 -apple-system,sans-serif;letter-spacing:-.012em;background:linear-gradient(transparent 66%,#ffe0a2 66%,#ffe0a2 91%,transparent 91%)}
+.row{display:flex;gap:22px;align-items:center;font-weight:600;line-height:1.45;font-size:32px;margin:36px 0;white-space:nowrap}
+.row span{display:inline-block;color:#155e58;background:#deeee8;padding:5px 14px;border-radius:8px;font-size:25px;font-weight:620}
+.row:last-child span{background:#f9e9ce;color:#885318}
+@media(max-width:900px){
+ main{width:840px;height:838px}
+ main:before{inset:0;mask-image:linear-gradient(150deg,transparent 24%,#111 76%)}
+ header{left:66px;top:50px}
+ .brand{font-size:46px}
+ .brand img{width:70px;height:70px}
+ h1{font-size:61px;margin:26px 0 0;line-height:1.33}
+ header p{display:none}
+ .pages{left:66px;top:354px;width:708px;height:417px}
+ .pages:before{transform:rotate(-2.8deg)}
+ .pages:after{transform:rotate(2.2deg)}
+ article{padding:36px 38px}
+ aside{font-size:29px}
+ .metric{padding:19px 0 26px;font-size:36px}
+ .row{font-size:36px;gap:18px;margin:29px 0}
+ .row span{font-size:28px}
+}
+</style>
+<main>
+<header>
+  <div class="brand"><img src="mark.svg" alt="">面试手记<small>INTERVIEW NOTES</small></div>
+  <h1>和 AI 聊项目，<br>用<strong>自己的经历</strong>准备面试。</h1>
+  <p>两份 Agent Skills　/　本机工作台</p>
+</header>
+<div class="pages">
+  <article>
+    <aside>晴谷书屋　/　预约流程改版</aside>
+    <div class="metric">首次借阅率 <b>32% → 41%</b></div>
+    <div class="row"><span>一面</span>效果这么好，为什么还不推广？</div>
+    <div class="row"><span>复试</span>换一家店，还能达到 41% 吗？</div>
+  </article>
+</div>
+</main>
+</html>

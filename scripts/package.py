@@ -38,6 +38,8 @@ for name in (
     "prd.md",
     "journey.md",
     "new-session.md",
+    "cover.png",
+    "cover-small.png",
     "journey/preview.png",
     "journey/project.png",
     "journey/first.png",
