@@ -610,6 +610,11 @@ def document_hits(data, term):
     hits = []
     if not term.strip():
         return hits
+    # Keep numeric matches consistent with the reader, including a later
+    # exact match when the first occurrence is just part of a larger rate.
+    before = r"(?<![\d.])" if term[0].isdigit() else ""
+    after = r"(?![\d.])" if before and term[-1].isdigit() else ""
+    pattern = re.compile(before + re.escape(term) + after, re.IGNORECASE)
     seen = set()
     for card in data["cards"]:
         for tab in card.get("tabs") or [card]:
@@ -631,8 +636,9 @@ def document_hits(data, term):
                         re.sub("<[^>]+>", " ", doc.get("body_html", "") + doc.get("table_html", ""))
                     )
                 )
-                ix = text.lower().find(term.lower())
-                if ix >= 0:
+                match = pattern.search(text)
+                if match:
+                    ix = match.start()
                     hits.append(
                         dict(
                             doc_id=uid,

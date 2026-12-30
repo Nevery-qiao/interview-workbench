@@ -43,8 +43,8 @@ def emit(obj):
     print(json.dumps(obj, ensure_ascii=False, indent=2))
 
 
-def command(home):
-    parts = [sys.executable, str(home / "notes.py")]
+def command(home, *args):
+    parts = [sys.executable, str(home / "notes.py"), *args]
     return subprocess.list2cmdline(parts) if os.name == "nt" else shlex.join(parts)
 
 
@@ -306,7 +306,18 @@ def main():
         v = flow.read(home)
         library = v["library"]
         if a == "review-plan":
-            return emit(review.plan(v, args.ticket))
+            todo = review.plan(v, args.ticket)
+            # Only the coordinator's local CLI sees executable paths. A reviewer with
+            # access to the same installation can fetch one live packet without retyping it.
+            if (home / ".notes-app").is_file() and (home / "notes.py").is_file():
+                for task in todo["tasks"]:
+                    request = command(home, "--home", str(home), "handoff", args.ticket, task["panel"])
+                    task["local_request"] = (
+                        "请独立审阅。只执行下方这一条本机只读命令，按输出中的要求检查。"
+                        "不读取其他文件或对话，不写入。若读取失败或输出不完整，请报告缺口，不要给出通过意见。\n"
+                        + request
+                    )
+            return emit(todo)
         if a == "handoff":
             print(review.handoff(v, args.ticket, args.panel))
             return

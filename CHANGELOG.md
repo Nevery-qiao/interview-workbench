@@ -1,5 +1,11 @@
 # 版本记录 · Release notes
 
+## [v0.7.2](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.7.2) · 2026-12-30
+
+- 同机且有权限的两个独立子会话可以各自读取本轮任务。主助手无需转抄长稿，用户不用中转材料。其他读者仍可用[手动转交](docs/guide.md#只有一个助手会话怎么办)。
+- 审阅者一次给几条意见时，程序按原顺序保存每一条。缺少意见或版本不一致会说明要补什么，不会记录通过。
+- 原题、正文或关键词中写明的“八个百分点”，现在也能用“8 个百分点”找到。查询“8%”不会把“18%”当成同一个数字。
+
 ## [v0.7.1](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.7.1) · 2026-12-30
 
 - 新用户试用时，助手把分工写成几句原话，直到检查才遇到程序报错。现在项目和页签都支持逐条写职责，保留原句，默认标作「职责」。[本机操作示例](.agents/skills/notes-project-review/references/records.md)补全了分工写法。

@@ -197,6 +197,36 @@ class Workflow(unittest.TestCase):
         self.assertEqual(displayed, {"title": "本次采用", "body_html": "<p>只读这一段。</p>"})
 
 
+    def test_review_comments_are_preserved_and_invalid_replies_leave_no_vote(self):
+        t = self.begin()
+        k = t["ticket"]
+        self.ready(t)
+        for bad in [None, "", "   ", 3, [], [None], ["有效", ""], [{"note": "不应猜测字段"}]]:
+            with self.subTest(bad=bad):
+                self.rejected("review", **self.review(t, "facts", notes=bad))
+        for key in ("notes", "panel", "verdict", "reviewer", "digest", "ticket"):
+            reply = self.review(t, "facts")
+            del reply[key]
+            self.rejected("review", **reply)
+        text = ["分母是全部完工单。", "第二条保留换行。\n这一行是原话。", "已说明同一期间的变化。"]
+        self.op("review", **self.review(t, "facts", notes=text))
+        stored = self.read()["proposals"][k]["reviews"]["facts"]
+        self.assertEqual(stored["notes"], "\n".join(text))
+        self.assertEqual(stored["digest"], t["digest"])
+        other = review.handoff(self.read(), k, "reading")
+        self.assertNotIn(text[0], other)
+        self.rejected("publish", ticket=k, digest=t["digest"], approval="测试授权")
+        self.rejected("review", **self.review(t, "reading", reviewer="fixture-facts", notes=text))
+
+    def test_document_rates_match_whole_numbers(self):
+        doc = dict(id="proof", title="试点结果", body_html="<p>原值 18%，后续 10%。</p>")
+        data = dict(cards=[dict(card_id="shop", doc_ids=["proof"])], docs=[doc])
+        self.assertFalse(L.document_hits(data, "8%"))
+        self.assertFalse(L.document_hits(data, "1"))
+        self.assertEqual(len(L.document_hits(data, "18%")), 1)
+        doc["body_html"] += "<p>另一项 8%。</p>"
+        self.assertIn("另一项 8%", L.document_hits(data, "8%")[0]["snippet"])
+
     def test_role_text_shorthand_preserves_words_through_review(self):
         text = "我调整预约页面，门店负责现场核对。"
         custom = {"label": "协作", "text": "同事整理回访记录。"}

@@ -8293,7 +8293,10 @@
   const wordSplit = typeof Intl.Segmenter==='function' ? new Intl.Segmenter('zh',{granularity:'word'}) : null;
   const filler = /^(之后|后来|然后|真的|算不算|好多|是不是|到底|已经|工作|实际|变化|知道|判断|多少|原因|用户|其实|为什么|请问|凭什么|为啥|为什么要|假如|如果|怎么|如何|可以|能否|是否|时候|多少|什么|哪些|这个|那个|哪个|到底|你们|你会|你在|我们|当时|一下|现在|已经|还是|分别|真的|直接|还要|或者|就是|问题|情况|没有|有没有|具体|让我|做到|怎样|那么|这个时候|项目|产品)$/;
   function normalizeSearch(text) {
-    return String(text||'').normalize('NFKC').toLowerCase()
+    const value=String(text||'').normalize('NFKC').toLowerCase();
+    // Normalize only explicit units in the source. Do not infer a change
+    // from two rates, or interpret an ordinary list of points as a rate.
+    return (value.includes('百分') ? spokenNumber(value,false) : value)
       .replace(/[‐‑‒–—−~～至到]/g,(x,i,s)=>/[\d%]\s*$/.test(s.slice(Math.max(0,i-4),i)) && /^\s*\d/.test(s.slice(i+1,i+5))?'-':x)
       .replace(/(\d)\s*%(?=\s*-\s*\d)/g,'$1')
       .replace(/(\d),(\d{3})(?!\d)/g,'$1$2')
@@ -8339,7 +8342,7 @@
     // Preserve separately typed keywords, and keep numeric ranges intact.
     const raw=query.normalize('NFKC').toLowerCase().replace(/a\s*\/\s*b/gi,'ab')
       .replace(/(\d)\s*%?\s*[-‐‑‒–—−~～至到]\s*(?=\d)/g,'$1-').replace(/(\d),(\d{3})(?!\d)/g,'$1$2');
-    for (const part of raw.match(/[a-z]+\d*|\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?%?|\p{Script=Han}+/gu) || []) {
+    for (const part of raw.match(/[a-z]+\d*|\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)?(?:%|个百分点)?|\p{Script=Han}+/gu) || []) {
       if (!/^\p{Script=Han}/u.test(part)) { words.push(part); continue; }
       // Extra terminology may join whole words, but must not consume half
       // of a following word (e.g. 上课时 / 间 versus 上课 / 时间).
@@ -8419,7 +8422,8 @@
       }
       record.context=normalizeSearch([path,card?.kicker,companies.get(card?.company_id),node?.item?.short,node?.hint].join(' '));
       record.hints=[studyLinks.keywords[node?.id],studyLinks.keywords[node?.answerSource?.id],
-        node?.item?.keywords,node?.answerSource?.item?.keywords].filter(Boolean).join(' ').toLowerCase().split(' ');
+        node?.item?.keywords,node?.answerSource?.item?.keywords].filter(Boolean).join(' ')
+        .replace(/(\d)\s+(?=个百分点)/g,'$1').split(/\s+/).map(normalizeSearch);
       record.content=normalizeSearch(text);
       rows.push(record);
     };
@@ -9158,6 +9162,10 @@
     if (!q) return searchStart();
 
     const ql = q.toLowerCase();
+    const unit=normalizeSearch(spokenNumber(q));
+    const contains= /^\d/.test(unit) ?
+      text=>termAt(normalizeSearch(text),unit)>=0 :
+      text=>text.toLowerCase().includes(ql);
     const cardHits = [];
     const faqHits = [];
     const detailHits = [];
@@ -9168,7 +9176,7 @@
       const card=entry.kind==='card' && state.cardMap.get(entry.card_id);
       const tab=card && card.tabs?.find(part=>part.id===entry.tab_id);
       const names=[entry.title,entry.group_title,entry.kicker,tab?.title,tab?.label];
-      if (entry.text.toLowerCase().includes(ql) || names.some(t=>t && t.toLowerCase().includes(ql))) {
+      if (contains(entry.text) || names.some(t=>t && contains(t))) {
         if (entry.kind === 'card') cardHits.push(entry);
         else if (entry.kind === 'faq') faqHits.push(entry);
         else if (entry.kind === 'detail' && !detailIds.has(entry.detail_id)) {
@@ -9683,7 +9691,7 @@
     });
   });
 
-  function spokenNumber(query) {
+  function spokenNumber(query,shortcuts=true) {
     const digits='零一二三四五六七八九';
     const integer=word=>{
       if (/^\d+$/.test(word)) return word;
@@ -9692,14 +9700,15 @@
       const [left,right]=word.split('十');
       return 10*(left?digits.indexOf(left):1)+(right?digits.indexOf(right):0);
     };
-    return query.replace(/百分之([一二三四五六七八九十]{1,3}|\d+)|([一二三四五六七八九十]{1,3}|\d+)个(?:百分)?点/g,
-      (_,before,after)=>integer(before || after)+'%');
+    return query.replace(/百分之\s*([一二三四五六七八九十]{1,3}|\d+(?:\.\d+)?)|([一二三四五六七八九十]{1,3}|\d+(?:\.\d+)?)\s*个(百分)?点/g,
+      (original,rate,points,explicit)=>rate ? integer(rate)+'%' :
+        (explicit || shortcuts) ? integer(points)+'个百分点' : original);
   }
 
   function lookupContext(query) {
     const notes=[];
-    if (spokenNumber(query)!==query && /个(?:百分)?点/.test(query)) {
-      notes.push('按相近数字查找。比例与增加的百分点需分别核对。');
+    if (/个(?:百分)?点/.test(query)) {
+      notes.push('按百分点查找。请展开原文核对变化前后的比例。');
     }
     if (/离职|离开|为什么走|跳槽|换工作|去留|任职不长|选择这份|工作期待|求职动机|转行|毕业.*产品/.test(query)) {
       notes.push('个人原因以本人说法为准。项目经历可以核对时间和业务选择。');

@@ -25,7 +25,7 @@ NOTES 使用技能开头安装器写入的完整命令，保留引号。带输�
 ```
 
 1. 本人认可本块方向后执行 `NOTES confirm`，传 ticket 和 approval 原话。`NOTES check` 传 ticket。不得把同意讨论或试讲当成授权录入。`NOTES inspect 编号` 只做组织盘点。`NOTES ticket 编号` 看候选与实际状态。
-2. 运行 `NOTES review-plan 编号`。按[独立审阅和手工转交](review.md)将 `NOTES handoff 编号 facts` 与 `NOTES handoff 编号 reading` 分别交给两个独立子会话。不要继承主对话。只缺一项就补那一项。原始材料仍可用 `NOTES packet` 传 ticket 和 panel 读取。场次引用的 `displayed_answer` 是读者实际看到的内容，不复制到面试记录里。材料不能混发。
+2. 运行 `NOTES review-plan 编号`。按[独立审阅和手工转交](review.md)把两份任务分别交给不继承写稿历史的会话。已获准在同机运行命令的独立读者可直接使用对应的 `local_request`，不必转抄原文。否则分别用 `NOTES handoff 编号 facts` 与 `NOTES handoff 编号 reading` 的输出。只缺一项就补那一项。原始材料仍可用 `NOTES packet` 传 ticket 和 panel 读取。场次引用的 `displayed_answer` 是读者实际看到的内容，不复制到面试记录里。
 3. 每次收到真实审阅结果，`NOTES review` 传 ticket、原 digest、panel、reviewer（实际审阅者标识）、verdict（pass 或 revise）、notes（具体意见）。需要修改时 `propose` 加 replaces 指向旧编号，重新确认变更部分、机检、请原两位复审。稿件、原库、大纲、关联总账或接收的手改改变后重新读取，禁止沿用旧通过结果。
 4. `NOTES start --preview 编号` 给出隔离候选。核实真实页面与依据。仅本人明确批准的范围用 `NOTES publish`，传同一 ticket、digest 及本人写入原话 approval。已有授权不重复问。完成自动快照和事务后读回正式记录、重开实际深链。返回 stored=true 但 ready=false 时只重试 start，不能重复发布。未接收的候选可用 `discard` 按 ticket 结束。`snapshots` 列旧版本，`revision 快照号` 只读回看。
 

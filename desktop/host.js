@@ -48,7 +48,13 @@ async function deskFetch(url, options = {}) {
         fragment.querySelectorAll('td,th').forEach(cell=>cell.append(cell.nextElementSibling?' · ':' '))
         fragment.querySelectorAll('p,li,br').forEach(item=>item.after(' '))
         const words = doc.title + ' ' + fragment.textContent.replace(/\s+/g,' ').trim()
-        const pos = words.toLowerCase().indexOf(term)
+        const body = words.toLowerCase()
+        let pos = body.indexOf(term)
+        if (/^\d/.test(term)) {
+          while (pos>=0 && (/[\d.]/.test(body[pos-1] || '') ||
+            (/\d$/.test(term) && /[\d.]/.test(body[pos+term.length] || ''))))
+            pos=body.indexOf(term,pos+1)
+        }
         const card = example.cards.find((x) => x.doc_ids?.includes(doc.id))
         if (pos >= 0 && card)
           hits.push({

@@ -953,7 +953,8 @@ def act(v, op, p):
             del v["frozen"][p["id"]]
         record(v, op, actor, approval=reason, target=p.get("key", p.get("id")))
         return dict(action=op, success=True)
-    c = v["proposals"].get(p.get("ticket"))
+    require(isinstance(p.get("ticket"), str), "ticket 需要填写候选稿编号。")
+    c = v["proposals"].get(p["ticket"])
     require(c, "找不到这份候选。请用 list 查看待处理编号，原项目用 get 查看。")
     require(c["status"] not in ("published", "discarded"), "本稿已结束，不能重复发布。")
     if op == "discard":
@@ -974,20 +975,23 @@ def act(v, op, p):
     if op == "packet":
         return review_packet(v, c, p["panel"])
     if op == "review":
-        panel = p["panel"]
+        panel = p.get("panel")
         review_packet(v, c, panel)
-        require(
-            p["digest"] == c["digest"] and p["verdict"] in ("pass", "revise"),
-            "审阅版本或结论无效。",
-        )
-        who = p["reviewer"]
+        require(p.get("digest") == c["digest"], "digest 与本版不一致，请核对原审阅任务。")
+        require(p.get("verdict") in ("pass", "revise"), "verdict 请填写 pass 或 revise。")
+        who = p.get("reviewer")
         require(
             isinstance(who, str)
             and who.strip()
             and who == who.strip()
-            and who != c["author"].strip()
-            and p["notes"].strip(),
-            "必须由独立审阅者留下具体依据。",
+            and who != c["author"].strip(),
+            "reviewer 需要填写实际的独立审阅者标识，不能由执笔者兼任。",
+        )
+        comments = p.get("notes")
+        lines = comments if isinstance(comments, list) else [comments]
+        require(
+            lines and all(isinstance(line, str) and line.strip() for line in lines),
+            "notes 请保留审阅者的具体意见。可用一段文字或多条文字组成的数组，每条都不能为空。",
         )
         other = "reading" if panel == "facts" else "facts"
         require(who != c["reviewers"].get(other), "事实和裸读应由不同审阅者独立完成。")
@@ -999,7 +1003,7 @@ def act(v, op, p):
         require(panel not in c["reviews"], "本轮意见已登记，请保留原记录。")
         c["reviewers"][panel] = who
         c["reviews"][panel] = dict(
-            reviewer=who, notes=p["notes"], verdict=p["verdict"], time=stamp(), digest=c["digest"]
+            reviewer=who, notes="\n".join(lines), verdict=p["verdict"], time=stamp(), digest=c["digest"]
         )
         c["status"] = (
             "revise"

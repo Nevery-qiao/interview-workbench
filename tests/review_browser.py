@@ -1,5 +1,7 @@
 """One local assistant. Review packets remain separate until an actual reviewer replies."""
 import argparse
+import os
+import shlex
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -55,6 +57,15 @@ def run(browser, root, screenshots):
             for item in todo["tasks"]:
                 role = item["panel"]
                 text = subprocess.check_output(t.cmd + item["command"].split(), text=True).rstrip()
+                assert SOURCE not in item["local_request"] and str(t.home.resolve()) not in text
+                command = item["local_request"].splitlines()[-1]
+                if os.name != "nt":
+                    # A reviewer may have a different default profile, even on the same computer.
+                    env = dict(os.environ, INTERVIEW_NOTES_HOME=str(Path(folder) / "not-the-target"))
+                    args = shlex.split(command)
+                    assert args == t.cmd + ["--home", str(t.home.resolve()), "handoff", key, role]
+                    assert subprocess.check_output(args, text=True, env=env).rstrip() == text
+                    assert not Path(env["INTERVIEW_NOTES_HOME"]).exists()
                 manual.locator('[data-review-task="' + role + '"]').click()
                 expect(task.locator(".starter p")).to_have_text(text)
                 task.locator("[data-copy]").click()
@@ -90,6 +101,9 @@ def run(browser, root, screenshots):
             expect(note).to_contain_text("尚未收录")
             old = page.url
             t.call("publish", data=t.mock_review(ticket, DECISION))
+            if os.name != "nt":
+                ended = subprocess.run(args, text=True, capture_output=True)
+                assert ended.returncode != 0 and SOURCE not in ended.stdout and LINE not in ended.stdout
             expect(note).to_contain_text("这版已经收录", timeout=15000)
             shot("published")
             note.locator("a").click()
