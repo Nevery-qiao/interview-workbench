@@ -48,6 +48,7 @@ python3 scripts/package_practice.py
 ```sh
 python3 tests/first_use.py
 python3 tests/review_browser.py
+python3 tests/question_search.py
 python3 tests/reader_browser.py
 python3 tests/draft_browser.py
 python3 tests/reading_refresh.py

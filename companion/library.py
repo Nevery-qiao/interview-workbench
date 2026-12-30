@@ -177,19 +177,46 @@ def table(rows):
     )
 
 
-def convert(node):
+def role_rows(node, at, *, accept_text=False):
+    """Accept a shorthand only on input. Never rewrite a version already under review."""
+    roles = node.get("role_points", [])
+    name = at + ".role_points"
+    example = '例如 [{"label":"分工","text":"我负责改通知规则，店员核对到店名单。"}]。'
+    require(isinstance(roles, list), name + " 应为数组。" + example)
+    for index, role in enumerate(roles):
+        field = f"{name}[{index}]"
+        if isinstance(role, str) and accept_text:
+            role = roles[index] = {"label": "职责", "text": role}
+        require(isinstance(role, dict), field + " 需要一条分工记录。" + example)
+        require(isinstance(role.get("text"), str) and role["text"].strip(),
+                field + ".text 需要填写职责原文。" + example)
+        require("label" not in role or isinstance(role["label"], str),
+                field + ".label 应为文字，也可以省略。")
+    return roles
+
+
+def convert(node, at="record"):
+    require(isinstance(node, dict), at + " 应为包含字段的对象，请核对记录示例。")
+    if "role_points" in node:
+        role_rows(node, at, accept_text=True)
     if "body" in node:
-        require("body_html" not in node, "正文只选 body 或 body_html 一种。")
+        require("body_html" not in node, at + " 正文只选 body 或 body_html 一种。")
+        require(isinstance(node["body"], str), at + ".body 应为文字，多段之间用换行分隔。")
         node["body_html"] = body(node.pop("body"))
     if "table" in node:
+        require(isinstance(node["table"], list) and all(isinstance(r, list) for r in node["table"]),
+                at + ".table 应为二维数组，首行为表头。")
         node["table_html"] = table(node.pop("table"))
+    require(isinstance(node.get("hints", {}), dict), at + ".hints 应为按词条名组织的对象。")
     for k, h in list(node.get("hints", {}).items()):
         if isinstance(h, str):
             h = node["hints"][k] = {"title": k, "body": h}
-        convert(h)
+        convert(h, f"{at}.hints.{k}")
     for field in ("tabs", "sections", "items", "pillars", "children", "tradeoffs", "outcomes"):
-        for row in node.get(field, []):
-            convert(row)
+        children = node.get(field, [])
+        require(isinstance(children, list), f"{at}.{field} 应为数组。")
+        for index, row in enumerate(children):
+            convert(row, f"{at}.{field}[{index}]")
     return node
 
 
@@ -426,13 +453,13 @@ def compile_library(lib, version="sample"):
         for node in c.get("flow_bar", {}).get("nodes", []):
             for owner in node.get("owners", []):
                 require(owner["card_id"] in tab_ids, "流程节点不在该项目中。")
-        for role in c.get("role_points", []):
+        for role in role_rows(c, cid):
             role.setdefault("label", "职责")
-        for tab in c.get("tabs") or [c]:
+        for tab_index, tab in enumerate(c.get("tabs") or [c]):
             if tab is not c:
                 attach(tab)
                 tab.setdefault("short", tab.get("title", tab["id"]))
-                for role in tab.get("role_points", []):
+                for role in role_rows(tab, f"{cid}.tabs[{tab_index}]"):
                     role.setdefault("label", "职责")
             secs = contract._sections(tab)
             require(

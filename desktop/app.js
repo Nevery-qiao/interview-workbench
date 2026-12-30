@@ -8263,7 +8263,9 @@
     '付费 订阅 买单 掏钱 收费 变现', '商业化 变现 订阅 付费',
     '优先级 排期 取舍 暂缓', '课件 ppt', '一线 调研 访谈',
     '负责 职责 角色 分工', '带队 带人 团队管理', '复用 通用 模板',
-    '拒绝 抗拒 停发', '漏回 未回 未回复',
+    '拒绝 抗拒 停发', '漏回 未回 未回复 没回复 未答复 没回信 不回复',
+    '图片 照片 图像 相片', '不清晰 看不清楚 看不清 模糊',
+    '没图 无图 没有图 没有图片 没有照片 没照片 未附图 没传图',
     '采纳 使用 采用', '成本 费用 降本', '会议 纪要',
     '群里 群内 群聊', '私聊 私下 单聊', '催课 督学 提醒', '调课 换课', '老师 教师',
     '销冠 优秀销售 骨干 优秀员工', '退步 退化 回退 回归', '聊天窗口 im 侧栏',
@@ -8301,6 +8303,11 @@
     const seekingEvidence=/(?:实际|亲自|当时|改了|用过|样本|证据|真[的正]?用|做过)/.test(query) &&
       !/(?:假设|如果|设计|推演|你会)/.test(query);
     query=spokenNumber(query).replace(/^(?:(?:你们|你|当时|能|要|请问)\s*)*(?:怎么|如何|怎样|凭什么|拿什么|用什么)(?:来)?(?:证明|知道|看出|判断|确认)(?=.{3})/,'');
+    // In a spoken question, a short condition can be the entire search key.
+    // Preserve it before segmentation and keep the unmodified query for title matches.
+    const subject=query.replace(/(?:应该|该|要)?(?:怎么办|怎么处理|如何处理|怎么解决|咋办)(?:呢|啊|呀|吗)?[？?。！!\s]*$/u,'').trim();
+    if (subject.length>=2) query=subject;
+    query=query.replace(/(?:还可以|还能不能|还能|还会|能不能)(?=[\p{Script=Han}]{2,})/gu,' ');
     // Distinguish evidence of adoption from shipping a report or tool.
     if (/(?:一线|销售|老师|教师|客服|员工|业务员|运营|用户|团队)/.test(query) &&
         /(?:真[的正在]*|实际|到底|有没[有]?|是不是|是否|怎么知道|怎么判断).{0,7}(?:用上|在用|用了|使用|采纳|用过)|用没用/.test(query)) {
@@ -8348,7 +8355,8 @@
       }
       for (const sub of part.split(pattern)) {
         if (!sub || filler.test(sub)) continue;
-        if (sub.length<=2 || knownPhrases.includes(sub)) {
+        if (sub.length<=2 || knownPhrases.includes(sub) ||
+            (sub.length<=4 && /^(?:没|无|未|缺|不)/.test(sub) && sub===subject)) {
           if (sub.length>=2) words.push(sub);
           continue;
         }
@@ -8550,6 +8558,9 @@
       const pathExact=termAt(context,normalized)>=0;
       const full=titleHit || matched===terms.length || contiguous || pathExact;
       score+=matched*5 + exact*3 + (full?24:0) + (contiguous?10:0) + (heading===normalized?24:0);
+      // Prefer an intact phrase in a question over isolated words from a title and a number.
+      if (!full && row.kind==='faq' && highlights.some((word,i)=>
+        i>0 && word!==highlights[i-1] && heading.includes(highlights[i-1]+word))) score+=16;
       if (content.length>600 && !contiguous) score-=Math.min(9,content.length/270);
       if (tagged && terms.length>1) score+=4;
       if (tagged>1 && heading.length<56) score+=5;
@@ -9178,6 +9189,21 @@
     const tier=h=>session && session.groups.some(g=>g.id===h.group_id || g===h.group_id) ? 0 : 1;
     if (session) faqHits.sort((a,b)=>tier(a)-tier(b));
     let html = '';
+    // Offer the same active-interview question links in a narrow reader, too.
+    // Ordinary document and project results remain available below them.
+    if (session && q.length>=2 && !state.editMode) {
+      if (!desk.index) buildDeskSearch();
+      const answers=rankedResults(q).filter(row=>row.kind==='faq' && !row.node?.hint &&
+        row.node?.topic?.review_card && book.byGroup.get(row.groupId || row.node.group?.id)===session &&
+        (row.full || row.highlights.length>=2)).slice(0,3);
+      if (answers.length) {
+        html+='<div class="res-group-lbl">本场追问</div>'+answers.map(row=>
+          '<a class="res-item" data-ask-result href="'+esc(row.route || readingHref(row.node))+'">'+
+          '<span class="res-item-head"><span class="res-title">'+markLookup(row.title,row.highlights)+'</span>'+
+          (row.full?'':'<span class="res-tag">部分命中</span>')+'</span>'+
+          '<span class="res-snip">'+markLookup(row.text,row.highlights,92)+'</span></a>').join('');
+      }
+    }
     if (cardHits.length) {
       html += `<div class="res-group-lbl">工作总表（${cardHits.length}）</div>`;
       html += cardHits.slice(0,limit('card')).map(h => `
@@ -9248,7 +9274,15 @@
     if (!html) html=searchEmpty(q);
     sBody.innerHTML = html;
     if (!keepPosition) sBody.scrollTop=0;
-    state.searchSelectedIdx = -1;
+    const primary=sBody.querySelector('[data-ask-result]');
+    state.searchSelectedIdx = primary ? 0 : -1;
+    primary?.classList.add('is-selected');
+    sBody.querySelectorAll('[data-ask-result]').forEach(link=>link.onclick=e=>{
+      if (!isOrdinaryClick(e)) return;
+      e.preventDefault();
+      state.searchSelectedIdx=[...sBody.querySelectorAll('.res-item')].indexOf(link);
+      openReading(link.hash);
+    });
 
     sBody.querySelectorAll('[data-mobile-more]').forEach(button=>button.onclick=()=>{
       const type=button.dataset.mobileMore;

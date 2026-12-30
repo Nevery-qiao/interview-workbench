@@ -1,5 +1,11 @@
 # 版本记录 · Release notes
 
+## [v0.7.1](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.7.1) · 2026-12-30
+
+- 新用户试用时，助手把分工写成几句原话，直到检查才遇到程序报错。现在项目和页签都支持逐条写职责，保留原句，默认标作「职责」。[本机操作示例](.agents/skills/notes-project-review/references/records.md)补全了分工写法。
+- 候选里的分工、正文、表格和词条格式有误时，直接指出需要改的字段。返修材料有误不会替换上一版，也不会改动正式项目。双审和本人授权规则保持不变。
+- 搜索保留“怎么办”前的条件，识别“模糊”和“看不清”等近义表达。优先展示题目中连在一起的关键词。窄窗口也可以从本场追问直达原文。总账中的项目编号改为显示对应的项目名，原始记录不变。
+
 ## [v0.7.0](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.7.0) · 2026-12-30
 
 - 一个主助手可以安排两个独立子会话，完成分派、收回意见和返修。安装说明区分自动分派和手动新建会话。两份审阅与用户授权仍然缺一不可。[看一次实际演练](docs/journey.md#trial)

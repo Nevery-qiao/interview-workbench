@@ -197,6 +197,43 @@ class Workflow(unittest.TestCase):
         self.assertEqual(displayed, {"title": "本次采用", "body_html": "<p>只读这一段。</p>"})
 
 
+    def test_role_text_shorthand_preserves_words_through_review(self):
+        text = "我调整预约页面，门店负责现场核对。"
+        custom = {"label": "协作", "text": "同事整理回访记录。"}
+        self.build["record"]["role_points"] = [text, custom]
+        choice = self.begin()
+        key = choice["ticket"]
+        self.ready(choice)
+        roles = [{"label": "职责", "text": text}, custom]
+        self.assertEqual(self.read()["proposals"][key]["record"]["role_points"], roles)
+        for name in ("facts", "reading"):
+            packet = self.op("packet", ticket=key, panel=name)
+            self.assertEqual(packet["candidate"]["role_points"], roles)
+            self.assertEqual(packet["digest"], choice["digest"])
+        self.assertFalse(self.read()["library"]["cards"])
+        tabbed = L.convert({"tabs": [{"id": "one", "role_points": [text, custom]}]})
+        self.assertEqual(tabbed["tabs"][0]["role_points"], roles)
+
+    def test_bad_input_reports_the_field_before_replacement(self):
+        first = self.begin()
+        baseline = self.read()
+        for bad, field in (
+            ({"role_points": "职责"}, "record.role_points"),
+            ({"role_points": [None]}, "record.role_points[0]"),
+            ({"role_points": [{"role": "缺正文"}]}, "record.role_points[0].text"),
+            ({"tabs": [{"role_points": [{"text": " "}]}]}, "record.tabs[0].role_points[0].text"),
+            ({"role_points": [{"label": 1, "text": "有效"}]}, "record.role_points[0].label"),
+            ({"sections": [{"items": ["文本"]}]}, "record.sections[0].items[0]"),
+            ({"sections": [{"items": [{"body": []}]}]}, "record.sections[0].items[0].body"),
+            ({"hints": []}, "record.hints"),
+            ({"table": ["不成行"]}, "record.table"),
+        ):
+            payload = deepcopy(self.build)
+            payload["record"].update(bad)
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, re.escape(field)):
+                self.op("propose", **payload, replaces=first["ticket"])
+            self.assertEqual(self.read(), baseline)
+
     def test_read_only_tasks_are_role_specific_and_versioned(self):
         self.build["sources"] = ["本轮仅向事实读者提供的邀约原话"]
         t = self.begin()

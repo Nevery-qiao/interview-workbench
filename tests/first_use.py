@@ -89,6 +89,11 @@ class Trial:
     def project(self):
         self.call("outline", data=dict(id="pottery", title=TITLE, blocks=["root/decision"],
                   approval="测试用户确认结构，先写通知规则。"))
+        if self.agent == "claude":
+            # Fresh agents may reasonably use an array of role descriptions.
+            words = DRAFT["record"]["role_points"][0]["text"]
+            record = dict(DRAFT["record"], role_points=[words])
+            return self.prepare(dict(DRAFT, record=record))
         return self.prepare(DRAFT)
 
     def discussion(self, turn, start=1, stop=5):
@@ -180,6 +185,7 @@ def run(browser, root, screens, interview_first):
             open_link(call("start", "--project", "pottery", "--ref", "notify")["url"], LINE, "project")
             assert not call("list")["sessions"]
             original = call("get", "pottery")
+            assert original["role_points"][0]["text"] == DRAFT["record"]["role_points"][0]["text"]
             for turn, q in [(1, "why"), (2, "who")]:
                 sid = "trial" + str(turn)
                 trial.discussion(turn, start=2 if interview_first and turn == 1 else 1)

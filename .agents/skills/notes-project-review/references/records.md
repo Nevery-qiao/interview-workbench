@@ -18,8 +18,10 @@ NOTES 使用技能开头安装器写入的完整命令，保留引号。带输�
 
 核准当前一小块后 `NOTES propose`。增量时读取现行整卡，把当前块合入完整 record，保留其余块、附件、ID 和所有已确认原句。blocks 只列实际改的页签/板块，改头部显式加 _header。本人授权合并时在 combine 留其原话。不得用下一块占位假文案代替未写内容。旧块暂未重写才标 pending_rewrite。整卡非正式结构草稿留在大纲。
 
+在项目或页签标题旁的 ⓘ 展示分工时，使用 `"role_points":[{"label":"分工","text":"我负责调整预约顺序，门店核对取书记录。"}]`。每条的 text 保留原话，label 可省略。也可以传字符串数组 `"role_points":["我负责调整预约顺序，门店核对取书记录。"]`，默认标签为「职责」。没有分工信息就省略这个字段，不要把示例当作本人的经历。
+
 ```json
-{"kind":"project","author":"本次执笔者","scope":"背景与目标","blocks":["root/background"],"sources":["本轮本人明确补充的原句及实际范围"],"record":{"card_id":"pickup","company":"书屋","group":"读者服务","title":"调整取书预约顺序","sections":[{"id":"background","label":"业务背景与目标","overview":"读者填完个人信息后才知道自己赶不上取书。把取书时段提前，减少无效填写。","items":[{"id":"baseline","title":"先查读者停在哪一步","cue":"对照读者的退出位置和回访记录，确定是哪一步缺少信息。","body":"操作记录只显示退出位置。回访时，读者提到最先想知道能否赶上取书。"}]}]}}
+{"kind":"project","author":"本次执笔者","scope":"背景与目标","blocks":["root/background"],"sources":["本轮本人明确补充的原句及实际范围"],"record":{"card_id":"pickup","company":"书屋","group":"读者服务","title":"调整取书预约顺序","role_points":[{"label":"分工","text":"我负责调整预约顺序，门店核对取书记录。"}],"sections":[{"id":"background","label":"业务背景与目标","overview":"读者填完个人信息后才知道自己赶不上取书。把取书时段提前，减少无效填写。","items":[{"id":"baseline","title":"先查读者停在哪一步","cue":"对照读者的退出位置和回访记录，确定是哪一步缺少信息。","body":"操作记录只显示退出位置。回访时，读者提到最先想知道能否赶上取书。"}]}]}}
 ```
 
 1. 本人认可本块方向后执行 `NOTES confirm`，传 ticket 和 approval 原话。`NOTES check` 传 ticket。不得把同意讨论或试讲当成授权录入。`NOTES inspect 编号` 只做组织盘点。`NOTES ticket 编号` 看候选与实际状态。

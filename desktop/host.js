@@ -241,7 +241,8 @@ function ledgerView(record, open, current) {
       '<p>'+escapeText(step.conclusion)+'</p>'+
       (step.open?'<p class="ledger-open"><b>待讨论</b>'+escapeText(step.open)+'</p>':'')+more+'</div></section>'
   }).join('')
-  const modules=record.modules.map(m=>'<div class="ledger-module"><div class="ledger-line"><strong>'+escapeText(m.name)+
+  const names=new Map((livePayload?.cards || []).map(card=>[card.card_id,card.title]))
+  const modules=record.modules.map(m=>'<div class="ledger-module"><div class="ledger-line"><strong>'+escapeText(names.get(m.name) || m.name)+
     '</strong><small'+(m.status==='待讨论'?' class="waiting"':'')+'>'+escapeText(m.status==='已落台'?'已收录':m.status)+
     '</small></div>'+(m.note?'<p>'+escapeText(m.note)+'</p>':'')+'</div>').join('')
   const rehearsals=record.practice.map(item=>'<details class="ledger-rehearsal"><summary>'+escapeText(item.q)+notesIcon('down')+
