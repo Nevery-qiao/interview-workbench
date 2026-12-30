@@ -70,4 +70,6 @@ description: 按 JD、投递简历和面试轮次准备面试。新场次先逐�
 
 **标记具体问题。** 标「待讨论」要说清已有材料和还缺的判断，能定位到原题或原文就直接关联。进度不改变项目和页签。按[接入手册](../notes-project-review/references/study-contract.md)选择原卡定位、已有答法或确需补充的追问。
 
+**主助手负责收录和审阅。** 本人批准收录后，按[独立审阅步骤](../notes-project-review/references/review.md)分派两个不继承写稿历史的子会话。场次写到轮次、面试官、岗位要求时，只把本次已确认的对应原话放进候选的 `sources` 给事实读者核对。表达读者只看成稿和目录。不要把整本总账、简历、未确认的推测或另一位读者的意见一起发送。
+
 - **成果可以直接使用。** 依[专题与交付边界](references/delivery.md#workbench)把项目、原文、通用认知和岗位应用连起来。入选项目完整读取原卡。其他项目只引相关段落。Markdown 复习页只留短提词与直达链接，不复制全卡或整题作附录。按[复习提词检查](references/expression.md)自检。在一个真实数字或取舍上[换问法实查](references/delivery.md#live)。落台前后按[共用验收](../notes-project-review/references/architecture.md#accept)检查。准备进度留总账，已有总览可单独折叠。已有工作台授权的，按确认范围及时写入并给直达入口。没有授权时只交可预览的结构与候选。本人要练就可以从一个选择及其依据开始，不等全专题审完。

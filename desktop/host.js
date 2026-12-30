@@ -86,7 +86,7 @@ async function deskFetch(url, options = {}) {
     return response({ cards: [], details: [], docs: [], faq: [], resume: [] })
   }
   if (preview) {
-    if (u.pathname === '/api/workbench') u.searchParams.set('preview', preview)
+    if (u.pathname === '/api/workbench' || u.pathname === '/api/health') u.searchParams.set('preview', preview)
     if (u.pathname === '/api/drafts')
       return response(
         options.method ? { error: '候选为只读预览，请回到正式页面暂存。' } : { edits: {} },
@@ -195,10 +195,10 @@ async function copyForAssistant(button) {
   button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
 }
 const install =
-  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n检查已有安装，保留我的资料和其他技能。\n验证两份技能和工作台后，把本机链接发给我。\n只收录我同意且已通过独立审阅的内容。'
+  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n检查已有安装，保留我的资料和其他技能。\n验证两份技能和工作台，发我本机链接。\n告诉我你能否开独立子会话。我同意收录后，请分别安排两个独立会话核对事实和表达。都通过后再写入。'
 const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。如果信息不够，先问最关键的一点。'
 const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
-const startReview = '请查一下这份候选稿还缺哪一步审阅。如果你不能直接安排，请分别准备核对事实和检查表达的材料，告诉我各交给谁、怎样把意见带回原对话。'
+const startReview = '请看看这份候选稿还缺哪一步。能开独立子会话的话，请直接安排审阅，改好交回原来的读者。只有我能新开聊天时，请分别准备核对事实和检查表达的材料，告诉我怎样交回意见。'
 function saveAs(name, data) {
   const a = document.createElement('a')
   a.download = name
@@ -276,7 +276,22 @@ async function panelRequest(title,render,retry) {
   }
 }
 
-function reviewStep(state,checks) {
+let previewOutcome=null
+function previewMessage() {
+  const step=previewOutcome?.step
+  const published=step==='read'
+  const label=published?'这版已经收录。这里保留的是当时的预览。':
+    step==='closed'?'这份候选稿已结束。请在审阅进度里查看其他版本。':
+    step==='refresh'?'原文或讨论记录已更新。请让助手重新核对这份候选稿。':
+    '候选预览 · 尚未收录。若需修改，请回到对话告诉助手。'
+  const route=published && previewOutcome.route?'#'+previewOutcome.route:''
+  return notesIcon('note')+'<span>'+label+'</span>'+
+    '<button type="button" data-progress>查看审阅进度</button>'+
+    '<a href="'+escapeText(location.pathname+route)+'">'+(route?'查看正式原文':'返回资料库')+'</a>'
+}
+function reviewStep(state,checks,step) {
+  if (step==='refresh')
+    return ['需要重新核对','原文或总账有更新。请先找出改动，按最新版重新整理，保留我的手改。']
   if (state==='revise')
     return ['需要修改','请按原来的审阅意见修改，交回原审阅者复核。修改前先让我看需要改的地方。']
   if (state==='reviewed')
@@ -286,9 +301,52 @@ function reviewStep(state,checks) {
   if (checks && !checks.checked)
     return ['待检查内容和引用','请先检查这版文字和引用，再安排事实和表达两项独立审阅。']
   const missing=checks?.facts==='pass'?'表达':checks?.reading==='pass'?'事实':''
-  return [missing?'还需核对'+missing:'等待独立审阅',
-    (missing?'请接着安排'+missing+'审阅，保留已经收到的意见。':'请分别安排事实和表达审阅。')+
-    '如果不能直接安排，请把需要的材料分开准备好，告诉我分别交给谁、怎样把意见交回来。']
+  const request=missing?'请接着安排'+missing+'审阅，保留已经收到的意见。':
+    '请分别安排事实和表达审阅。'
+  return [missing?'还需核对'+missing:'等待独立审阅',request+
+    '请先看平台能否开独立子会话。能开就请你分派并收回意见，需要修改就请原审阅者复核。不能开再告诉我怎样转交。']
+}
+
+function taskPicker(id,panels) {
+  if (!panels?.length) return ''
+  const names={facts:'核对事实',reading:'检查表达'}
+  const buttons=panels.map(panel=>'<button type="button" data-review-task="'+panel+
+    '" aria-pressed="false">'+names[panel]+'</button>').join('')
+  return '<details class="review-help manual-review" data-ticket="'+escapeText(id)+'">'+
+    '<summary>自己新建会话审阅'+notesIcon('down')+'</summary>'+
+    '<p>'+(panels.length===2?'同一个 AI 平台就可以。新建两个空白会话，每个只发一份任务。':
+      '另一项已经通过。只把剩下的任务发给独立审阅者。')+
+    '返修时回到原来负责这一项的会话。</p>'+
+    '<div class="task-choices" role="group" aria-label="选择要转交的审阅任务">'+buttons+'</div>'+
+    '<div class="task-content" aria-live="polite"></div>'+
+    '<p class="panel-note">把回复原样带回最初的对话，说明是哪一个会话给的意见。网页不会发送材料或代替你同意收录。</p></details>'
+}
+
+async function showReviewTask(button) {
+  const section=button.closest('.manual-review')
+  const card=section.querySelector('.task-content')
+  const role=button.dataset.reviewTask
+  const ticket=section.dataset.ticket
+  const request={}
+  section._request=request
+  section.querySelectorAll('[data-review-task]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+  card.innerHTML='<p role="status">正在准备这份任务…</p>'
+  const active=()=>section.isConnected && section.open && section._request===request && byID('notes-dialog').open
+  try {
+    const result=await localRequest('/api/review-task?ticket='+encodeURIComponent(ticket)+'&panel='+role)
+    if (!active()) return
+    const warning=role==='facts'?'含本人补充和现行原文。先检查能否分享，只发给核对事实的会话。':
+      '只发给检查表达的会话。不要补发原始资料或另一份意见。'
+    card.innerHTML='<p class="task-warning">'+warning+'</p>'+
+      opener(result.text,role==='facts'?'复制事实任务':'复制表达任务')
+    const text=card.querySelector('.starter p')
+    text.tabIndex=0
+    text.setAttribute('role','region')
+    text.setAttribute('aria-label',role==='facts'?'事实任务全文':'表达任务全文')
+  } catch(error) {
+    if (!active()) return
+    card.innerHTML='<p role="alert">'+escapeText(localMessage(error))+'</p>'
+  }
 }
 
 function reviewList(info) {
@@ -296,24 +354,30 @@ function reviewList(info) {
   if (!entries.length) return '<p class="panel-note">没有等待处理的候选稿。</p>'
   const rows=entries.map(([id,state])=>{
     const scope=info.scopes?.[id] || livePayload?.agenda?.find(item=>item.ticket===id)?.scope || '候选稿'
-    const [status,next]=reviewStep(state,info.checks?.[id])
+    const item=info.pending?.[id]
+    const [status,next]=reviewStep(state,info.checks?.[id],item?.step)
     const prompt='请接着处理面试手记里的「'+scope+'」（候选稿编号 '+id+'）。'+next
-    return '<li><div class="review-title"><span>'+escapeText(scope)+'</span><strong>'+status+'</strong></div>'+
-      '<details class="review-help"><summary>查看给助手的开场白'+notesIcon('down')+'</summary>'+opener(prompt)+'</details></li>'
+    const heading=item?.title && !scope.includes(item.title)?
+      '<p class="review-context">'+escapeText(item.title)+'</p>':''
+    const url=item?.route && item.step!=='refresh' && id!==preview ?
+      '<button type="button" class="view-proposal" data-proposal-url="?preview='+encodeURIComponent(id)+'#'+
+        escapeText(item.route)+'">查看候选稿'+notesIcon('go')+'</button>':''
+    return '<li>'+heading+'<div class="review-title"><span>'+escapeText(scope)+'</span><strong>'+status+'</strong></div>'+
+      url+'<details class="review-help lead-review"><summary>查看给助手的开场白'+notesIcon('down')+'</summary>'+opener(prompt)+'</details>'+
+      taskPicker(id,item?.panels)+'</li>'
   }).join('')
   const list='<ul class="review-list">'+rows+'</ul>'
   if (entries.every(([,status])=>status==='reviewed')) return list
   return list+
-    '<details class="review-help review-solo"><summary>只有一个助手会话，怎么继续？'+notesIcon('down')+'</summary>'+
-    '<p>在候选稿下点「查看给助手的开场白」，复制给刚才帮你整理的助手。它可以安排独立审阅，或把两份材料分开准备好。</p>'+
-    '<ol><li>请一位审阅者对照你允许使用的材料，核对事实。</li>'+
-    '<li>请另一位只读成稿，指出哪里读不懂。不要把第一位的意见或原始材料一起发过去。</li></ol>'+
-    '<p>可以用两个独立的 AI 会话，也可以请你信任的人。把意见原样交回原对话。已有一项通过，只补另一项。暂时没人审阅，可以先用候选稿练习。</p></details>'
+    '<details class="review-help review-solo"><summary>只用一个 AI，怎么审阅？'+notesIcon('down')+'</summary>'+
+    '<p>先让当前助手安排。它能开独立子会话时，会把两份任务分别交给不同的读者，你留在原对话等结果就行。</p>'+
+    '<p>只能自己新建会话时，展开「自己新建会话审阅」。一位对照材料核对事实，另一位只读成稿，判断哪里读不懂。</p>'+
+    '<p>暂时没有独立读者，也可以保存进度、看预览和试讲。两项都通过后，助手才能按你的授权收录。</p></details>'
 }
 
 async function progress(session='') {
   if (demo) return
-  await panelRequest('备战总账',async()=>{
+  const pane=await panelRequest('备战总账',async()=>{
     const info=await localRequest('/api/progress?view=reader')
     const records=Object.entries(info.ledgers).sort(([a],[b])=>Number(b===session)-Number(a===session))
     const body=records.map(([id,record])=>ledgerView(record,records.length===1 || id===session,id===session)).join('')
@@ -331,6 +395,18 @@ async function progress(session='') {
       '<div class="panel-end"><button type="button" data-backup>'+notesIcon('archive')+'备份文字和审阅记录</button>'+
       '<p class="panel-note" role="status">不含材料箱里的原件。请把备份保存在安全的位置。</p></div>'
   },()=>progress(session))
+  if (!pane) return
+  for (const group of pane.querySelectorAll('.manual-review')) {
+    group.ontoggle=()=>{
+      if (group.open) return
+      group._request=null
+      group.querySelector('.task-content').replaceChildren()
+      group.querySelectorAll('[data-review-task]').forEach(b=>b.setAttribute('aria-pressed','false'))
+    }
+  }
+  byID('notes-dialog').addEventListener('close',()=>{
+    pane.querySelectorAll('.task-content').forEach(el=>el.replaceChildren())
+  },{once:true})
 }
 
 const materialTypes = '.jpg,.jpeg,.png,.webp,.heic,.tif,.tiff,.pdf,.txt,.md,.csv,.docx,.pptx,.xlsx,.doc,.ppt,.xls,.rtf,.pages,.odt'
@@ -568,7 +644,7 @@ function installTools() {
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
       notesIcon('guide')+'使用指南</button><span class="edition-note">'+
-      (demo?'示例 · 改稿不保存':preview?'候选预览 · 未发布':'本机资料库')+'</span></div>'
+      (demo?'示例 · 改稿不保存':preview?'候选预览 · 只读':'本机资料库')+'</span></div>'
   if (oldData()) {
     const button = document.createElement('button')
     button.textContent = '导出旧版离线记录'
@@ -603,6 +679,16 @@ function installTools() {
     }
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
     if (d.materials !== undefined) files()
+    if (d.reviewTask !== undefined) await showReviewTask(b)
+    if (d.proposalUrl && !demo && modal.open && modal.contains(b)) {
+      if (document.querySelector('.draft-editor')) {
+        const row=b.closest('li')
+        if (!row.querySelector('[role=alert]')) row.insertAdjacentHTML('beforeend',
+          '<p role="alert">请先暂存或取消正在编辑的文字，再打开预览。</p>')
+        return
+      }
+      location.assign(location.pathname+d.proposalUrl)
+    }
     if (d.raw !== undefined) {
       if (b.hasAttribute('aria-busy')) return
       b.setAttribute('aria-busy','true')

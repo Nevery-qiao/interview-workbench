@@ -41,6 +41,7 @@ for name in (
     "journey/project.png",
     "journey/first.png",
     "journey/second.png",
+    "journey/trial.png",
     "practice.md",
     "project.md",
     "project-review.pdf",

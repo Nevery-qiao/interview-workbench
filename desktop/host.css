@@ -175,3 +175,35 @@
 .another-session { border-top:1px solid var(--line); padding-top:12px; margin-bottom:12px; }
 .another-session summary { cursor:pointer; width:fit-content; font-size:var(--text-ui); color:var(--accent); padding:6px 0; }
 #notes-dialog .starter [data-copy] { font-weight:585; }
+
+/* The main assistant can coordinate both checks. A manual handoff is opt-in. */
+#notes-dialog .review-context { font-size:var(--text-sm); color:var(--muted); margin:2px 0 3px; }
+#notes-dialog .view-proposal { padding-left:0; font-weight:580; margin-top:5px; }
+#notes-dialog .review-list .review-help { margin:0; }
+#notes-dialog .review-list li { padding-block:16px; }
+#notes-dialog .manual-review { font-size:var(--text-ui); line-height:1.65; }
+#notes-dialog .manual-review summary { color:var(--ink-2); }
+#notes-dialog .manual-review summary:hover { color:var(--accent); }
+#notes-dialog .task-choices { display:flex; flex-wrap:wrap; background:var(--panel); padding:4px; gap:4px; border-radius:9px; margin:12px 0; }
+#notes-dialog .task-choices button { flex:auto; justify-content:center; font-weight:600; }
+#notes-dialog .task-choices [aria-pressed=true] { background:var(--surface); box-shadow:0 1px 3px #152b331a; }
+#notes-dialog .task-warning { color:var(--warm); font-size:var(--text-sm); }
+#notes-dialog .task-content .starter { padding:10px 13px 6px; }
+#notes-dialog .task-content .starter p { font-size:var(--text-sm); max-height:min(26dvh,228px); overflow:auto; overscroll-behavior:contain; }
+#notes-dialog .task-content [data-copy] { background:var(--accent); color:white; padding:8px 13px; margin:9px 0 3px; }
+#notes-dialog .task-content [data-copy]:hover { background:var(--blue-dark); }
+#notes-dialog .manual-review .panel-note { font-size:var(--text-sm); margin:10px 0; }
+.resume-progress { background:var(--accent-soft); border-radius:8px; padding:15px 18px; margin:20px 0; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.resume-progress > div { flex:1 1 300px; }
+.resume-progress strong { color:var(--ink); font-size:16px; }
+.resume-progress p { margin:4px 0 0; font-size:var(--text-ui); line-height:1.65; }
+.resume-progress button,.reading-preview-note button,.reading-preview-note a { display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--accent); font:inherit; font-size:var(--text-ui); font-weight:590; line-height:1.5; background:none; border:0; text-decoration:none; padding:6px 0; }
+.resume-progress button:hover,.reading-preview-note :is(button,a):hover { text-decoration:underline; text-underline-offset:4px; }
+.page .reading-preview-note { flex-wrap:wrap; gap:3px 13px; padding-block:7px; }
+.reading-preview-note span { flex:1 1 280px; }
+@media(max-width:900px){
+  .reading-preview-note span { flex-basis:calc(100% - 36px); }
+  .reading-preview-note button { margin-left:28px; }
+  .reading-preview-note :is(button,a),.resume-progress button { min-height:40px; }
+  .resume-progress { gap:5px; }
+}

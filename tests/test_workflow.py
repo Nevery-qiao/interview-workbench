@@ -17,7 +17,7 @@ import legacy_store
 
 import notes
 from companion import library as L
-from companion import lint_card, store
+from companion import lint_card, review, store
 from companion import workflow as w
 
 refs = ROOT / ".agents/skills/notes-project-review/references"
@@ -196,6 +196,69 @@ class Workflow(unittest.TestCase):
         displayed = candidate["items"][1]["children"][0]["references"][0]["displayed_answer"]
         self.assertEqual(displayed, {"title": "本次采用", "body_html": "<p>只读这一段。</p>"})
 
+
+    def test_read_only_tasks_are_role_specific_and_versioned(self):
+        self.build["sources"] = ["本轮仅向事实读者提供的邀约原话"]
+        t = self.begin()
+        k = t["ticket"]
+
+        def state():
+            return review.plan(self.read(), k)
+
+        self.assertEqual(state()["next"], "confirm")
+        with self.assertRaises(ValueError):
+            review.handoff(self.read(), k, "facts")
+        self.op("confirm", ticket=k, approval="确认背景范围")
+        self.assertEqual(state()["next"], "check")
+        self.op("check", ticket=k)
+        self.assertEqual([task["panel"] for task in state()["tasks"]], ["facts", "reading"])
+        baseline = self.read()
+        v = deepcopy(baseline)
+        for role in ("facts", "reading"):
+            text = review.handoff(v, k, role)
+            self.assertIn(t["digest"], text)
+            self.assertIn(w.dump(dict(ticket=k, digest=t["digest"], panel=role)), text)
+            self.assertNotIn(self.build["author"], text)
+            self.assertEqual(self.build["sources"][0] in text, role == "facts")
+            packet = json.loads(text.splitlines()[-1])
+            allowed = {"candidate", "context"} | ({"current", "supplements"} if role == "facts" else set())
+            self.assertEqual(set(packet), allowed)
+        self.assertEqual(v, baseline)
+        self.assertNotIn(self.build["sources"][0], w.dump(review.display(v, k)))
+        with self.assertRaisesRegex(ValueError, "还缺事实和表达审阅"):
+            self.op("publish", ticket=k)
+        self.op("review", **self.review(t, "facts"))
+        self.assertEqual([task["panel"] for task in state()["tasks"]], ["reading"])
+        self.assertNotIn("fixture-facts", review.handoff(self.read(), k, "reading"))
+        with self.assertRaises(ValueError):
+            review.handoff(self.read(), k, "facts")
+        with self.assertRaisesRegex(ValueError, "还缺表达审阅"):
+            self.op("publish", ticket=k)
+        self.op("review", **self.review(t, "reading", verdict="revise"))
+        self.assertEqual(state()["next"], "revise")
+        amended = self.op("propose", **self.build, replaces=k)
+        self.assertEqual(state()["next"], "closed")
+        k = amended["ticket"]
+        self.ready(amended)
+        self.assertEqual([x["return_to"] for x in state()["tasks"]], ["fixture-facts", "fixture-reading"])
+        self.rejected("review", **self.review(amended, "reading", digest=t["digest"]))
+        for role in ("facts", "reading"):
+            self.op("review", **self.review(amended, role))
+        self.assertEqual(state()["next"], "preview")
+        self.assertFalse(self.read()["library"]["cards"])
+        self.op("publish", ticket=k, digest=amended["digest"], approval="批准新稿")
+        self.assertEqual(state()["next"], "read")
+        self.assertFalse(state()["tasks"])
+
+    def test_stale_or_unknown_tasks_cannot_be_dispatched(self):
+        t = self.begin()
+        self.ready(t)
+        k = t["ticket"]
+        self.op("outline", **dict(self.outline, title="新大纲"))
+        self.assertEqual(review.plan(self.read(), k)["next"], "refresh")
+        for key, panel in ((k, "reading"), (k, "facts"), ("absent", "facts"), (k, "no")):
+            with self.assertRaises(ValueError):
+                review.handoff(self.read(), key, panel)
 
     def test_no_bypass_and_reviews_are_distinct(self):
         self.rejected("propose", **self.build)

@@ -26,8 +26,10 @@ Check for an existing installation.
 Keep my notes and other skills intact.
 Verify both skills and send me the local link.
 Ask about one project at a time in English.
-Save only the parts I approve, after both
-independent reviews pass.
+Tell me if you can delegate to independent sessions.
+When I approve a section, ask one fresh session to check
+the facts and another to assess clarity. Save it only
+after both reviews pass.
 ```
 
 If you have used Interview Notes before, ask your assistant to reopen the existing workspace. For an upgrade, back up the full data directory and both installed skills first. See [installation and recovery](docs/install.md) in Chinese.
@@ -64,7 +66,8 @@ The first time you open your own workspace, look for **从一段经历开始**. 
 - Keep the returned URL private. The local app stores your data in `~/.interview-notes/`, outside this repository. Back up that folder and any edited skills before upgrading.
 - You decide what the assistant may read. Your assistant and model provider determine whether material leaves your computer. Remove confidential details first.
 - Discussion and rehearsal can happen before saving. Formal inclusion requires approval, automated checks and two independent reviews. One reviewer checks the evidence. Another reads the draft on its own. Two separate AI sessions or human readers can do this. Without them, keep a preview.
-- With one assistant session, open **备战总账 → 草稿与审阅** and expand **查看给助手的开场白** under the draft. Ask the assistant to prepare separate review packets. Give the evidence only to the fact checker. Give the other reader the draft without the source material or the first review. Return the reviewers’ comments to the original conversation.
+- You can stay in one chat if your assistant can delegate to two independent sessions. Both can use the same platform and model. Each starts without the writing conversation. The assistant collects feedback and sends revisions back to the same readers.
+- If only you can start new chats, open **备战总账 → 草稿与审阅 → 自己新建会话审阅**. Check what you intend to share. Send **复制事实任务** to one fresh chat and **复制表达任务** to another. Bring each reply back to the original chat with its source. The workbench does not send the messages for you.
 - Online examples are fictional. For help, [open an issue](https://github.com/Nevery-qiao/interview-workbench/issues/new/choose) using sample data. For a security concern use [private reporting](SECURITY.md).
 
 ## Optional practice in English

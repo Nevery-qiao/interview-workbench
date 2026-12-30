@@ -1468,7 +1468,7 @@
       section(0,'让助手安装两份技能和工作台')+
       '<p>把安装指令发给能在这台电脑上运行命令的助手，例如 Codex 或 Claude Code。需要 <span class="keep-unit">Python 3.9</span> 或更高版本。</p>'+
       installer+
-      '<p>助手会发来工作台的本机链接。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>';
+      '<p>助手会发来本机链接，告诉你能否替你安排审阅。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>';
     const sourceUrl='#book?ref=work%2Fstage3%2Fchild%2Fw32';
     const position=book.byGroup.get('case-first');
     viewMarkup(`<article class="example-story">
@@ -1492,8 +1492,8 @@
         <div class="example-line"><a href="`+sourceUrl+`">查看完整项目 `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
         <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
-          <p>两位审阅者可以是独立的 AI 会话，也可以是你信任的人。一位对照材料核实事实，另一位只看成稿是否读得懂。暂时找不到审阅者时，可以先看候选稿，继续讨论和试讲。</p>
-          <p>只有一个助手会话时，可以把下面这段发回原对话。已安装的人也可以打开本机「备战总账 → 草稿与审阅」，查看这份候选稿还缺哪一步。</p>
+          <p>只和一个助手聊就够了。它能开独立子会话时，会安排一位读者对照材料核实事实，另一位只看成稿，判断能不能读懂你为什么暂缓推广。</p>
+          <p>只有你能新开聊天时，去本机「备战总账 → 草稿与审阅」，找到这段经历，展开「自己新建会话审阅」。把两份任务分别发给两个新会话，带回各自的回复。暂时没有独立读者，可以先看候选稿，接着试讲。</p>
           `+opener(startReview,'复制审阅请求')+`
           <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
         </details>
@@ -1546,12 +1546,18 @@
 
 
   function renderEmptyLibrary() {
+    const pending=state.data.agenda?.length || 0;
+    const ledgers=Object.keys(state.data.ledgers || {}).length;
+    const waiting=[pending?pending+' 份候选稿':'',ledgers?ledgers+' 场面试的讨论记录':''].filter(Boolean);
+    const note=waiting.length?'<aside class="resume-progress"><div><strong>接着上次的讨论</strong>'+
+      '<p>这里有'+waiting.join('和')+'。项目正式收录后会出现在工作总表。</p></div>'+
+      '<button type="button" data-progress>'+(pending?'查看审阅进度':'查看备战总账')+notesIcon('go')+'</button></aside>':'';
     viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
-      '<h1>从一段经历开始</h1><p>工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。</p>'+
+      '<h1>'+(waiting.length?'继续整理':'从一段经历开始')+'</h1>'+note+'<p>'+(waiting.length?'还想整理别的经历，或开始下一场面试？把下面一句话发给助手。':'工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。')+'</p>'+
       '<h2>先聊项目</h2>'+opener(startProject)+
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
       '<section class="local-next"><h2>在哪儿看整理好的项目？</h2>'+
-      '<p>告诉助手想收录哪一段。事实和表达分别通过审阅后，项目会自动出现在左侧的「工作总表」里。助手也会把原文链接发给你。</p>'+
+      '<p>告诉助手想收录哪一段。它能开独立会话时，会分别安排事实和表达审阅。进度在「备战总账」里。收录后，项目会出现在「工作总表」里。</p>'+
       '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
       '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
@@ -4969,8 +4975,19 @@
     return node?.cid ? ' data-review-source="' + esc(node.id) + '"' : '';
   }
 
+  // Keep a nearby heading readable without losing a deep match in a long section.
+  function readingTargetTop(target) {
+    let top=target.getBoundingClientRect().top;
+    const heading=target.closest('.sec-block')?.querySelector(':scope > .sec-row');
+    if (heading && heading.offsetHeight) {
+      const start=heading.getBoundingClientRect().top;
+      if (top>=start && top-start<=Math.min(96,mainWrap.clientHeight*.16)) top=start;
+    }
+    return top-mainWrap.getBoundingClientRect().top;
+  }
+
   function pointToReadingTarget(target, focusTarget = target) {
-    const top = target.getBoundingClientRect().top - mainWrap.getBoundingClientRect().top;
+    const top = readingTargetTop(target);
     const destination=mainWrap.scrollTop+top-getStickyOffset()-8;
     fitProjectJump(destination);
     mainWrap.scrollTop=destination;
@@ -5090,7 +5107,7 @@
       for(let p=anchor.parentElement;p && p!==appEl;p=p.parentElement) {
         if (p.tagName==='DETAILS') p.open=true;
       }
-      const offset=anchor.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top;
+      const offset=readingTargetTop(anchor);
       mainWrap.scrollTop+=offset-Math.max(84,getStickyOffset()+16);
       updateScrolledHeader();
       anchor.classList.add('wb-ref-focus');
@@ -7893,7 +7910,8 @@
       appEl.querySelectorAll('#btn-toggle-edit,[data-action="toggle-edit"]').forEach(el=>el.remove());
       const note=document.createElement('div');
       note.className='reading-preview-note';
-      note.innerHTML=notesIcon('note')+'<span>候选预览 · 尚未收录。若需修改，请回到对话告诉助手。</span>';
+      note.setAttribute('role','status');
+      note.innerHTML=previewMessage();
       appEl.prepend(note);
     }
     decorateDesktop();
@@ -9822,7 +9840,19 @@
       if (!hResp.ok) return;
       const health = await hResp.json();
       showAdmissionStatus(health.status==='rejected');
-      if (!health.built_at || health.built_at === state.data.built_at) return;
+      if (preview && health.preview) {
+        const outcome=health.preview;
+        if (['read','refresh','closed'].includes(outcome.step) && outcome.step!==previewOutcome?.step) {
+          previewOutcome=outcome;
+          const note=appEl.querySelector('.reading-preview-note');
+          if (note) note.innerHTML=previewMessage();
+        }
+        return;
+      }
+      const changedProgress=!demo && !preview && state.view==='catalog' && (
+        (health.pending!=null && health.pending!==(state.data.agenda?.length || 0)) ||
+        (health.ledgers!=null && health.ledgers!==Object.keys(state.data.ledgers || {}).length));
+      if (!health.built_at || (!changedProgress && health.built_at === state.data.built_at)) return;
       const wResp = await deskFetch('/api/workbench', { cache: 'no-store' });
       if (!wResp.ok) return;
       const payload = await wResp.json();
@@ -9909,9 +9939,11 @@
         '请从当前安装重新打开面试手记，保留原有资料，检查后把新链接发给我。';
       appEl.innerHTML='<section class="reader-alert" role="alert"><div class="reader-overline">面试手记</div>'+
         '<h1>'+title+'</h1><p>'+message+'</p>'+(local?opener(prompt,'复制给助手'):'')+
+        (preview && !expired?'<button type="button" data-library-return class="reader-primary">返回资料库</button>':'')+
         '<button type="button" data-reload class="reader-primary">重新加载</button>'+
         (local?'<button type="button" data-sample class="notes-btn">先看示例指南</button>':'')+'</section>';
       appEl.querySelector('[data-reload]').onclick=()=>location.reload();
+      appEl.querySelector('[data-library-return]')?.addEventListener('click',()=>location.assign(location.pathname));
     }
   }
 

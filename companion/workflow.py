@@ -953,7 +953,8 @@ def act(v, op, p):
             del v["frozen"][p["id"]]
         record(v, op, actor, approval=reason, target=p.get("key", p.get("id")))
         return dict(action=op, success=True)
-    c = v["proposals"][p["ticket"]]
+    c = v["proposals"].get(p.get("ticket"))
+    require(c, "找不到这份候选。请用 list 查看待处理编号，原项目用 get 查看。")
     require(c["status"] not in ("published", "discarded"), "本稿已结束，不能重复发布。")
     if op == "discard":
         c["status"] = "discarded"
@@ -967,6 +968,8 @@ def act(v, op, p):
         checks(v, c)
         c["checked"] = c["digest"]
         return dict(ticket=c["ticket"], passed=True, digest=c["digest"])
+    if op == "publish":
+        require(c.get("direction"), "还需确认本段范围。请按本人的实际回复记录确认。")
     require(c.get("checked") == c["digest"], "尚未通过本版机检。")
     if op == "packet":
         return review_packet(v, c, p["panel"])
@@ -982,7 +985,7 @@ def act(v, op, p):
             isinstance(who, str)
             and who.strip()
             and who == who.strip()
-            and who != c["author"]
+            and who != c["author"].strip()
             and p["notes"].strip(),
             "必须由独立审阅者留下具体依据。",
         )
@@ -1006,10 +1009,14 @@ def act(v, op, p):
             else "reviewing"
         )
         return dict(ticket=c["ticket"], status=c["status"])
-    require(
-        op == "publish" and c["status"] == "reviewed" and c.get("direction"),
-        "需要先确认方向、机检和两份独立通过的审阅。",
-    )
+    require(op == "publish", "不支持该操作。")
+    require(c["status"] != "revise", "审阅者提出了修改意见。请按意见返修并交回原审阅者。")
+    if c["status"] != "reviewed":
+        missing = "和".join(
+            label for role, label in (("facts", "事实"), ("reading", "表达"))
+            if role not in c["reviews"]
+        )
+        raise ValueError(f"还缺{missing}审阅。请用 review-plan {c['ticket']} 查看待分派的任务。")
     require(
         all(
             c["reviews"][name]["verdict"] == "pass" and c["reviews"][name]["digest"] == c["digest"]

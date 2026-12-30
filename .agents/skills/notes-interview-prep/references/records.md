@@ -14,4 +14,4 @@
 
 用 `NOTES library` 读取现行项目、问答和简历，`NOTES sources 编号` 核对原文定位。打开本场用 `NOTES start --session 场次ID`。追加 `--ask 项目条目ID/问题ID` 进入追问，追加 `--material card/项目ID` 看项目，追加 `--material faq/组ID/条目ID/小节ID` 看共用方法小节。详见[本场入口](../../notes-project-review/references/study-contract.md#reading)。独立查原卡才用 `NOTES start --project 项目ID --ref 原段ID`。有材料、聊过、确认、正式收录、实际试讲分开记录。
 
-只有明确批准落台后才读 [逐块流程](../../notes-project-review/SKILL.md)、[命令](../../notes-project-review/references/records.md) 和[场次结构](../../notes-project-review/references/study-contract.md)。用 kind=group，ledger=本场编号，module=批准的实际模块，record=完整组。先检查、双审、实看，再按确认范围发布。没有独立审阅时把两份材料分别交给独立读者，不能自审冒充通过。
+只有明确批准落台后才读 [逐块流程](../../notes-project-review/SKILL.md)、[命令](../../notes-project-review/references/records.md) 和[场次结构](../../notes-project-review/references/study-contract.md)。用 kind=group，ledger=本场编号，module=批准的实际模块，record=完整组。先核对本场已确认的邀约，选取与当前候选相关的原话放入 sources。仅写 ledger 不会自动提供这个依据。先检查，再由主助手[分派两份独立审阅并收回意见](../../notes-project-review/references/review.md)，核对实际预览后按确认范围发布。

@@ -23,13 +23,13 @@ NOTES 使用技能开头安装器写入的完整命令，保留引号。带输�
 ```
 
 1. 本人认可本块方向后执行 `NOTES confirm`，传 ticket 和 approval 原话。`NOTES check` 传 ticket。不得把同意讨论或试讲当成授权录入。`NOTES inspect 编号` 只做组织盘点。`NOTES ticket 编号` 看候选与实际状态。
-2. `NOTES packet` 传 ticket 和 panel。facts 包只交事实审阅者，核原文、最新补充与结构。reading 包另交独立裸读者，只给包和表达规范表 B、示例，不共享底稿、事实审阅意见、执笔会话或预期答案。按 SKILL.md 三关执行。场次直接定位项目原段或复用原答时，两份材料的 `displayed_answer` 是读者实际看到的内容。只给事实审阅者原段定位和本人补充。这个字段只用于审阅，不复制到面试记录里。无独立审阅能力就保留候选，给出两份独立交接方式，不混用作者和审阅者，也不伪造两次通过。
+2. 运行 `NOTES review-plan 编号`。按[独立审阅和手工转交](review.md)将 `NOTES handoff 编号 facts` 与 `NOTES handoff 编号 reading` 分别交给两个独立子会话。不要继承主对话。只缺一项就补那一项。原始材料仍可用 `NOTES packet` 传 ticket 和 panel 读取。场次引用的 `displayed_answer` 是读者实际看到的内容，不复制到面试记录里。材料不能混发。
 3. 每次收到真实审阅结果，`NOTES review` 传 ticket、原 digest、panel、reviewer（实际审阅者标识）、verdict（pass 或 revise）、notes（具体意见）。需要修改时 `propose` 加 replaces 指向旧编号，重新确认变更部分、机检、请原两位复审。稿件、原库、大纲、关联总账或接收的手改改变后重新读取，禁止沿用旧通过结果。
 4. `NOTES start --preview 编号` 给出隔离候选。核实真实页面与依据。仅本人明确批准的范围用 `NOTES publish`，传同一 ticket、digest 及本人写入原话 approval。已有授权不重复问。完成自动快照和事务后读回正式记录、重开实际深链。返回 stored=true 但 ready=false 时只重试 start，不能重复发布。未接收的候选可用 `discard` 按 ticket 结束。`snapshots` 列旧版本，`revision 快照号` 只读回看。
 
 ## 其他组件和权限
 
-- `kind=group` 用 [接入手册](study-contract.md) 的完整组作为 record，普通单题和跨项目方法同样经过三关。新场次提供 ledger 等于 prep_plan.id，module 是本场实际批准的模块。仅本人明确指示先做一项时用 direct 留原话。通用做法与岗位推演分开。
+- `kind=group` 用 [接入手册](study-contract.md) 的完整组作为 record，普通单题和跨项目方法同样经过三关。新场次提供 ledger 等于 prep_plan.id，module 是本场实际批准的模块。先读本场总账，将标题、轮次和面试官所依赖的已确认邀约原话放进 sources，避免事实读者缺少依据。仅本人明确指示先做一项时用 direct 留原话。通用做法与岗位推演分开。
 - `kind=resume` 的 record 用 id、label、sections，章节用 title、body、projects（真实项目编号列表）及可选 chapter。选为本场参考用 prep_plan.resume。仅本人确认实际投递后，才在简历的 submitted_for 数组记录场次编号。`kind=detail / visual / doc` 有稳定 id、title、body 或 table（首行为表头），已保存的原件可附 material_id。用 detail_keys、visual_ids、doc_ids 关联。`kind=links` 承载 inline_references、lookup_terms 和 preferences。先核对既有映射再合并。
 - 普通行可用 body（段落、嵌套列表、`[[显示词|词条]]`、**加粗**）或受限 body_html，hints 按词条键提供 title 和 body。主干用 pillars 及 children。多个阶段用 tabs 下的 sections，各级稳定 id。原文没有就留空，不凭空补成效。
 - 原字接收网页手改用 `propose` 的 kind=draft 和 draft=实际草稿 key，不另传 record。保留批注和原始差异。只有批注时先谈具体改动。接收后查 `locks` 对应逐字值。`lock` 和 `unlock` 传 key，`freeze` 和 `thaw` 传 id、kind。都要 approval。解锁和解冻必须由本人点名的维护者执行，传 role=maintainer 及实际 actor。

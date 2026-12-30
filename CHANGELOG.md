@@ -1,5 +1,11 @@
 # 版本记录 · Release notes
 
+## [v0.7.0](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.7.0) · 2026-12-30
+
+- 一个主助手可以安排两个独立子会话，完成分派、收回意见和返修。安装说明区分自动分派和手动新建会话。两份审阅与用户授权仍然缺一不可。[看一次实际演练](docs/journey.md#trial)
+- 从「备战总账」按公司、项目和段落找到候选，直接打开预览。需要自己转交时，按角色复制任务，只补还缺的那一份。第一份项目收录前，首页也能找回进度。
+- 两份技能在准备场次时核对本轮邀约。新增只读命令 `review-plan` 与 `handoff`，原命令继续可用。修正从追问跳到原段时章节标题被导航挡住的问题。
+
 ## [v0.6.4](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.6.4) · 2026-12-29
 
 - 只有一个助手会话时，可以从[这份说明](docs/guide.md#只有一个助手会话怎么办)了解两位审阅者分别需要看什么、怎样交回意见。安装包里的 `START.txt` 和工作台的使用指南也补上了这一步。

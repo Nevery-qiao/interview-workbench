@@ -131,6 +131,7 @@ def run(folder, channel, shots):
                 "materials",
                 "api/progress",
                 "api/progress?view=reader",
+                "api/review-task?ticket=missing&panel=facts",
             ]:
                 assert p.request.get(url.split("#")[0] + endpoint).status == 403
             panel = p.locator("#notes-dialog")
@@ -323,8 +324,8 @@ def run(folder, channel, shots):
                     panel.locator(".review-solo summary").click()
                     expect(panel.locator(".review-solo")).to_contain_text("只读成稿")
                     shot("review-handoff")
-                    panel.locator(".review-list summary").click()
-                    panel.locator(".review-list [data-copy]").click()
+                    panel.locator(".lead-review summary").click()
+                    panel.locator(".lead-review [data-copy]").click()
                     copied = p.evaluate("window.copiedText")
                     assert "接着安排表达审阅" in copied and "试点结论" in copied
                     assert "#key=" not in copied and "127.0.0.1" not in copied
@@ -435,6 +436,7 @@ def run(folder, channel, shots):
             close.click()
             expect(app.locator('[data-faq-id="first-item-0-q-0"]')).to_have_class(re.compile(r".*is-open.*"))
             for material, phrase in [
+                ("card/book/root/role/research", "回访中途退出的读者"),
                 ("card/book/root/work/stage3/child/w32", "首次借阅率上升，暂缓推广"),
                 ("faq/method/reasoning/step-4", "决定是否扩大试点"),
                 ("faq/common/faq-proof", "如何判断一次改版值不值得推广"),
@@ -442,6 +444,12 @@ def run(folder, channel, shots):
             ]:
                 visit(call("start", "--session", "first", "--material", material)["url"], phrase)
                 expect(p.locator("#sidebar")).to_contain_text("初禾阅读")
+                if material.endswith("/research"):
+                    section = app.locator(".sec-block").filter(has_text="回访中途退出的读者").first
+                    expect(section.locator(".leaf.is-open").first).to_be_visible()
+                    bar = app.locator("#card-sticky-nav").bounding_box()
+                    title = section.locator(".sec-row").first.bounding_box()
+                    assert bar["y"] + bar["height"] < title["y"] < 240, (bar, title)
                 if material.endswith("/w32"):
                     expect(p.locator('[data-hint-key="首借"]:visible').first).to_be_visible()
             visit(

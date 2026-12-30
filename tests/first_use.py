@@ -168,7 +168,7 @@ def run(browser, root, screens, interview_first):
                 trial.discussion(1, stop=1)
                 assert not call("list")["sessions"] and not call("list")["cards"]
                 trial.stop()
-                open_link(call("start")["url"], "从一段经历开始")
+                open_link(call("start")["url"], "继续整理")
                 assert len(call("ledger-show", "trial1")["steps"]) == 1
             t, packets = trial.project()
             assert SOURCE not in json.dumps(packets["reading"], ensure_ascii=False)

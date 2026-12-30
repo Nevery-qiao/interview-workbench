@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from companion import VERSION, materials, server, store
+from companion import VERSION, materials, review, server, store
 from companion import library as lib
 from companion import workflow as flow
 
@@ -23,6 +23,7 @@ RUNTIME = (
     "notes.py",
     "index.html",
     "companion/workflow.py",
+    "companion/review.py",
     "companion/voice_style_guide.md",
     "companion/user_edits_corpus.md",
     "companion/library.py",
@@ -154,12 +155,7 @@ def install(home, args):
     }
 
 
-def route_for(kind, target, record=None):
-    if kind == "group" and record and record.get("prep_plan"):
-        return "prep/" + record["prep_plan"]["id"]
-    return {"project": target, "group": "faq/group/" + target, "resume": "resume/" + target}.get(
-        kind, "library"
-    )
+route_for = review.route_for
 
 
 def session_route(library, session_id, *, ask=None, material=None):
@@ -233,6 +229,11 @@ def main():
         "--home", type=Path, default=Path(os.environ.get("INTERVIEW_NOTES_HOME", DEFAULT))
     )
     sub = parser.add_subparsers(dest="action", required=True)
+    todo = sub.add_parser("review-plan", help="查看候选稿的下一步和仍需分派的审阅")
+    todo.add_argument("ticket")
+    handoff = sub.add_parser("handoff", help="生成可以直接发给一位独立读者的只读任务")
+    handoff.add_argument("ticket")
+    handoff.add_argument("panel", choices=["facts", "reading"])
     add = sub.add_parser("install")
     add.add_argument("--agent", choices=["codex", "claude", "manual"], required=True)
     add.add_argument("--skills-dir", type=Path)
@@ -304,6 +305,11 @@ def main():
             return emit({"stopped": bool(server.running(home, True))})
         v = flow.read(home)
         library = v["library"]
+        if a == "review-plan":
+            return emit(review.plan(v, args.ticket))
+        if a == "handoff":
+            print(review.handoff(v, args.ticket, args.panel))
+            return
         if a == "start":
             from urllib.parse import quote
 
@@ -371,7 +377,12 @@ def main():
                 )
             )
         if a == "list":
-            return emit(flow.public_read(v))
+            info = flow.public_read(v)
+            info["pending"] = {
+                k: dict(scope=v["proposals"][k]["scope"], **review.display(v, k))
+                for k in info["proposals"]
+            }
+            return emit(info)
         if a == "sources":
             paths = lib.contract._sources(
                 flow.mapping(library), {g["id"]: g for g in library["groups"]}

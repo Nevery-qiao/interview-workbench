@@ -16,6 +16,7 @@
 | companion/study_contract.py | 声明式接入场次，验证原卡页签、段落、追问、讨论及跳转关系 |
 | companion/lint_card.py | 逐块和整卡机检，锁、挂载与问号一致性、写作规则 |
 | companion/workflow.py | 总账、大纲、候选、两个审阅包、事务、手改、快照与冻结 |
+| companion/review.py | 为主助手列出本版待办，为独立读者分别生成只读任务 |
 | notes.py、companion/server.py | 本机安装与命令、动态端口、页面和草稿接口 |
 | companion/store.py、book.py | 连接、旧版格式校验和迁移支持 |
 | src/ | 历史离线记录兼容，未打包进本机应用 |
@@ -26,7 +27,9 @@
 
 总账的命令行和默认接口继续提供 Markdown。阅读页用 `GET /api/progress?view=reader` 取同一份报告的显示字段，保留原有访问检查。用户的正文里即使有标题、星号或“已收录”这样的字样，也不改变讨论状态。
 
-候选进度只展示本版的范围、检查结果和两项审阅是否完成。不要把审阅者身份、单独提供给事实审阅者的材料或审阅意见拼进开场白。`tests/agent_browser.py` 在每个阶段打开总账，复制协作请求并核对正式原文未变。
+候选进度展示项目、范围、检查结果和两项审阅是否完成。`review-plan` 返回本版仍需分派的任务。`handoff` 和本机 `GET /api/review-task` 只生成指定角色的任务。只有用户主动选择任务才在浏览器读取任务正文，切换或关闭后移除。开场白不含读者身份、事实补充或审阅意见。主助手按[协作步骤](../.agents/skills/notes-project-review/references/review.md)用平台的独立会话转交，收到实际意见才记录。不能把生成任务视为完成审阅。
+
+预览不替换用户正在阅读的版本。收录后显示「查看正式原文」。旧链接失效时提供回到资料库的入口。`tests/review_browser.py` 覆盖从候选到正式原文的往返，以及剪贴板不可用、重启后继续和窄窗口下的交接。
 
 ## 可复现检查
 
@@ -44,6 +47,7 @@ python3 scripts/package_practice.py
 
 ```sh
 python3 tests/first_use.py
+python3 tests/review_browser.py
 python3 tests/reader_browser.py
 python3 tests/draft_browser.py
 python3 tests/reading_refresh.py

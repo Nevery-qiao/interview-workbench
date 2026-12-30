@@ -34,6 +34,7 @@ def run(browser, shots):
             page.goto(t.setup())
             expect(app).to_contain_text("从一段经历开始")
             ticket, _ = t.project()
+            expect(app.locator(".resume-progress")).to_contain_text("1 份候选稿", timeout=15500)
             expect(nav).not_to_contain_text(TITLE)
             accept(ticket, DECISION)
             # The sidebar and the reading area must change together without a manual reload.

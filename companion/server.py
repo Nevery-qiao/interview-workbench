@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import materials
+from . import materials, review
 from . import workflow as wf
 from .store import LIMIT, Conflict, require
 
@@ -77,7 +77,23 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path.startswith("/api/"):
                     v = wf.read(app.home)
                     if url.path == "/api/health":
-                        return self.send(dict(built_at=str(v["revision"]), status="ok"))
+                        pending = sum(
+                            item["status"] not in ("published", "discarded")
+                            for item in v["proposals"].values()
+                        )
+                        health = dict(
+                            built_at=str(v["revision"]), status="ok",
+                            pending=pending, ledgers=len(v["ledgers"]),
+                        )
+                        if "preview" in query:
+                            ticket = query["preview"][0]
+                            item = v["proposals"].get(ticket)
+                            if item:
+                                details = review.display(v, ticket)
+                                health["preview"] = dict(step=details["step"], route=details["route"])
+                            else:
+                                health["preview"] = dict(step="closed")
+                        return self.send(health)
                     if url.path == "/api/workbench":
                         return self.send(wf.client_payload(v, query.get("preview", [None])[0]))
                     if url.path == "/api/doc":
@@ -123,6 +139,10 @@ class Handler(BaseHTTPRequestHandler):
                         )
                     if url.path == "/api/backup":
                         return self.send(v)
+                    if url.path == "/api/review-task":
+                        ticket = query.get("ticket", [""])[0]
+                        panel = query.get("panel", [""])[0]
+                        return self.send({"text": review.handoff(v, ticket, panel)})
                     if url.path == "/api/progress":
                         reader = query.get("view") == ["reader"]
                         report = wf.reader_report if reader else wf.report
@@ -140,6 +160,9 @@ class Handler(BaseHTTPRequestHandler):
                             # Only show progress, never packets, reviewer identities or notes.
                             info["checks"] = {
                                 k: wf.reader_checks(v["proposals"][k]) for k in info["proposals"]
+                            }
+                            info["pending"] = {
+                                k: review.display(v, k) for k in info["proposals"]
                             }
                         return self.send(info)
 

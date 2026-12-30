@@ -1,3 +1,3 @@
 """Local Agent and browser companion for Interview Notes."""
 
-VERSION = "0.6.4"
+VERSION = "0.7.0"
