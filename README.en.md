@@ -22,9 +22,9 @@ Send this prompt to a local assistant that can read files and run commands, such
 Please install Interview Notes from
 https://github.com/Nevery-qiao/interview-workbench
 Read AGENTS.md and docs/install.md first.
-Check for an existing installation.
-Keep my notes and other skills intact.
-Verify both skills and send me the local link.
+Detect local assistants and check for an existing install.
+Connect only this assistant. Preserve my notes and other skills.
+Verify both skills. Send me the local link and the chat folder.
 Ask about one project at a time in English.
 Tell me if you can delegate to independent sessions.
 When I approve a section, ask one fresh session to check
@@ -42,7 +42,11 @@ cd interview-workbench
 python3 notes.py install --agent codex
 ```
 
-For Claude Code use `--agent claude` instead. For another local assistant use `--agent manual` and give it both skill directories and the returned command. Open the returned URL on the same computer. Reopen later with `python3 ~/.interview-notes/notes.py start`. Opening `index.html` directly shows the fictional demo.
+Run `python3 notes.py agents` for a local, read-only check. The installer can select the current assistant with `--agent auto`. You can also specify `claude`, `antigravity`, `cursor` or `gemini`. Use `connect --agent claude` from the matching source package to add Claude Code to an existing installation without restarting it. Use `--agent manual` for an assistant without a known local skill directory. Some assistants read shared skill directories, even if only one platform was selected.
+
+For a new session, open the returned `chat` folder as a project in your assistant. Tell a project story or paste a job description without naming a skill. The assistant can read your saved projects and interview progress even when the browser is closed. In another directory, automatic skill selection depends on the host and can miss a casual story. Only saved records are available across chats. [Test and platform details in Chinese](docs/new-session.md)
+
+Open the returned URL on the same computer. Reopen later with `python3 ~/.interview-notes/notes.py start`. Opening `index.html` directly shows the fictional demo.
 
 [![From one project to two interviews in the Chinese workbench](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/demo/#book)
 

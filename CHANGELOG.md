@@ -1,5 +1,11 @@
 # 版本记录 · Release notes
 
+## [v0.8.0](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.8.0) · 2026-12-30
+
+- 新对话可以直接聊已有项目或发岗位描述。安装器返回独立的 `chat` 文件夹，常用助手打开它后有明确的接续规则。其他文件夹仍由平台选择是否调用。
+- 「AI 开场白 → 查看本机助手」显示本机检测结果和对话文件夹。`agents` 只读检测，`connect` 给已有资料库增加助手，不重启服务。
+- 两份技能固定指向安装时的资料库，避免切换目录或环境变量时误连。增加[平台差异与新会话实测](docs/new-session.md)。
+
 ## [v0.7.2](https://github.com/Nevery-qiao/interview-workbench/releases/tag/v0.7.2) · 2026-12-30
 
 - 同机且有权限的两个独立子会话可以各自读取本轮任务。主助手无需转抄长稿，用户不用中转材料。其他读者仍可用[手动转交](docs/guide.md#只有一个助手会话怎么办)。

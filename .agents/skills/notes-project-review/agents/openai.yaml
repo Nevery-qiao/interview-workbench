@@ -1,4 +1,7 @@
 interface:
-  display_name: "面试手记 · 项目复盘"
-  short_description: "从一个简历片段还原个人工作、选择依据和成果，整理为可复用的项目提词"
+  display_name: "面试手记 · 聊经历与项目复盘"
+  short_description: "说起自己做过的事或想聊聊一段经历时，找回相关项目，接着聊分工、决定和结果"
   default_prompt: "用 $notes-project-review 带我讲清这段项目经历，保留我已经确认的表达。"
+
+policy:
+  allow_implicit_invocation: true

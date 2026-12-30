@@ -207,3 +207,19 @@
   .reading-preview-note :is(button,a),.resume-progress button { min-height:40px; }
   .resume-progress { gap:5px; }
 }
+
+#notes-dialog .check-agents { display:inline-flex; gap:4px; padding:2px 0; margin-left:5px; color:var(--accent); font-weight:600; }
+#notes-dialog .agent-check h3:first-child { margin-top:4px; }
+#notes-dialog .agent-check .starter { margin-block:14px; }
+#notes-dialog .agent-check .starter p { font-family:ui-monospace,monospace; font-size:var(--text-sm); overflow-wrap:anywhere; }
+#notes-dialog .agent-check ul { list-style:none; padding:0; margin:10px 0; border-block:1px solid var(--line); }
+#notes-dialog .agent-check li { padding:13px 0; }
+#notes-dialog .agent-check li + li { border-top:1px solid var(--line); }
+#notes-dialog .agent-check li div { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#notes-dialog .agent-check li small { background:var(--panel); padding:3px 8px; font-size:var(--text-sm); color:var(--ink-2); border-radius:5px; }
+#notes-dialog .agent-check li small.agent-configured { background:var(--accent-soft); color:var(--accent); }
+#notes-dialog .agent-check li p { margin:3px 0 0; color:var(--muted); font-size:var(--text-ui); }
+#notes-dialog .agent-check [data-agents] { padding-inline:0; }
+@media(max-width:900px) {
+  #notes-dialog .check-agents { min-height:38px; margin-left:0; }
+}

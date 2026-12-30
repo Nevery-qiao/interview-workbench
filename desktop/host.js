@@ -201,7 +201,7 @@ async function copyForAssistant(button) {
   button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
 }
 const install =
-  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n检查已有安装，保留我的资料和其他技能。\n验证两份技能和工作台，发我本机链接。\n告诉我你能否开独立子会话。我同意收录后，请分别安排两个独立会话核对事实和表达。都通过后再写入。'
+  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n先检测本机助手和已有安装，只连接当前助手，保留我的资料和其他技能。\n验证两份技能和工作台，发我本机链接和新对话要打开的文件夹。\n告诉我你能否开独立子会话。我同意收录后，请分别安排两个独立会话核对事实和表达。都通过后再写入。'
 const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。如果信息不够，先问最关键的一点。'
 const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
 const startReview = '请看看这份候选稿还缺哪一步。能开独立子会话的话，请直接安排审阅，改好交回原来的读者。只有我能新开聊天时，请分别准备核对事实和检查表达的材料，告诉我怎样交回意见。'
@@ -634,12 +634,44 @@ function conversationPanel({scene, project, resume, subject, question, candidate
   popup(
     '和 AI 助手接着聊',
     (label ? '<p class="conversation-context">'+escapeText(label)+'</p>' : '')+
-    '<p class="panel-intro">选一句发给安装了面试手记的助手。</p>'+
+    '<p class="panel-intro">回到原对话，或在对话文件夹里新建聊天。'+
+      '<button type="button" class="check-agents" data-agents>查看本机助手'+notesIcon('go')+'</button></p>'+
     (editing ? '<p class="panel-warn">正在修改的字还没有暂存，助手现在只能看到原文和已保存的草稿。</p>' : '')+
     prompts.map(block).join('')+
     (scene ? '<details class="another-session"><summary>准备另一场面试</summary>'+opener(startInterview)+'</details>' : '')+
     '<p class="panel-note">不会自动发送。粘贴后可以先删掉不便分享的内容。</p>',
   )
+}
+
+function agentsPanel() {
+  if (demo || !connected) return
+  return panelRequest('本机助手',async()=>{
+    const info=await localRequest('/api/agents')
+    const visible=info.agents.filter(agent=>agent.detected || agent.registered)
+    const names={linked:'已配置',missing:'未连接',partial:'需检查',conflict:'有同名技能',manual:'仅识别应用'}
+    const row=agent=>{
+      const shared=agent.binding==='linked' && !agent.registered
+      const state=shared?'共享目录':agent.binding==='linked' && agent.custom?'自选目录':names[agent.binding]
+      const detail={
+        missing:'要换到这个助手，先让它连接现有资料库。',
+        linked:shared?'可见共享技能文件，需在该平台验证能否调用。':
+          agent.custom?'已写入指定位置，需确认助手能读取这个目录。':'两份技能都指向这份资料库。',
+      }[agent.binding] || agent.message
+      return '<li><div><strong>'+escapeText(agent.name)+'</strong><small'+
+        (agent.binding==='linked' && !shared?' class="agent-configured"':'')+'>'+escapeText(state)+'</small></div>'+
+        '<p>'+escapeText(detail)+'</p></li>'
+    }
+    const ordered=visible.sort((a,b)=>Number(b.registered)-Number(a.registered))
+    const address=info.chat?'<h3>换个对话，接着聊</h3>'+
+      '<p>在已配置的助手里打开下面的文件夹，再新建对话。可以直接讲项目，或发一份岗位描述。</p>'+
+      opener(info.chat,'复制文件夹路径')+
+      '<p class="panel-note">助手能接着用已保存的经历和面试进度。其他聊天里的内容需要你另外提供。</p>':
+      '<p>这份工作台还没有对话文件夹。请让本机助手按安装说明连接已有资料库。</p>'
+    return '<div class="agent-check">'+address+'<h3>本机检测结果</h3>'+
+      (ordered.length?'<ul>'+ordered.map(row).join('')+'</ul>':'<p>没找到常用助手。自选位置或网页版可能无法识别。</p>')+
+      '<p class="panel-note">这里只检查应用、命令和技能位置，不会启动助手。自动调用取决于平台、版本和权限。</p>'+
+      '<button type="button" data-agents>重新检测</button></div>'
+  },agentsPanel)
 }
 
 function installTools() {
@@ -686,6 +718,7 @@ function installTools() {
     }
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
     if (d.materials !== undefined) files()
+    if (d.agents !== undefined) agentsPanel()
     if (d.reviewTask !== undefined) await showReviewTask(b)
     if (d.proposalUrl && !demo && modal.open && modal.contains(b)) {
       if (document.querySelector('.draft-editor')) {

@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import materials, review
+from . import materials, platforms, review
 from . import workflow as wf
 from .store import LIMIT, Conflict, require
 
@@ -75,6 +75,10 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path == "/original":
                     return self.original(query.get("id", [""])[0])
                 if url.path.startswith("/api/"):
+                    if url.path == "/api/agents":
+                        info = platforms.report(app.home)
+                        info["chat"] = str(app.home / "chat") if info["chat_ready"] else None
+                        return self.send(info)
                     v = wf.read(app.home)
                     if url.path == "/api/health":
                         pending = sum(

@@ -126,6 +126,7 @@ def run(folder, channel, shots):
             assert not call("list")["cards"]
             for endpoint in [
                 "api/backup",
+                "api/agents",
                 "api/drafts",
                 "api/workbench",
                 "materials",
@@ -139,7 +140,21 @@ def run(folder, channel, shots):
             p.locator(".local-actions [data-conversation]").click()
             expect(panel.locator("[data-copy]")).to_have_count(3)
             shot("openers")
+            panel.locator("[data-agents]").click()
+            expect(panel.locator(".agent-check")).to_contain_text("Codex")
+            expect(panel.locator(".agent-check")).to_contain_text("自选目录")
+            expect(panel.locator(".agent-check")).not_to_contain_text("#key=")
+            panel.locator(".agent-check [data-copy]").click()
+            assert p.evaluate("window.copiedText") == str(home.resolve() / "chat")
+            shot("discovery")
             close.click()
+            p.set_viewport_size({"width": 390, "height": 844})
+            app.locator("[data-agents]").click()
+            expect(panel.locator(".agent-check")).to_contain_text("换个对话")
+            assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            shot("discovery-mobile")
+            close.click()
+            p.set_viewport_size({"width": 1350, "height": 840})
             p.locator(".local-actions [data-progress]").click()
             expect(panel).to_contain_text("还没有保存讨论进度")
             shot("no-progress")
@@ -153,6 +168,7 @@ def run(folder, channel, shots):
                 expect(example.locator("[data-install]")).to_be_hidden()
                 assert "#key=" not in example.url and "example=1" in example.url
                 expect(example.locator(".material-list")).to_have_count(0)
+                expect(example.locator("[data-agents]")).to_have_count(0)
                 expect(p.locator("#app")).to_contain_text("从一段经历开始")
             finally:
                 example.close()

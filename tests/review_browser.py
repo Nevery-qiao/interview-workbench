@@ -63,7 +63,7 @@ def run(browser, root, screenshots):
                     # A reviewer may have a different default profile, even on the same computer.
                     env = dict(os.environ, INTERVIEW_NOTES_HOME=str(Path(folder) / "not-the-target"))
                     args = shlex.split(command)
-                    assert args == t.cmd + ["--home", str(t.home.resolve()), "handoff", key, role]
+                    assert args == t.cmd + ["handoff", key, role]
                     assert subprocess.check_output(args, text=True, env=env).rstrip() == text
                     assert not Path(env["INTERVIEW_NOTES_HOME"]).exists()
                 manual.locator('[data-review-task="' + role + '"]').click()

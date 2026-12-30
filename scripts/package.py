@@ -37,6 +37,7 @@ for name in SKILLS:
 for name in (
     "prd.md",
     "journey.md",
+    "new-session.md",
     "journey/preview.png",
     "journey/project.png",
     "journey/first.png",

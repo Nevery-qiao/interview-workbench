@@ -1468,7 +1468,10 @@
       section(0,'让助手安装两份技能和工作台')+
       '<p>把安装指令发给能在这台电脑上运行命令的助手，例如 Codex 或 Claude Code。需要 <span class="keep-unit">Python 3.9</span> 或更高版本。</p>'+
       installer+
-      '<p>助手会发来本机链接，告诉你能否替你安排审阅。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>';
+      '<p>助手会发来本机链接和对话文件夹的位置。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>'+
+      '<details class="guide-extra"><summary>换一个新对话，还能接着聊吗？</summary>'+
+      '<p>在助手里打开安装时给你的 chat 文件夹，新建对话，直接聊做过的项目或发一份岗位描述。助手会查已经保存的项目和面试进度。没有保存的聊天不会自动带过来。</p>'+
+      '<p>在其他文件夹里，助手可能不会主动选用技能。在本机工作台点「AI 开场白 → 查看本机助手」，可以找回对话文件夹。在线示例不会检查你的电脑。</p></details>';
     const sourceUrl='#book?ref=work%2Fstage3%2Fchild%2Fw32';
     const position=book.byGroup.get('case-first');
     viewMarkup(`<article class="example-story">
@@ -1558,7 +1561,8 @@
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
       '<section class="local-next"><h2>在哪儿看整理好的项目？</h2>'+
       '<p>告诉助手想收录哪一段。它能开独立会话时，会分别安排事实和表达审阅。进度在「备战总账」里。收录后，项目会出现在「工作总表」里。</p>'+
-      '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
+      '<div><button type="button" class="notes-btn" data-agents>'+notesIcon('interview')+'查看本机助手</button>'+
+      '<button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
       '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
   function questionDirectory(inScene=false) {

@@ -16,6 +16,7 @@
 | companion/study_contract.py | 声明式接入场次，验证原卡页签、段落、追问、讨论及跳转关系 |
 | companion/lint_card.py | 逐块和整卡机检，锁、挂载与问号一致性、写作规则 |
 | companion/workflow.py | 总账、大纲、候选、两个审阅包、事务、手改、快照与冻结 |
+| companion/platforms.py | 本机平台信号、技能目录、同名冲突检查、绑定状态 |
 | companion/review.py | 为主助手列出本版待办，为独立读者分别生成只读任务 |
 | notes.py、companion/server.py | 本机安装与命令、动态端口、页面和草稿接口 |
 | companion/store.py、book.py | 连接、旧版格式校验和迁移支持 |
@@ -32,6 +33,12 @@
 预览不替换用户正在阅读的版本。收录后显示「查看正式原文」。旧链接失效时提供回到资料库的入口。`tests/review_browser.py` 覆盖从候选到正式原文的往返，以及剪贴板不可用、重启后继续和窄窗口下的交接。
 
 已安装的命令行在 `review-plan` 的每项待办中附 `local_request`，用于同机、已获授权的独立子会话。它指定安装位置和单项 `handoff` 操作，使用时再核对当前版本。网页、手工转交的任务正文和读者的回信均不需要本机路径。命令是只读操作，平台权限仍由外部宿主控制。
+
+## 安装和新会话
+
+`agents` 在安装前也能运行。`install` 按平台写入两个带绝对命令的技能和独立的 `chat` 项目说明。`connect` 只增加已选平台，不需要停止服务。`.notes-connections.json` 是本机私有位置记录，不得提交到仓库。调用命令显式带上 `--home`，防止新对话的环境变量指向其他库。`GET /api/agents` 只在本机请求通过校验后返回，不在静态示例中发起。
+
+测试 `tests/test_discovery.py` 验证临时目录、环境隔离、冲突保护、平台选择、读回和多平台共用，不会自动调用模型。`tests/agent_browser.py` 另测本机面板、路径复制、窄屏和未连接请求。真实模型选用技能仍需按[单独的会话验收步骤](new-session.md)核对。
 
 ## 可复现检查
 
