@@ -4048,6 +4048,38 @@ body.is-mobile-sim .wb-ref-button .ico { display: none; }
 .another-session summary { cursor:pointer; width:fit-content; font-size:var(--text-ui); color:var(--accent); padding:6px 0; }
 #notes-dialog .starter [data-copy] { font-weight:585; }
 
+/* The main assistant can coordinate both checks. A manual handoff is opt-in. */
+#notes-dialog .review-context { font-size:var(--text-sm); color:var(--muted); margin:2px 0 3px; }
+#notes-dialog .view-proposal { padding-left:0; font-weight:580; margin-top:5px; }
+#notes-dialog .review-list .review-help { margin:0; }
+#notes-dialog .review-list li { padding-block:16px; }
+#notes-dialog .manual-review { font-size:var(--text-ui); line-height:1.65; }
+#notes-dialog .manual-review summary { color:var(--ink-2); }
+#notes-dialog .manual-review summary:hover { color:var(--accent); }
+#notes-dialog .task-choices { display:flex; flex-wrap:wrap; background:var(--panel); padding:4px; gap:4px; border-radius:9px; margin:12px 0; }
+#notes-dialog .task-choices button { flex:auto; justify-content:center; font-weight:600; }
+#notes-dialog .task-choices [aria-pressed=true] { background:var(--surface); box-shadow:0 1px 3px #152b331a; }
+#notes-dialog .task-warning { color:var(--warm); font-size:var(--text-sm); }
+#notes-dialog .task-content .starter { padding:10px 13px 6px; }
+#notes-dialog .task-content .starter p { font-size:var(--text-sm); max-height:min(26dvh,228px); overflow:auto; overscroll-behavior:contain; }
+#notes-dialog .task-content [data-copy] { background:var(--accent); color:white; padding:8px 13px; margin:9px 0 3px; }
+#notes-dialog .task-content [data-copy]:hover { background:var(--blue-dark); }
+#notes-dialog .manual-review .panel-note { font-size:var(--text-sm); margin:10px 0; }
+.resume-progress { background:var(--accent-soft); border-radius:8px; padding:15px 18px; margin:20px 0; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.resume-progress > div { flex:1 1 300px; }
+.resume-progress strong { color:var(--ink); font-size:16px; }
+.resume-progress p { margin:4px 0 0; font-size:var(--text-ui); line-height:1.65; }
+.resume-progress button,.reading-preview-note button,.reading-preview-note a { display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--accent); font:inherit; font-size:var(--text-ui); font-weight:590; line-height:1.5; background:none; border:0; text-decoration:none; padding:6px 0; }
+.resume-progress button:hover,.reading-preview-note :is(button,a):hover { text-decoration:underline; text-underline-offset:4px; }
+.page .reading-preview-note { flex-wrap:wrap; gap:3px 13px; padding-block:7px; }
+.reading-preview-note span { flex:1 1 280px; }
+@media(max-width:900px){
+  .reading-preview-note span { flex-basis:calc(100% - 36px); }
+  .reading-preview-note button { margin-left:28px; }
+  .reading-preview-note :is(button,a),.resume-progress button { min-height:40px; }
+  .resume-progress { gap:5px; }
+}
+
 #hw-explainer {
   --hw-ai: #1D5E7A;
   --hw-ai-soft: #EDF5F8;
@@ -5761,7 +5793,7 @@ async function deskFetch(url, options = {}) {
     return response({ cards: [], details: [], docs: [], faq: [], resume: [] })
   }
   if (preview) {
-    if (u.pathname === '/api/workbench') u.searchParams.set('preview', preview)
+    if (u.pathname === '/api/workbench' || u.pathname === '/api/health') u.searchParams.set('preview', preview)
     if (u.pathname === '/api/drafts')
       return response(
         options.method ? { error: '候选为只读预览，请回到正式页面暂存。' } : { edits: {} },
@@ -5870,10 +5902,10 @@ async function copyForAssistant(button) {
   button._copyReset=setTimeout(()=>display('copy',label),manual?8000:3100)
 }
 const install =
-  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n检查已有安装，保留我的资料和其他技能。\n验证两份技能和工作台后，把本机链接发给我。\n只收录我同意且已通过独立审阅的内容。'
+  '请在这台电脑上安装面试手记\nhttps://github.com/Nevery-qiao/interview-workbench\n先读 AGENTS.md 和 docs/install.md。\n检查已有安装，保留我的资料和其他技能。\n验证两份技能和工作台，发我本机链接。\n告诉我你能否开独立子会话。我同意收录后，请分别安排两个独立会话核对事实和表达。都通过后再写入。'
 const startProject = '我想整理一个项目。请先看我们刚才聊的内容，帮我分清我做的决定和团队的工作。如果信息不够，先问最关键的一点。'
 const startInterview = '这是岗位描述和投递简历。请先和我聊业务和岗位。等我确认重点后，再一起挑项目、准备追问。'
-const startReview = '请查一下这份候选稿还缺哪一步审阅。如果你不能直接安排，请分别准备核对事实和检查表达的材料，告诉我各交给谁、怎样把意见带回原对话。'
+const startReview = '请看看这份候选稿还缺哪一步。能开独立子会话的话，请直接安排审阅，改好交回原来的读者。只有我能新开聊天时，请分别准备核对事实和检查表达的材料，告诉我怎样交回意见。'
 function saveAs(name, data) {
   const a = document.createElement('a')
   a.download = name
@@ -5951,7 +5983,22 @@ async function panelRequest(title,render,retry) {
   }
 }
 
-function reviewStep(state,checks) {
+let previewOutcome=null
+function previewMessage() {
+  const step=previewOutcome?.step
+  const published=step==='read'
+  const label=published?'这版已经收录。这里保留的是当时的预览。':
+    step==='closed'?'这份候选稿已结束。请在审阅进度里查看其他版本。':
+    step==='refresh'?'原文或讨论记录已更新。请让助手重新核对这份候选稿。':
+    '候选预览 · 尚未收录。若需修改，请回到对话告诉助手。'
+  const route=published && previewOutcome.route?'#'+previewOutcome.route:''
+  return notesIcon('note')+'<span>'+label+'</span>'+
+    '<button type="button" data-progress>查看审阅进度</button>'+
+    '<a href="'+escapeText(location.pathname+route)+'">'+(route?'查看正式原文':'返回资料库')+'</a>'
+}
+function reviewStep(state,checks,step) {
+  if (step==='refresh')
+    return ['需要重新核对','原文或总账有更新。请先找出改动，按最新版重新整理，保留我的手改。']
   if (state==='revise')
     return ['需要修改','请按原来的审阅意见修改，交回原审阅者复核。修改前先让我看需要改的地方。']
   if (state==='reviewed')
@@ -5961,9 +6008,52 @@ function reviewStep(state,checks) {
   if (checks && !checks.checked)
     return ['待检查内容和引用','请先检查这版文字和引用，再安排事实和表达两项独立审阅。']
   const missing=checks?.facts==='pass'?'表达':checks?.reading==='pass'?'事实':''
-  return [missing?'还需核对'+missing:'等待独立审阅',
-    (missing?'请接着安排'+missing+'审阅，保留已经收到的意见。':'请分别安排事实和表达审阅。')+
-    '如果不能直接安排，请把需要的材料分开准备好，告诉我分别交给谁、怎样把意见交回来。']
+  const request=missing?'请接着安排'+missing+'审阅，保留已经收到的意见。':
+    '请分别安排事实和表达审阅。'
+  return [missing?'还需核对'+missing:'等待独立审阅',request+
+    '请先看平台能否开独立子会话。能开就请你分派并收回意见，需要修改就请原审阅者复核。不能开再告诉我怎样转交。']
+}
+
+function taskPicker(id,panels) {
+  if (!panels?.length) return ''
+  const names={facts:'核对事实',reading:'检查表达'}
+  const buttons=panels.map(panel=>'<button type="button" data-review-task="'+panel+
+    '" aria-pressed="false">'+names[panel]+'</button>').join('')
+  return '<details class="review-help manual-review" data-ticket="'+escapeText(id)+'">'+
+    '<summary>自己新建会话审阅'+notesIcon('down')+'</summary>'+
+    '<p>'+(panels.length===2?'同一个 AI 平台就可以。新建两个空白会话，每个只发一份任务。':
+      '另一项已经通过。只把剩下的任务发给独立审阅者。')+
+    '返修时回到原来负责这一项的会话。</p>'+
+    '<div class="task-choices" role="group" aria-label="选择要转交的审阅任务">'+buttons+'</div>'+
+    '<div class="task-content" aria-live="polite"></div>'+
+    '<p class="panel-note">把回复原样带回最初的对话，说明是哪一个会话给的意见。网页不会发送材料或代替你同意收录。</p></details>'
+}
+
+async function showReviewTask(button) {
+  const section=button.closest('.manual-review')
+  const card=section.querySelector('.task-content')
+  const role=button.dataset.reviewTask
+  const ticket=section.dataset.ticket
+  const request={}
+  section._request=request
+  section.querySelectorAll('[data-review-task]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+  card.innerHTML='<p role="status">正在准备这份任务…</p>'
+  const active=()=>section.isConnected && section.open && section._request===request && byID('notes-dialog').open
+  try {
+    const result=await localRequest('/api/review-task?ticket='+encodeURIComponent(ticket)+'&panel='+role)
+    if (!active()) return
+    const warning=role==='facts'?'含本人补充和现行原文。先检查能否分享，只发给核对事实的会话。':
+      '只发给检查表达的会话。不要补发原始资料或另一份意见。'
+    card.innerHTML='<p class="task-warning">'+warning+'</p>'+
+      opener(result.text,role==='facts'?'复制事实任务':'复制表达任务')
+    const text=card.querySelector('.starter p')
+    text.tabIndex=0
+    text.setAttribute('role','region')
+    text.setAttribute('aria-label',role==='facts'?'事实任务全文':'表达任务全文')
+  } catch(error) {
+    if (!active()) return
+    card.innerHTML='<p role="alert">'+escapeText(localMessage(error))+'</p>'
+  }
 }
 
 function reviewList(info) {
@@ -5971,24 +6061,30 @@ function reviewList(info) {
   if (!entries.length) return '<p class="panel-note">没有等待处理的候选稿。</p>'
   const rows=entries.map(([id,state])=>{
     const scope=info.scopes?.[id] || livePayload?.agenda?.find(item=>item.ticket===id)?.scope || '候选稿'
-    const [status,next]=reviewStep(state,info.checks?.[id])
+    const item=info.pending?.[id]
+    const [status,next]=reviewStep(state,info.checks?.[id],item?.step)
     const prompt='请接着处理面试手记里的「'+scope+'」（候选稿编号 '+id+'）。'+next
-    return '<li><div class="review-title"><span>'+escapeText(scope)+'</span><strong>'+status+'</strong></div>'+
-      '<details class="review-help"><summary>查看给助手的开场白'+notesIcon('down')+'</summary>'+opener(prompt)+'</details></li>'
+    const heading=item?.title && !scope.includes(item.title)?
+      '<p class="review-context">'+escapeText(item.title)+'</p>':''
+    const url=item?.route && item.step!=='refresh' && id!==preview ?
+      '<button type="button" class="view-proposal" data-proposal-url="?preview='+encodeURIComponent(id)+'#'+
+        escapeText(item.route)+'">查看候选稿'+notesIcon('go')+'</button>':''
+    return '<li>'+heading+'<div class="review-title"><span>'+escapeText(scope)+'</span><strong>'+status+'</strong></div>'+
+      url+'<details class="review-help lead-review"><summary>查看给助手的开场白'+notesIcon('down')+'</summary>'+opener(prompt)+'</details>'+
+      taskPicker(id,item?.panels)+'</li>'
   }).join('')
   const list='<ul class="review-list">'+rows+'</ul>'
   if (entries.every(([,status])=>status==='reviewed')) return list
   return list+
-    '<details class="review-help review-solo"><summary>只有一个助手会话，怎么继续？'+notesIcon('down')+'</summary>'+
-    '<p>在候选稿下点「查看给助手的开场白」，复制给刚才帮你整理的助手。它可以安排独立审阅，或把两份材料分开准备好。</p>'+
-    '<ol><li>请一位审阅者对照你允许使用的材料，核对事实。</li>'+
-    '<li>请另一位只读成稿，指出哪里读不懂。不要把第一位的意见或原始材料一起发过去。</li></ol>'+
-    '<p>可以用两个独立的 AI 会话，也可以请你信任的人。把意见原样交回原对话。已有一项通过，只补另一项。暂时没人审阅，可以先用候选稿练习。</p></details>'
+    '<details class="review-help review-solo"><summary>只用一个 AI，怎么审阅？'+notesIcon('down')+'</summary>'+
+    '<p>先让当前助手安排。它能开独立子会话时，会把两份任务分别交给不同的读者，你留在原对话等结果就行。</p>'+
+    '<p>只能自己新建会话时，展开「自己新建会话审阅」。一位对照材料核对事实，另一位只读成稿，判断哪里读不懂。</p>'+
+    '<p>暂时没有独立读者，也可以保存进度、看预览和试讲。两项都通过后，助手才能按你的授权收录。</p></details>'
 }
 
 async function progress(session='') {
   if (demo) return
-  await panelRequest('备战总账',async()=>{
+  const pane=await panelRequest('备战总账',async()=>{
     const info=await localRequest('/api/progress?view=reader')
     const records=Object.entries(info.ledgers).sort(([a],[b])=>Number(b===session)-Number(a===session))
     const body=records.map(([id,record])=>ledgerView(record,records.length===1 || id===session,id===session)).join('')
@@ -6006,6 +6102,18 @@ async function progress(session='') {
       '<div class="panel-end"><button type="button" data-backup>'+notesIcon('archive')+'备份文字和审阅记录</button>'+
       '<p class="panel-note" role="status">不含材料箱里的原件。请把备份保存在安全的位置。</p></div>'
   },()=>progress(session))
+  if (!pane) return
+  for (const group of pane.querySelectorAll('.manual-review')) {
+    group.ontoggle=()=>{
+      if (group.open) return
+      group._request=null
+      group.querySelector('.task-content').replaceChildren()
+      group.querySelectorAll('[data-review-task]').forEach(b=>b.setAttribute('aria-pressed','false'))
+    }
+  }
+  byID('notes-dialog').addEventListener('close',()=>{
+    pane.querySelectorAll('.task-content').forEach(el=>el.replaceChildren())
+  },{once:true})
 }
 
 const materialTypes = '.jpg,.jpeg,.png,.webp,.heic,.tif,.tiff,.pdf,.txt,.md,.csv,.docx,.pptx,.xlsx,.doc,.ppt,.xls,.rtf,.pages,.odt'
@@ -6243,7 +6351,7 @@ function installTools() {
       '材料箱</button><button type="button" data-progress>'+notesIcon('progress')+'备战总账</button></div>')+
     '<div class="guide-entry"><button type="button" data-guide '+(demo?'data-go="start" data-home':'data-sample')+'>'+
       notesIcon('guide')+'使用指南</button><span class="edition-note">'+
-      (demo?'示例 · 改稿不保存':preview?'候选预览 · 未发布':'本机资料库')+'</span></div>'
+      (demo?'示例 · 改稿不保存':preview?'候选预览 · 只读':'本机资料库')+'</span></div>'
   if (oldData()) {
     const button = document.createElement('button')
     button.textContent = '导出旧版离线记录'
@@ -6278,6 +6386,16 @@ function installTools() {
     }
     if (d.sample !== undefined) window.open(location.pathname + '#example=1', '_blank', 'noopener')
     if (d.materials !== undefined) files()
+    if (d.reviewTask !== undefined) await showReviewTask(b)
+    if (d.proposalUrl && !demo && modal.open && modal.contains(b)) {
+      if (document.querySelector('.draft-editor')) {
+        const row=b.closest('li')
+        if (!row.querySelector('[role=alert]')) row.insertAdjacentHTML('beforeend',
+          '<p role="alert">请先暂存或取消正在编辑的文字，再打开预览。</p>')
+        return
+      }
+      location.assign(location.pathname+d.proposalUrl)
+    }
     if (d.raw !== undefined) {
       if (b.hasAttribute('aria-busy')) return
       b.setAttribute('aria-busy','true')
@@ -7899,7 +8017,7 @@ installTools()
       section(0,'让助手安装两份技能和工作台')+
       '<p>把安装指令发给能在这台电脑上运行命令的助手，例如 Codex 或 Claude Code。需要 <span class="keep-unit">Python 3.9</span> 或更高版本。</p>'+
       installer+
-      '<p>助手会发来工作台的本机链接。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>';
+      '<p>助手会发来本机链接，告诉你能否替你安排审阅。第一次打开，工作总表还是空的。回到刚才的对话，讲一件做过的事，或直接发简历和岗位截图。</p>';
     const sourceUrl='#book?ref=work%2Fstage3%2Fchild%2Fw32';
     const position=book.byGroup.get('case-first');
     viewMarkup(`<article class="example-story">
@@ -7923,8 +8041,8 @@ installTools()
         <div class="example-line"><a href="`+sourceUrl+`">查看完整项目 `+notesIcon('go')+`</a>
         <details class="guide-extra"><summary>复制整理项目的开场白</summary>`+opener(startProject)+`</details></div>
         <details class="guide-extra guide-how"><summary>谁来审阅，什么时候能看到？</summary>
-          <p>两位审阅者可以是独立的 AI 会话，也可以是你信任的人。一位对照材料核实事实，另一位只看成稿是否读得懂。暂时找不到审阅者时，可以先看候选稿，继续讨论和试讲。</p>
-          <p>只有一个助手会话时，可以把下面这段发回原对话。已安装的人也可以打开本机「备战总账 → 草稿与审阅」，查看这份候选稿还缺哪一步。</p>
+          <p>只和一个助手聊就够了。它能开独立子会话时，会安排一位读者对照材料核实事实，另一位只看成稿，判断能不能读懂你为什么暂缓推广。</p>
+          <p>只有你能新开聊天时，去本机「备战总账 → 草稿与审阅」，找到这段经历，展开「自己新建会话审阅」。把两份任务分别发给两个新会话，带回各自的回复。暂时没有独立读者，可以先看候选稿，接着试讲。</p>
           `+opener(startReview,'复制审阅请求')+`
           <p>正式收录后，助手会发来原文链接。工作台开着时，项目也会自动出现。</p>
         </details>
@@ -7977,12 +8095,18 @@ installTools()
 
 
   function renderEmptyLibrary() {
+    const pending=state.data.agenda?.length || 0;
+    const ledgers=Object.keys(state.data.ledgers || {}).length;
+    const waiting=[pending?pending+' 份候选稿':'',ledgers?ledgers+' 场面试的讨论记录':''].filter(Boolean);
+    const note=waiting.length?'<aside class="resume-progress"><div><strong>接着上次的讨论</strong>'+
+      '<p>这里有'+waiting.join('和')+'。项目正式收录后会出现在工作总表。</p></div>'+
+      '<button type="button" data-progress>'+(pending?'查看审阅进度':'查看备战总账')+notesIcon('go')+'</button></aside>':'';
     viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
-      '<h1>从一段经历开始</h1><p>工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。</p>'+
+      '<h1>'+(waiting.length?'继续整理':'从一段经历开始')+'</h1>'+note+'<p>'+(waiting.length?'还想整理别的经历，或开始下一场面试？把下面一句话发给助手。':'工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。')+'</p>'+
       '<h2>先聊项目</h2>'+opener(startProject)+
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
       '<section class="local-next"><h2>在哪儿看整理好的项目？</h2>'+
-      '<p>告诉助手想收录哪一段。事实和表达分别通过审阅后，项目会自动出现在左侧的「工作总表」里。助手也会把原文链接发给你。</p>'+
+      '<p>告诉助手想收录哪一段。它能开独立会话时，会分别安排事实和表达审阅。进度在「备战总账」里。收录后，项目会出现在「工作总表」里。</p>'+
       '<div><button type="button" class="notes-btn" data-materials>'+notesIcon('files')+'打开材料箱</button>'+
       '<button type="button" class="notes-btn" data-sample>'+notesIcon('guide')+'去示例里看全过程</button></div></section></div>','library')
   }
@@ -11400,8 +11524,19 @@ installTools()
     return node?.cid ? ' data-review-source="' + esc(node.id) + '"' : '';
   }
 
+  // Keep a nearby heading readable without losing a deep match in a long section.
+  function readingTargetTop(target) {
+    let top=target.getBoundingClientRect().top;
+    const heading=target.closest('.sec-block')?.querySelector(':scope > .sec-row');
+    if (heading && heading.offsetHeight) {
+      const start=heading.getBoundingClientRect().top;
+      if (top>=start && top-start<=Math.min(96,mainWrap.clientHeight*.16)) top=start;
+    }
+    return top-mainWrap.getBoundingClientRect().top;
+  }
+
   function pointToReadingTarget(target, focusTarget = target) {
-    const top = target.getBoundingClientRect().top - mainWrap.getBoundingClientRect().top;
+    const top = readingTargetTop(target);
     const destination=mainWrap.scrollTop+top-getStickyOffset()-8;
     fitProjectJump(destination);
     mainWrap.scrollTop=destination;
@@ -11521,7 +11656,7 @@ installTools()
       for(let p=anchor.parentElement;p && p!==appEl;p=p.parentElement) {
         if (p.tagName==='DETAILS') p.open=true;
       }
-      const offset=anchor.getBoundingClientRect().top-mainWrap.getBoundingClientRect().top;
+      const offset=readingTargetTop(anchor);
       mainWrap.scrollTop+=offset-Math.max(84,getStickyOffset()+16);
       updateScrolledHeader();
       anchor.classList.add('wb-ref-focus');
@@ -14324,7 +14459,8 @@ installTools()
       appEl.querySelectorAll('#btn-toggle-edit,[data-action="toggle-edit"]').forEach(el=>el.remove());
       const note=document.createElement('div');
       note.className='reading-preview-note';
-      note.innerHTML=notesIcon('note')+'<span>候选预览 · 尚未收录。若需修改，请回到对话告诉助手。</span>';
+      note.setAttribute('role','status');
+      note.innerHTML=previewMessage();
       appEl.prepend(note);
     }
     decorateDesktop();
@@ -16253,7 +16389,19 @@ installTools()
       if (!hResp.ok) return;
       const health = await hResp.json();
       showAdmissionStatus(health.status==='rejected');
-      if (!health.built_at || health.built_at === state.data.built_at) return;
+      if (preview && health.preview) {
+        const outcome=health.preview;
+        if (['read','refresh','closed'].includes(outcome.step) && outcome.step!==previewOutcome?.step) {
+          previewOutcome=outcome;
+          const note=appEl.querySelector('.reading-preview-note');
+          if (note) note.innerHTML=previewMessage();
+        }
+        return;
+      }
+      const changedProgress=!demo && !preview && state.view==='catalog' && (
+        (health.pending!=null && health.pending!==(state.data.agenda?.length || 0)) ||
+        (health.ledgers!=null && health.ledgers!==Object.keys(state.data.ledgers || {}).length));
+      if (!health.built_at || (!changedProgress && health.built_at === state.data.built_at)) return;
       const wResp = await deskFetch('/api/workbench', { cache: 'no-store' });
       if (!wResp.ok) return;
       const payload = await wResp.json();
@@ -16340,9 +16488,11 @@ installTools()
         '请从当前安装重新打开面试手记，保留原有资料，检查后把新链接发给我。';
       appEl.innerHTML='<section class="reader-alert" role="alert"><div class="reader-overline">面试手记</div>'+
         '<h1>'+title+'</h1><p>'+message+'</p>'+(local?opener(prompt,'复制给助手'):'')+
+        (preview && !expired?'<button type="button" data-library-return class="reader-primary">返回资料库</button>':'')+
         '<button type="button" data-reload class="reader-primary">重新加载</button>'+
         (local?'<button type="button" data-sample class="notes-btn">先看示例指南</button>':'')+'</section>';
       appEl.querySelector('[data-reload]').onclick=()=>location.reload();
+      appEl.querySelector('[data-library-return]')?.addEventListener('click',()=>location.assign(location.pathname));
     }
   }
 
