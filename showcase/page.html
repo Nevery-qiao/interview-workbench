@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{{root}}mark.svg">
 <link rel="stylesheet" href="{{root}}style.css">
-<script defer src="{{root}}practice.js"></script>
+<script defer src="{{root}}practice.js?rev=2"></script>
 </head>
 <body>
 <header class="mast">
@@ -39,13 +39,13 @@
   {{questions}}
   <div class="pager">
     <a href="{{allquestions}}">{{tour}} {{arrow}}</a>
-    <button data-copy="share">{{link}}<span>{{share}}</span></button>
+    <button type="button" disabled data-copy="share">{{link}}<span>{{share}}</span></button>
   </div>
 
   <details class="setup"><summary>{{to}} {{down}}</summary>
     <p>{{launch}} <a href="{{install}}">{{guide}}</a></p>
     <pre id="prompt">{{prompt}}</pre>
-    <button data-copy="prompt">{{copyicon}}<span>{{copy}}</span></button>
+    <button type="button" disabled data-copy="prompt">{{copyicon}}<span>{{copy}}</span></button>
   </details>
   <footer><a href="{{root}}{{sheet}}">{{print}} (PDF)</a><span>{{note}}</span></footer>
 </main>

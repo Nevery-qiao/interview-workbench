@@ -7,7 +7,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -20,6 +20,39 @@ import build_pages as site
 class SilentFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def do_GET(self):
+        if urlsplit(self.path).path.endswith("/practice.js"):
+            self.server.allow_script.wait(timeout=15)
+        super().do_GET()
+
+
+def slow_script(browser, base, server):
+    """Hold back JavaScript until the visible buttons have been checked."""
+    page = browser.new_page()
+    page.add_init_script("""Object.defineProperty(navigator,'clipboard',{
+        value:{writeText:async value=>{window.copied=value}}})""")
+    rel = site.path("zh", "growth")
+    server.allow_script.clear()
+    try:
+        page.goto(base + rel, wait_until="commit")
+        share = page.locator('[data-copy="share"]')
+        prompt = page.locator('[data-copy="prompt"]')
+        expect(share).to_be_visible()
+        expect(share).to_be_disabled()
+        expect(prompt).to_be_disabled()
+        server.allow_script.set()
+        expect(share).to_be_enabled()
+        expect(prompt).to_be_enabled()
+        share.click()
+        assert page.evaluate("window.copied") == site.SITE + rel
+        page.locator(".setup summary").click()
+        prompt.click()
+        assert site.REPO in page.evaluate("window.copied")
+        print("PASS slow script, first share and prompt clicks")
+    finally:
+        server.allow_script.set()
+        page.close()
 
 
 def exercise(browser, base, shots=None, live=False):
@@ -216,10 +249,14 @@ if __name__ == "__main__":
         else:
             site.generate(Path(d) / "interview-workbench")
             server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SilentFiles, directory=d))
+            server.allow_script = Event()
+            server.allow_script.set()
             Thread(target=server.serve_forever, daemon=True).start()
             base = f"http://127.0.0.1:{server.server_port}/interview-workbench/"
         b = pw.webkit.launch()
         try:
+            if server:
+                slow_script(b, base, server)
             exercise(b, base, opts.screens, opts.live)
         finally:
             b.close()

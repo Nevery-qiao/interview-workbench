@@ -38,4 +38,6 @@ for (const button of document.querySelectorAll('[data-copy]')) {
       window.getSelection().selectAllChildren(text)
     }
   })
+  // The next question can paint while the deferred script is still in flight.
+  button.disabled = false
 }
