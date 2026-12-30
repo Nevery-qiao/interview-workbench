@@ -1,67 +1,93 @@
-# Interview Notes
+# <img src="showcase/mark.svg" width="32" height="32" alt=""> Interview Notes
 
-**Turn a conversation about your work into a project record you can use in your next interview.** Interview Notes gives your AI assistant two skills and keeps your approved notes in a local workbench. Bring a résumé, a job post, or just a story about a decision you made.
+**Tell your AI assistant about work you’ve done. When an interview comes up, use those projects to practice follow-up questions.**
 
-[Try the demo](https://nevery-qiao.github.io/interview-workbench/) · [Install](#start-with-your-own-project) · [Walkthrough](docs/journey.md) · [中文说明](README.md)
+Two skills help your assistant organize project stories and prepare for interviews. You chat with your assistant and use the local workbench to check facts, review each round, and pick up where you left off. The interface and skill instructions are in Chinese. You can ask your assistant to work in English.
 
-The workbench and the skills are in Chinese. You can ask your assistant to work in English. The online demo uses fictional data. Use the local link your assistant returns to work with your own materials.
-
-## One project, two interviews
-
-Imagine you changed a bookshop's reservation form. The share of new readers who picked up a book within seven days rose from 32% to 41%.
-
-- [First interview](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0) — Why hold off on rolling it out? A promotion ran at the same time, so you cannot attribute the entire increase to the new form.
-- [Second interview](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-second/item/second-book/tab/root?ask=proof-again) — Would a new store see the same result? Check its opening hours, stock and travel times before making a forecast.
-
-Both questions refer back to [one project record](https://nevery-qiao.github.io/interview-workbench/#book?ref=work%2Fstage3%2Fchild%2Fw32).
-
-## What you get
-
-- The [project review skill](.agents/skills/notes-project-review/SKILL.md) helps you explain your contribution, the decisions you made and the evidence for them. You can start without a job description.
-- The [interview prep skill](.agents/skills/notes-interview-prep/SKILL.md) helps you choose which projects to talk about and which questions to rehearse. In a mock interview it waits for your answer.
-- The [local workbench](https://nevery-qiao.github.io/interview-workbench/demo/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0) keeps one account of a project. Each interview can link to the same work with its own follow-up questions.
+[Try the demo](https://nevery-qiao.github.io/interview-workbench/#start) · [Choose a task](#scenarios) · [中文说明](README.md)
 
 <a id="start-with-your-own-project"></a>
 
-## Start with your own project
+## Start from scratch
 
-Send this prompt to an assistant that can read files and run commands on your computer. You need Python 3.9 or later. We verified project recall in new Codex sessions. For Claude Code we verified skill discovery only.
+### 1. Ask your assistant to install it
+
+Use an assistant that can read files and run commands on your computer, such as [Codex](https://openai.com/codex/). You’ll need Python 3.9 or later. Send the whole request in one message.
 
 ```text
-Please install Interview Notes from
+Please follow the setup instructions to install Interview Notes.
 https://github.com/Nevery-qiao/interview-workbench
-Read AGENTS.md and docs/install.md first.
-Detect local assistants and check for an existing install.
-Connect only this assistant. Preserve my notes and other skills.
-Verify both skills. Send me the local link and the chat folder.
-Ask about one project at a time in English.
-Tell me if you can delegate to independent sessions.
-When I approve a section, ask one fresh session to check
-the facts and another to assess clarity. Save it only
-after both reviews pass.
+Connect only this assistant. Keep my existing data and skills.
+Send me the local link and the chat folder. Work in English.
 ```
 
-If you have used Interview Notes before, ask your assistant to reopen the existing workspace. For an upgrade, back up the full data directory and both installed skills first. See [installation and recovery](docs/install.md) in Chinese.
+- Open the **local link** to see [your empty workbench](docs/empty.png). The bookshop belongs to the public demo.
+- Open the **`chat` folder** as a project in your assistant. Start a fresh chat there. Return to that project for future conversations.
 
-For a manual installation with Codex, use the commands below. The installer uses only the Python standard library.
+### 2. Start with what you have
+
+**Interview tomorrow?** Attach the job posting and the résumé you submitted. You can start with an empty workbench.
+
+> I have 30 minutes. Pick the most relevant project from my résumé, explain why it fits, then ask me one interview question. Wait for my answer.
+
+**No interview lined up?** Start with a conversation, even if you have no files.
+
+> Help me reconstruct a project I worked on. Ask one question at a time about the problem, my decisions, and what changed. Show me a draft at the end.
+
+### 3. Decide what to keep
+
+To **continue preparing tomorrow**, ask your assistant to save your choices and unresolved questions in the interview log (备战总账). Next time, ask it to resume that interview.
+
+To **reuse a project across interviews**, check the draft first. When it’s accurate, send a message like this.
+
+> I approve this section. Have one independent session verify the facts and another check clarity. Once both pass, save it and send me the link.
+
+Your project will appear in [工作总表](docs/journey/project.png). Check [备战总账 → 草稿与审阅](docs/review.png) for a pending draft. If your assistant can’t delegate, [pass the two tasks to separate chats](docs/guide.md#只有一个助手会话怎么办). You can rehearse or save progress while you wait.
+
+<a id="scenarios"></a>
+
+## Choose a task
+
+| What you need | What to do and what you get |
+| --- | --- |
+| Gather scattered notes | Share relevant chat excerpts, documents, or photos. Get a draft for each project and questions about what’s missing. |
+| Explain your contribution | Describe a team decision. The assistant helps separate your work from your teammates’ and identify a specific choice you made. |
+| Choose what to review | Share the job posting, résumé, and time available. Get a shortlist, likely follow-ups, and a practice order. |
+| Rehearse | Ask for one question at a time. The assistant uses your answer to decide what to ask next. |
+| Check a number | Press `/` in the workbench. Search for a figure or question and open the original passage to check how it was measured. |
+| Prepare for a second round | Share the first round’s questions and your answers. Keep the same project record and prepare a separate set of follow-ups. |
+| Correct a detail | Save a draft in the workbench, compare it with the original, then tell your assistant which changes to keep. |
+
+## One project, two interviews
+
+In the fictional bookshop example, the share of new readers who picked up a book within seven days rose from 32% to 41%.
+
+- [First round](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-first/item/first-item-0/tab/root?ask=first-item-0-q-0) — Why hold off on a wider rollout? A promotion ran at the same time, so you cannot attribute the entire increase to the new form.
+- [Second round](https://nevery-qiao.github.io/interview-workbench/#faq/group/case-second/item/second-book/tab/root?ask=proof-again) — Would a new store see the same result? Check its opening hours, inventory, and travel times before making a forecast.
+
+[![The same project record used in two interviews](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/#prep/first)
+
+## Setup options
+
+<details>
+<summary>Install from a download, connect another assistant, or upgrade</summary>
+
+If the assistant cannot reach GitHub, [download the full package](https://github.com/Nevery-qiao/interview-workbench/releases/latest/download/interview-notes.zip), unzip it, and give the assistant the folder. Back up existing data and skills before upgrading. [Installation and recovery](docs/install.md)
+
+To install manually for Codex, run the following commands.
 
 ```sh
 git clone https://github.com/Nevery-qiao/interview-workbench.git
 cd interview-workbench
+python3 notes.py agents
 python3 notes.py install --agent codex
 ```
 
-Run `python3 notes.py agents` for a local, read-only check. The installer can select the current assistant with `--agent auto`. You can also specify `claude`, `antigravity`, `cursor` or `gemini`. Use `connect --agent claude` from the matching source package to add Claude Code to an existing installation without restarting it. Use `--agent manual` for an assistant without a known local skill directory. Some assistants read shared skill directories, even if only one platform was selected.
+Use `--agent claude` for Claude Code. From a matching version of the source package, run `python3 notes.py connect --agent claude` to connect Claude Code to an existing default installation. Some assistants share skill directories.
 
-For a new session, open the returned `chat` folder as a project in your assistant. Tell a project story or paste a job description without naming a skill. The assistant can read your saved projects and interview progress even when the browser is closed. In another directory, automatic skill selection depends on the host and can miss a casual story. Only saved records are available across chats. [Test and platform details in Chinese](docs/new-session.md)
+We verified fresh-session recall in Codex and skill discovery in Claude Code. An ordinary chat outside the `chat` folder may miss a casual project story. [Platform details and tests](docs/new-session.md)
 
-Open the returned URL on the same computer. Reopen later with `python3 ~/.interview-notes/notes.py start`. Opening `index.html` directly shows the fictional demo.
-
-[![From one project to two interviews in the Chinese workbench](docs/tour.gif)](https://nevery-qiao.github.io/interview-workbench/demo/#book)
-
-## When you get a job description
-
-Send the posting and the résumé you submitted to your assistant. Ask it to explain the role first, then decide together which projects matter and what could be challenged. You can rehearse before you save anything. Ask the assistant to keep a progress record if you want to resume later. Once a project has been approved and reviewed, the workbench links it to each interview that draws on it.
+</details>
 
 ## Find your way around the Chinese reader
 

@@ -42,7 +42,7 @@
 
 测试 `tests/test_discovery.py` 验证临时目录、环境隔离、冲突保护、平台选择、读回和多平台共用，不会自动调用模型。`tests/agent_browser.py` 另测本机面板、路径复制、窄屏和未连接请求。真实模型选用技能仍需按[单独的会话验收步骤](new-session.md)核对。
 
-仓库首页的封面源文件是 `showcase/readme-cover.html`。以 1600 × 570 和 840 × 838 视口打开，用浏览器截取 `main`，分别生成 `docs/cover.png` 和 `docs/cover-small.png`。发布前核对数字、两道追问与示例原文。更换文件后同步检查根目录 README 和完整安装包中的相对链接。
+仓库 README 从安装、第一次对话和保存结果开始，再按场景展示用法。页首图标复用 `showcase/mark.svg`，随安装包一并分发。修改安装用语时同步核对 README、使用指南、图文演练和工作台「复制安装指令」。旧版介绍图保留在 `showcase/readme-cover.html`。
 
 ## 可复现检查
 

@@ -1556,7 +1556,7 @@
       '<p>这里有'+waiting.join('和')+'。项目正式收录后会出现在工作总表。</p></div>'+
       '<button type="button" data-progress>'+(pending?'查看审阅进度':'查看备战总账')+notesIcon('go')+'</button></aside>':'';
     viewMarkup('<div class="local-start"><div class="reader-overline">面试手记　/　我的工作台</div>'+
-      '<h1>'+(waiting.length?'继续整理':'从一段经历开始')+'</h1>'+note+'<p>'+(waiting.length?'还想整理别的经历，或开始下一场面试？把下面一句话发给助手。':'工作台已经装好了。回到刚才的 AI 对话，接着聊你的项目。也可以复制下面一句话，换成自己的情况再发给助手。')+'</p>'+
+      '<h1>'+(waiting.length?'继续整理':'从一段经历开始')+'</h1>'+note+'<p>'+(waiting.length?'还想整理别的经历，或开始下一场面试？把下面一句话发给助手。':'在 AI 助手里打开安装时给你的 chat 文件夹，新建对话。直接讲自己的经历，或把下面的开场白发给助手。')+'</p>'+
       '<h2>先聊项目</h2>'+opener(startProject)+
       '<h2>已有面试邀请</h2>'+opener(startInterview)+
       '<section class="local-next"><h2>在哪儿看整理好的项目？</h2>'+

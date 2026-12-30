@@ -21,6 +21,7 @@ files = {
     },
     "START.txt": root / "docs/start.txt",
     "AGENTS.md": root / "AGENTS.md",
+    "showcase/mark.svg": root / "showcase/mark.svg",
 }
 for name in RUNTIME:
     path = source_for(name)
